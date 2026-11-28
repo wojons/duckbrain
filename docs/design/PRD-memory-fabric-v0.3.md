@@ -61,11 +61,18 @@ thread that is coding one of them. The Hermes provider becomes a thin, dumb shim
                              └───────────────────┘       └─────────────────┘
 ```
 
-Delivery contract (cache-safe, this is why swapping never costs a prompt-cache bust):
+Delivery contract (cache-safe, this is why swapping never costs a prompt-cache bust) — † with the
+placement invariants the panel required:
 - `system_prompt_block()` — **stable base only**: session identity + the mount protocol text. Never
-  per-turn content. Stays warm in provider prompt caches.
+  per-turn content. † The block and `get_tool_schemas` are **immutable for the session's lifetime**;
+  mutable identity (mode/tags, a mid-session retag) moves into the prefetch payload, because a
+  changed system block busts the cached prefix for every subsequent turn.
 - `prefetch()` — the rendered Active Mount Table payload, injected on the per-turn user-message
-  channel. Mounts/reslices/unmounts can happen on any turn.
+  channel. † The payload is **tail-append-only and adjacent to the current user message**, persisted
+  as that turn's content, and **never re-rendered in place** at a retained position.
+- Mounts/reslices/unmounts can happen on any turn. † The fast pass performs **table-state updates
+  only**; connector materialization (Auger XML, DuckDB queries, repo reads) is pre-staged off the
+  per-turn hook (queue_prefetch) — a rule application that must read a source is queued, not run.
 - `on_pre_compress` — **deep housekeeping boundary only**: consolidate records, re-base the working
   set, fold per-turn appends. It is no longer the primary swap mechanism (v0.2's conditional-eager
   L3 becomes just one mount with a TTL).
@@ -82,7 +89,15 @@ Every spawn path carries a small tag set:
 ```
 
 DuckBrain evaluates tags against mount rules at `initialize()` and builds the initial Active Mount
-Table. Examples (these are the spec-by-example for mount rules):
+Table. † **Tags are a pure function of the canonical session→task binding, not free-form client
+metadata.** Each tag is graded `declared / verified / inferred / unknown`; missing or unverifiable
+tags **fail closed**: `mode=unscoped`, mounts = `{L0 only}`, `projects=[]`, `task_id=null`,
+`inherit_from=∅`, and deriver writes are quarantined to an unscoped namespace and ineligible under
+the authority predicate. Tags are **never inferred** at `initialize()` — a missing-tag failure is
+loud and safe; a wrong-tag failure silently mounts project B's decisions and launders them into the
+shared store as confident provenance.
+
+Examples (these are the spec-by-example for mount rules):
 - `mode=synthesis` over 3 projects → PRD summaries + last 5 completed tasks **per project**.
 - `mode=coding`, `project=auger`, `task=DF-42` → auger architecture + DF-42 spec packet + recent
   auger decisions; the other two projects **not mounted**.
@@ -163,6 +178,40 @@ directive ("keep this mounted"). A wrong-mount that survives K semantic passes i
 | duckbrain | DF-2026-23..27 | kept: shim integration tier (23), identity (24), drift (25), budgets (26), receipts (27) — re-scoped to thin-shim under this PRD |
 | auger | AUG-216 (new) | Stabilize packet/locator format consumed by the connector (builds on AUG-214/215) |
 | hermes (upstream) | via DF-2026-24 | chat_id/thread_id fields; separately: delegation tag relay / stop hardcoding skip_memory |
+
+## 11. Panel verdicts (v0.3, binding) †
+
+Panel: same five seats + fable-5 merge. Verdict **BUILD WITH CHANGES**, fatal flaw: **none**.
+~385 s, ≈$1.27. All three must-changes folded above; the remaining findings folded here:
+
+1. **Tags + identity (Q3/Q7, RISK 1)** — folded into §4: fail-closed untagged sessions, quarantined
+   writes, never inferred. Identity stays the phase-0.5 fatal prerequisite; a bad binding in v0.3
+   writes permanent cross-session view-trusted pollution (worse than v0.2), offset by tags being
+   explicit, receipted join keys that make mistagging detectable.
+2. **`mount_session` capability token (Q4, RISK 2)** — children receive a fork-issued,
+   server-enforced, expiring capability: URI allowlist ⊆ the parent's already-mounted catalog,
+   strictly read-only (no pin, no retag, no write, no inherit), a token ceiling carved from the
+   session budget that cannot override floors, `mounted_by` ownership rows, TTL = delegation
+   lifetime, mounts die with the child session.
+3. **Cache + fast-pass invariants (Q2, RISK 3)** — folded into the delivery contract: immutable
+   system block and tool schemas, tail-append-only prefetch payload, fast pass = table-state updates
+   only with materialization pre-staged.
+4. **Write-time record discipline (Q5, RISK 4)** — closed-enum `kind` + canonical `project`
+   mandatory (write rejected otherwise), per-kind size caps, one-decision-per-record with stable
+   subject keys, content-hash idempotency (re-derivation is a no-op, not revision spam), records
+   cite the content-addressed snapshots they derived from.
+5. **Hit definition + eviction (Q6)** — a "hit" is an explicit citation or tool use; injection
+   counts do NOT keep a mount hot. Standing kinds (decisions, acceptance criteria, security
+   constraints, open questions) are pin-eligible by default because cold ≠ irrelevant. Eviction is
+   replacement-cost-aware: an expensive synthesized packet is not evicted to keep a trivially
+   re-fetchable repo file.
+6. **Anti-ossification guards (Q8)** — the named six-month failure is confident laundering plus pin
+   accretion until the Mount Table degenerates into a hand-maintained always-injected blob. Guard
+   metrics added to §6's eval: pin-accretion rate, manual-restatement rate, unscoped-write count,
+   and deriver confidence vs later-authority supersession rate. Sustained growth = alarm, not a
+   tuning note.
+
+Rejected: none. The panel raised no change conflicting with an owner constraint.
 
 Cards: one initiative `memory-fabric`; cards per phase 0→5 in §8 order, each citing PRD v0.3 §s and
 row ids; kanban cards stay UNASSIGNED per fleet convention until dispatch.
