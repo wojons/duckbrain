@@ -30,6 +30,7 @@ import json
 import logging
 import os
 import re
+import socket
 import threading
 import time
 import urllib.error
@@ -137,6 +138,102 @@ def _find_token() -> Optional[str]:
         return None
 
 
+# ---------------------------------------------------------------------------
+# Availability probe — bounded, retried, and honest about "slow" vs "dead".
+# ---------------------------------------------------------------------------
+# /health is NOT a cheap endpoint on DuckBrain: it runs a live embedding probe
+# (30s cache TTL, 9s handler deadline), so an attempt that lands on a cache miss
+# legitimately takes seconds. On 2026-11-05 the dark-port watchdog saw /health
+# parked >5000ms at 11:08:38, and the 1.5s probe that used to live here declared
+# the provider unavailable at 11:09:32 — external memory was off for the whole
+# desktop session while the substrate was healthy and answering 200 four
+# seconds later. A probe timeout is therefore evidence of a SLOW daemon, not a
+# missing one: retry it, and if the socket still accepts a connection, call the
+# daemon alive and let recall fail open on its own.
+PROBE_TIMEOUT = float(os.environ.get("DUCKBRAIN_PROBE_TIMEOUT", "2.5"))
+PROBE_ATTEMPTS = max(1, int(os.environ.get("DUCKBRAIN_PROBE_ATTEMPTS", "2")))
+PROBE_RETRY_SLEEP = float(os.environ.get("DUCKBRAIN_PROBE_RETRY_SLEEP", "0.4"))
+AVAIL_TTL_OK = float(os.environ.get("DUCKBRAIN_AVAIL_TTL_OK", "120"))
+AVAIL_TTL_FAIL = float(os.environ.get("DUCKBRAIN_AVAIL_TTL_FAIL", "15"))
+_AVAIL_MEMO: Dict[str, Any] = {"ok": None, "ts": 0.0, "reason": ""}
+_AVAIL_MEMO_LOCK = threading.Lock()
+
+
+def _daemon_endpoint() -> tuple:
+    parts = urllib.parse.urlsplit(DEFAULT_URL)
+    host = parts.hostname or "127.0.0.1"
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return host, port
+
+
+def _tcp_alive(timeout: float = 0.75) -> bool:
+    """True when something accepts a TCP connection on the daemon's port."""
+    host, port = _daemon_endpoint()
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except Exception:  # noqa: BLE001 - a probe must never raise
+        return False
+
+
+def _probe_once() -> tuple:
+    """One /health attempt -> (verdict, definitive, reason).
+
+    ``definitive=False`` means the attempt timed out and is worth retrying; every
+    other answer (including 429/5xx) is a decided verdict.
+    """
+    try:
+        req = urllib.request.Request(f"{DEFAULT_URL}/health")
+        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT) as r:
+            return r.status < 400, True, ""
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return False, True, f"/health answered {exc.code} — this key is rejected"
+        # 429/500/502/503/504: the daemon answered. Degraded or throttled is alive.
+        return True, True, ""
+    except Exception as exc:  # noqa: BLE001 - fail open by design
+        timed_out = isinstance(exc, (socket.timeout, TimeoutError)) or isinstance(
+            getattr(exc, "reason", None), (socket.timeout, TimeoutError))
+        return False, not timed_out, (str(exc) or exc.__class__.__name__)[:120]
+
+
+def _probe_daemon() -> tuple:
+    """``(available, reason)``, memoized briefly so per-turn agent builds don't re-probe.
+
+    A positive answer is reused for AVAIL_TTL_OK (the substrate does not vanish in
+    seconds); a negative one only for AVAIL_TTL_FAIL, so a blip cannot pin a whole
+    session dark but a real outage still reports honestly.
+    """
+    now = time.time()
+    with _AVAIL_MEMO_LOCK:
+        ttl = AVAIL_TTL_OK if _AVAIL_MEMO["ok"] else AVAIL_TTL_FAIL
+        if _AVAIL_MEMO["ok"] is not None and now - _AVAIL_MEMO["ts"] < ttl:
+            return bool(_AVAIL_MEMO["ok"]), str(_AVAIL_MEMO["reason"] or "")
+
+    ok, reason, slow = False, "daemon did not answer", False
+    for attempt in range(PROBE_ATTEMPTS):
+        verdict, definitive, why = _probe_once()
+        if definitive:
+            ok, reason = verdict, why
+            break
+        slow, reason = True, why or "timeout"
+        # A parked /health behind a LISTENING port is the documented OPS-002
+        # state: alive and serving other routes, just not this one. Settle it
+        # here instead of burning the whole retry budget on a slow endpoint.
+        if _tcp_alive():
+            ok, reason = True, ""
+            break
+        if attempt + 1 < PROBE_ATTEMPTS:
+            time.sleep(PROBE_RETRY_SLEEP)
+    if slow and ok:
+        log.info("duckbrain /health was slow (%s) but the port accepts connections — "
+                 "keeping the provider available", why or "timeout")
+
+    with _AVAIL_MEMO_LOCK:
+        _AVAIL_MEMO.update({"ok": ok, "ts": time.time(), "reason": reason})
+    return ok, reason
+
+
 class DuckBrainMemoryProvider(MemoryProvider):
     def __init__(self) -> None:
         self._namespace = DEFAULT_NAMESPACE
@@ -152,6 +249,7 @@ class DuckBrainMemoryProvider(MemoryProvider):
         self._budget = PACK_BUDGET
         self._records = RECORDS
         self._platform = ""
+        self._reason = ""
 
     # ---- identity -------------------------------------------------------
     @property
@@ -159,16 +257,33 @@ class DuckBrainMemoryProvider(MemoryProvider):
         return "duckbrain"
 
     def is_available(self) -> bool:
-        """Cheap local check only: token present and the socket answers /health."""
+        """Cheap local check: a token exists and the daemon ANSWERS.
+
+        "Not answering" and "answering, but not with 200" are different facts,
+        and conflating them is how memory silently went dark: the daemon
+        rate-limits per IP, and every caller on this host is local, so 127.0.0.1
+        is ONE bucket. A healthy daemon under load legitimately answers 429 (and
+        503 while degraded). On 2026-11-03 two of ten probes got 429, this check
+        called the provider unavailable, and external memory was disabled for the
+        session while the substrate was fine.
+
+        Alive = 2xx and 5xx/throttling answers (the socket spoke), or a timeout
+        followed by a port that still accepts a connection (a parked /health —
+        OPS-002). Unavailable = no token, a refused connection, or 401/403 —
+        because a credential we cannot use is a real "not available to me", not
+        a transient state. See _probe_daemon for the retry/memo policy.
+        """
         self._token = self._token or _find_token()
         if not self._token:
+            self._reason = "no DuckBrain token found (~/.duckbrain/*.token or DUCKBRAIN_TOKEN)"
             return False
-        try:
-            req = urllib.request.Request(f"{DEFAULT_URL}/health")
-            with urllib.request.urlopen(req, timeout=1.5) as r:
-                return r.status == 200
-        except Exception:
-            return False
+        ok, reason = _probe_daemon()
+        self._reason = "" if ok else (reason or "daemon unreachable")
+        return ok
+
+    def unavailable_reason(self) -> str:
+        """Hint appended to the "provider unavailable" warning, so the why is visible."""
+        return getattr(self, "_reason", "") or ""
 
     def initialize(self, session_id: str, **kwargs) -> None:
         self._session_id = session_id
