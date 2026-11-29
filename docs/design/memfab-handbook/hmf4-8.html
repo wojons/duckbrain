@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 7 - two systems</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .nowrap { white-space: nowrap; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-7-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">TWO-SYSTEM ARCHITECTURE</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">SPLIT</div>
+
+  <div class="opener">
+    SECTION 7 &nbsp;&nbsp;&middot;&nbsp;&nbsp; DUCKBRAIN AND THE MEMORY FABRIC PLUGIN<br>
+    STORAGE SIDE, LOGIC SIDE, AND THE STABLE WIRE BETWEEN THEM
+  </div>
+
+  <section class="para">
+    <div class="num">7.1.1</div>
+    <div>
+      <h2>TWO SYSTEMS, ONE WIRE.</h2>
+      <p>The architecture is two systems: <span class="nowrap">DuckBrain</span> is the storage
+      substrate with memory-fabric support features (records, provenance validation, receipts,
+      events, keys, declared tables &mdash; the storage side of A1, A4-A10); the <span class="nowrap">MEMORY
+      FABRIC PLUGIN</span> (the H3 plugin) is the FIRST consumer and owns the layer logic:
+      the controller, rule sets, triggers, load/unload tracking, file-backed slices, and the
+      presentation shim. Sections 2 and 3 allocate the A-items; this section fixes their homes:
+      A2 (controller) and A3 (rules) are plugin-side. Because the plugin talks to DuckBrain only
+      through its existing HTTP/MCP surface, that wire is the STABLE COMMUNICATION LAYER: it
+      changes rarely, is versioned, and is the same wire every future consumer uses.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 7-1. The split, stated once</div>
+  <table>
+    <thead><tr><th>System</th><th>Owns</th><th>Never owns</th></tr></thead>
+    <tbody>
+      <tr><td>Memory Fabric plugin (H3)</td><td>layer logic: controller, rules, triggers, mount/unmount tracking, file-slice handling, shim, budgets decisions</td><td>storage, durability, multi-consumer auth</td></tr>
+      <tr><td>DuckBrain</td><td>storage + fabric support: records, provenance, receipts, events, keys, tables, views; stable wire</td><td>layer semantics; any per-consumer layer model</td></tr>
+      <tr><td>Future consumers</td><td>their own layer logic on the same wire</td><td>&mdash;</td></tr>
+    </tbody>
+  </table>
+
+  <section class="para" style="margin-top:2mm">
+    <div class="num">7.1.2</div>
+    <div>
+      <h2>FILE-BACKED MEMORY SLICES.</h2>
+      <p class="flush">MEMORY.md-class files are first-class slices: kind=FILE, one uri per file
+      (project MEMORY.md, task NOTES, repo AGENT notes). Loading follows the same triggers as any
+      slice (project-load rule, T1/T2, explicit mention in a turn); unloading follows the same
+      cold-K rule and eviction economics; hits are citations or tool uses on the file. The builtin
+      global file remains L0 and is never managed by the plugin. A mounted FILE slice is served by
+      location + slice window; the file itself stays in its repo &mdash; the fabric never forks a
+      copy into storage.</p>
+    </div>
+  </section>
+
+  <div class="lower" style="margin-top:2mm">
+    <div>
+      <section class="para">
+        <div class="num">7.1.3</div>
+        <div><h2>WHY THIS SPLIT WINS.</h2></div>
+      </section>
+      <p style="margin:0; text-indent:9mm">Other systems with memory (Auger, CoS tooling, any new
+      agent) build on DuckBrain directly &mdash; records, receipts, events, keys &mdash; without
+      DuckBrain being forced to support each system's layer model. Layer innovation lives in
+      plugins; storage innovation lives in DuckBrain; the wire between them is stable and
+      versioned. The Memory Fabric plugin is the reference implementation proving the wire.</p>
+      <section class="para" style="margin-top:1.6mm">
+        <div class="num">7.1.4</div>
+        <div><h3>Supersession Note.</h3></div>
+      </section>
+      <p style="margin:0; text-indent:9mm">Where section 2's matrix or section 3's prose places
+      the controller (A2) or rule registry (A3) inside DuckBrain, this section supersedes it:
+      they are plugin components. DuckBrain implements the storage side of every A-item and adds
+      the memory-fabric support features (declared mount-table storage, receipts extension,
+      events, capability keys). The wire contract is versioned from day one.</p>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">NOTE</span>
+        <p>Stable wire = the existing surface families (memories, tables, receipts, events,
+        keys, query) plus four new verbs: mount-table CRUD, binding read, provenance validate,
+        receipt append. Everything else on the wire already exists and is measured in section 2.</p>
+      </div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>Do not move layer logic into DuckBrain for convenience; every move couples a consumer's
+        layer model to the substrate and breaks the stability this split buys.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>WIRE CHECK - NEW CONSUMER</span><span>OPS</span></div>
+        <ol>
+          <li><span>1</span><span>AUTH - key from keys route</span></li>
+          <li><span>2</span><span>RECORDS - closed-enum kinds</span></li>
+          <li><span></span><span>&#10003; PROVENANCE - validated</span></li>
+          <li><span>3</span><span>RECEIPTS - own turn log</span></li>
+          <li><span>4</span><span>NO LAYER TALK - substrate</span></li>
+          <li><span></span><span>&#10003; stays ignorant of layers</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">TWO-SYSTEM ARCHITECTURE &mdash; PLUGIN AND SUBSTRATE</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4.3</span></span>
+      <span>Page <span class="fill" style="width:18mm">7-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>

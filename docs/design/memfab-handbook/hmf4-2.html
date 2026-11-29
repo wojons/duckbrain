@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 1</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .changebar { position: absolute; left: -9mm; width: 1.3mm; background: var(--ink); }
+  .nowrap { white-space: nowrap; }
+  figure { margin: 1.6mm 0 0; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { text-align: center; margin-top: 0.6mm; letter-spacing: 0.07em; }
+  figcaption .n { margin-right: 3mm; }
+  svg text { font-family: var(--leroy); fill: var(--ink); letter-spacing: 0.04px; }
+  svg .o { fill: none; stroke: var(--ink); stroke-width: 0.42; stroke-linejoin: round; stroke-linecap: round; }
+  svg .of { fill: var(--paper); stroke: var(--ink); stroke-width: 0.42; stroke-linejoin: round; }
+  svg .t { fill: none; stroke: var(--ink); stroke-width: 0.17; stroke-linecap: round; }
+  svg .hid { fill: none; stroke: var(--ink); stroke-width: 0.22; stroke-dasharray: 1.3 0.7; }
+  svg .ld { fill: none; stroke: var(--ink); stroke-width: 0.16; marker-end: url(#nh-leader); }
+  svg .w { fill: none; stroke: var(--ink); stroke-width: 0.3; stroke-linejoin: round; }
+  svg .wa { fill: none; stroke: var(--ink); stroke-width: 0.3; stroke-linejoin: round; marker-end: url(#nh-arrow); }
+  svg .box { fill: var(--paper); stroke: var(--ink); stroke-width: 0.45; }
+  svg .panel { fill: none; stroke: var(--ink); stroke-width: 0.3; stroke-dasharray: 2 1; }
+  svg .lbl { font-size: 2.35px; }
+  svg .lbl-s { font-size: 2.05px; }
+  svg .lbl-b { font-size: 2.5px; font-family: "Routed Gothic", sans-serif; }
+  svg .code { font-size: 2.4px; font-family: "Routed Gothic", sans-serif; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="nh-leader" viewBox="0 0 6 4" refX="5.6" refY="2" markerWidth="2.1" markerHeight="1.05" markerUnits="userSpaceOnUse" orient="auto" preserveAspectRatio="none"><path d="M0,0 L6,2 L0,4 Z" fill="#000"/></marker>
+    <marker id="nh-arrow" viewBox="0 0 6 4" refX="5.6" refY="2" markerWidth="2.4" markerHeight="1.3" markerUnits="userSpaceOnUse" orient="auto" preserveAspectRatio="none"><path d="M0,0 L6,2 L0,4 Z" fill="#000"/></marker>
+    <pattern id="nh-hatch" width="1.1" height="1.1" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.1" stroke="#000" stroke-width="0.2"/></pattern>
+    <pattern id="nh-dots" width="1.3" height="1.3" patternUnits="userSpaceOnUse"><circle cx="0.32" cy="0.32" r="0.15" fill="#000"/><circle cx="0.97" cy="0.97" r="0.15" fill="#000"/></pattern>
+  </defs>
+</svg>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-1-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">SYSTEMS DATA</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">SYSTEM</div>
+
+  <div class="opener">
+    SECTION 1 &nbsp;&nbsp;&middot;&nbsp;&nbsp; SYSTEM DESCRIPTION<br>
+    THE DUCKBRAIN MOUNT CONTROLLER
+  </div>
+
+  <section class="para">
+    <div class="num">1.1.1</div>
+    <div>
+      <h2>INTRODUCTION.</h2>
+      <p>The Memory Fabric is a mount controller with a store behind it. Every Hermes session is
+      born tagged (projects, mode, task, inherited threads); DuckBrain evaluates those tags once at
+      spawn, builds an Active Mount Table, and then keeps re-aiming that table &mdash; mounting,
+      reslicing and unmounting memory layers mid-session &mdash; so the working set always matches
+      what the session is actually doing now. The Hermes provider shim carries no layer logic;
+      figure 1-1 shows the whole machine.</p>
+    </div>
+  </section>
+
+  <figure>
+    <svg viewBox="0 0 180 62" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mount controller architecture: Hermes session left, DuckBrain controller center, stores right">
+      <rect class="panel" x="1.5" y="1.5" width="44" height="59"/>
+      <text class="lbl-s" x="3.4" y="4.6">HERMES SESSION</text>
+      <rect class="box" x="5" y="8" width="37" height="9"/>
+      <text class="lbl" x="23.5" y="11.4" text-anchor="middle">SPAWN TAGS</text>
+      <text class="lbl-s" x="23.5" y="14.2" text-anchor="middle">projects, mode, task, inherit</text>
+      <rect class="box" x="5" y="20" width="37" height="9"/>
+      <text class="lbl" x="23.5" y="23.4" text-anchor="middle">PROVIDER SHIM</text>
+      <text class="lbl-s" x="23.5" y="26.2" text-anchor="middle">relay identity only</text>
+      <rect class="box" x="5" y="32" width="37" height="9"/>
+      <text class="lbl" x="23.5" y="35.4" text-anchor="middle">STABLE SYSTEM BASE</text>
+      <text class="lbl-s" x="23.5" y="38.2" text-anchor="middle">immutable per session</text>
+      <rect class="box" x="5" y="44" width="37" height="9"/>
+      <text class="lbl" x="23.5" y="47.4" text-anchor="middle">PREFETCH CHANNEL</text>
+      <text class="lbl-s" x="23.5" y="50.2" text-anchor="middle">tail-append only</text>
+
+      <rect class="panel" x="52" y="1.5" width="75" height="59"/>
+      <text class="lbl-s" x="54" y="4.6">MEMORY FABRIC PLUGIN (H3) - LOGIC HOME</text>
+      <rect class="box" x="56" y="8" width="67" height="10"/>
+      <text class="lbl" x="89.5" y="11.4" text-anchor="middle">ACTIVE MOUNT TABLE</text>
+      <text class="lbl-s" x="89.5" y="14.2" text-anchor="middle">uri, slice, last_hit, pinned, token_cost</text>
+      <rect class="box" x="56" y="21" width="32" height="10"/>
+      <text class="lbl" x="72" y="24.4" text-anchor="middle">FAST PASS</text>
+      <text class="lbl-s" x="72" y="27.2" text-anchor="middle">every turn, no LLM</text>
+      <rect class="box" x="91" y="21" width="32" height="10"/>
+      <text class="lbl" x="107" y="24.4" text-anchor="middle">SEMANTIC PASS</text>
+      <text class="lbl-s" x="107" y="27.2" text-anchor="middle">every N turns</text>
+      <line class="wa" x1="88" y1="31" x2="88" y2="36.4"/>
+      <text class="lbl-s" x="90" y="34.4">mount diff</text>
+      <rect class="box" x="56" y="37" width="67" height="10"/>
+      <text class="lbl" x="89.5" y="40.4" text-anchor="middle">MOUNT RULES REGISTRY</text>
+      <text class="lbl-s" x="89.5" y="43.2" text-anchor="middle">git-backed, deterministic, versioned</text>
+      <rect class="box" x="56" y="50" width="32" height="9"/>
+      <text class="lbl" x="72" y="53.4" text-anchor="middle">PROVENANCE STORE</text>
+      <text class="lbl-s" x="72" y="56.2" text-anchor="middle">tagged records</text>
+      <rect class="box" x="91" y="50" width="32" height="9"/>
+      <text class="lbl" x="107" y="53.4" text-anchor="middle">RECEIPTS</text>
+      <text class="lbl-s" x="107" y="56.2" text-anchor="middle">every turn + diffs</text>
+
+      <rect class="panel" x="134" y="1.5" width="44.5" height="59"/>
+      <text class="lbl-s" x="136" y="4.6">SOURCES (CONNECTORS)</text>
+      <rect class="box" x="137" y="8" width="39" height="9"/>
+      <text class="lbl" x="156.5" y="11.4" text-anchor="middle">AUGER</text>
+      <text class="lbl-s" x="156.5" y="14.2" text-anchor="middle">spec packets, decisions</text>
+      <rect class="box" x="137" y="20" width="39" height="9"/>
+      <text class="lbl" x="156.5" y="23.4" text-anchor="middle">BOARD ROWS</text>
+      <text class="lbl-s" x="156.5" y="26.2" text-anchor="middle">criteria, evidence</text>
+      <rect class="box" x="137" y="32" width="39" height="9"/>
+      <text class="lbl" x="156.5" y="35.4" text-anchor="middle">REPO FILES</text>
+      <text class="lbl-s" x="156.5" y="38.2" text-anchor="middle">briefs, read-only</text>
+      <rect class="box" x="137" y="44" width="39" height="9"/>
+      <text class="lbl" x="156.5" y="47.4" text-anchor="middle">DUCKBRAIN LEDGER</text>
+      <text class="lbl-s" x="156.5" y="50.2" text-anchor="middle">namespaces, records</text>
+      <rect class="box" x="137" y="50" width="39" height="9" visibility="hidden"/>
+
+      <line class="wa" x1="42" y1="12.5" x2="55.6" y2="12.5"/>
+      <text class="lbl-s" x="43.4" y="11.3">tags</text>
+      <line class="wa" x1="42" y1="48.5" x2="55.6" y2="48.5"/>
+      <line class="w" x1="55.6" y1="48.5" x2="42" y2="48.5" visibility="hidden"/>
+      <line class="wa" x1="55.6" y1="48.5" x2="42" y2="48.5"/>
+      <text class="lbl-s" x="43.4" y="47.3">pack</text>
+      <line class="wa" x1="123" y1="54.5" x2="136.6" y2="54.5" transform="rotate(180 129.8 54.5)"/>
+      <line class="wa" x1="136.6" y1="12.5" x2="123.4" y2="12.5"/>
+      <text class="lbl-s" x="124.6" y="11.3">slices</text>
+    </svg>
+    <figcaption><span class="n">Figure 1-1.</span>General arrangement: one idea, three panels. The shim carries no layer logic.</figcaption>
+  </figure>
+
+  <section class="para" style="margin-top:1.8mm">
+    <div class="num">1.1.2</div>
+    <div>
+      <h2>FUNCTIONAL DESCRIPTION.</h2>
+      <p>In order: (1) spawn &mdash; tags are graded against the canonical session&harr;task binding
+      as DECLARED, VERIFIED or UNKNOWN; UNKNOWN fails closed to MODE=UNSCOPED with L0 only and
+      quarantined writes. (2) Fast pass &mdash; every turn, deterministic, zero LLM: file paths
+      touched, repo cwd, ticket ids and remaining tokens update the Mount Table immediately;
+      connector materialization is pre-staged, never run inside the turn hook. (3) Semantic pass
+      &mdash; every N turns off the critical path, a small model emits a Mount Diff (mount /
+      reslice / unmount when a topic has been cold K turns); diffs apply automatically but are
+      receipted with their triggering evidence, and a user directive can pin against any diff.</p>
+    </div>
+  </section>
+
+  <section class="para">
+    <div class="changebar" style="top:0.4mm; height:7.2mm"></div>
+    <div class="num">1.1.2.1</div>
+    <div>
+      <h3>Cache-Safe Delivery.</h3>
+      <p class="flush">System block and tool schemas are immutable per session; the rendered Mount
+      Table rides the per-turn prefetch channel, tail-append-only, never re-rendered in place.
+      Swap memory on any turn; never bust the cached prefix.</p>
+    </div>
+  </section>
+
+  <figure>
+    <svg viewBox="0 0 180 30" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Session timeline with mount and unmount events">
+      <line class="w" x1="12" y1="20" x2="168" y2="20"/>
+      <text class="lbl-s" x="8" y="21" text-anchor="end">T0</text>
+      <line class="ev" x1="20" y1="8" x2="20" y2="19.5"/><path d="M18.6,17.5 L20,19.8 L21.4,17.5 Z" fill="#000"/>
+      <text class="lbl-s" x="14" y="6.5">SPAWN: MOUNT {PRD, RECENT-5} x3 PROJECTS</text>
+      <line class="ev" x1="62" y1="8" x2="62" y2="19.5"/><path d="M60.6,17.5 L62,19.8 L63.4,17.5 Z" fill="#000"/>
+      <text class="lbl-s" x="48" y="6.5" transform="translate(0,9)">RESLICE A: PRD TO TASK PACKET</text>
+      <line class="ev" x1="110" y1="8" x2="110" y2="19.5"/><path d="M108.6,17.5 L110,19.8 L111.4,17.5 Z" fill="#000"/>
+      <text class="lbl-s" x="96" y="6.5" transform="translate(0,9)">UNMOUNT B (COLD 8 TURNS)</text>
+      <line class="ev" x1="152" y1="8" x2="152" y2="19.5"/><path d="M150.6,17.5 L152,19.8 L153.4,17.5 Z" fill="#000"/>
+      <text class="lbl-s" x="138" y="6.5" transform="translate(0,9)">COMPACT: RE-BASE</text>
+      <text class="code" x="178.6" y="29.4" text-anchor="end">HMF4-102A</text>
+    </svg>
+    <figcaption><span class="n">Figure 1-2.</span>Mount behavior over one session. Diffs are receipted; standing kinds ride through.</figcaption>
+  </figure>
+
+  <div class="lower">
+    <div>
+      <section class="para">
+        <div class="num">1.1.3</div>
+        <div><h2>PERFORMANCE AND DESIGN DATA.</h2></div>
+      </section>
+      <div class="tcap">Table 1-1. Layer budgets and controller parameters</div>
+      <table>
+        <thead><tr><th>Parameter</th><th>Value</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td>L0 global file cap</td><td class="v">20,000 chars</td><td>native, at cap; fabric never writes</td></tr>
+          <tr><td>L1 thread floor/ceiling</td><td class="v">/ 1,500 chars</td><td>append log truth; rollup derived</td></tr>
+          <tr><td>L2 project floor/ceiling</td><td class="v">/ 1,200 chars</td><td>Auger authority above projections</td></tr>
+          <tr><td>L3 task floor/ceiling</td><td class="v">400 / 800 chars</td><td>pinned while task id resolves</td></tr>
+          <tr><td>Fast pass cost</td><td class="v">0 LLM tokens</td><td>deterministic, every turn</td></tr>
+          <tr><td>Semantic pass</td><td class="v">every N turns</td><td>advisory, receipted, off path</td></tr>
+          <tr><td>Unmount rule</td><td class="v">cold K turns</td><td>hit = citation/tool use only</td></tr>
+          <tr><td>Effective budget</td><td class="v">ctx &minus; reserve &minus; L0</td><td>one budget; floors hold first</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>A wrong tag launders wrong-project decisions into the shared store as confident
+        provenance; later views trust them. Never infer tags at spawn &mdash; fail closed.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>MOUNT CONTROLLER - BRING-UP</span><span>OPS</span></div>
+        <ol>
+          <li><span>1</span><span>VERIFY IDENTITY BINDING - phase 0.5</span></li>
+          <li><span></span><span>&#10003; TWO THREADS - distinct keys</span></li>
+          <li><span>2</span><span>SEED MOUNT RULES - git-backed</span></li>
+          <li><span>3</span><span>SPAWN TAGGED TEST SESSION</span></li>
+          <li><span></span><span>&#10003; TABLE BUILT - no inference</span></li>
+          <li><span>4</span><span>ENABLE SEMANTIC PASS - advisory</span></li>
+          <li><span>5</span><span>READ RECEIPT - reproduces pack</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">MOUNT CONTROLLER &mdash; SYSTEM DESCRIPTION</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4</span></span>
+      <span>Page <span class="fill" style="width:18mm">1-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>
