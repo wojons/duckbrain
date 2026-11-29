@@ -3704,3 +3704,21 @@ tasks:
   status: complete
   created_at: '2026-11-26T00:09:43.487017+00:00'
   completed_at: '2026-11-26T02:42:33.677069+00:00'
+- id: MFP-001
+  title: Reconcile deployed provider file vs repo (DF-2026-25 drift class)
+  criteria:
+  - sha256 of plugins/hermes-memory-provider/__init__.py equals 7c8e592cdae2e77eb1b52d9da8b3ef8766d82036569a1a3949ab19f51a093794
+    (hash-identical to the deployed /home/kara/.hermes/plugins/duckbrain/__init__.py,
+    441 lines); the deployed file itself is byte-unmodified; the reconciliation is
+    committed
+  status: in_progress
+  created_at: '2026-11-29T17:54:14.200641+00:00'
+- id: DF-2026-25
+  title: Reconcile deployed provider file vs repo (MFP-001 mirror)
+  criteria:
+  - sha256 of plugins/hermes-memory-provider/__init__.py equals 7c8e592cdae2e77eb1b52d9da8b3ef8766d82036569a1a3949ab19f51a093794
+    (byte-identical to deployed /home/kara/.hermes/plugins/duckbrain/__init__.py,
+    441 lines, deployed file unmodified); committed at 3f04cdb5 on wt/MFP-001
+  status: complete
+  created_at: '2026-11-29T18:11:51.113819+00:00'
+  completed_at: '2026-11-29T18:18:49.175660+00:00'
