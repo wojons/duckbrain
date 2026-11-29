@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 5 - storage and triggers</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .nowrap { white-space: nowrap; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-5-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">STORAGE LAYOUTS AND TRIGGER POLICY</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">STORE</div>
+
+  <div class="opener">
+    SECTION 5 &nbsp;&nbsp;&middot;&nbsp;&nbsp; WHERE MEMORY LIVES, WHAT THE DEFAULTS ARE,<br>
+    AND WHEN TRIGGERS FIRE TO CHECK FOR MORE
+  </div>
+
+  <section class="para">
+    <div class="num">5.1.1</div>
+    <div>
+      <h2>STORAGE LAYOUTS.</h2>
+      <p class="flush">Every layer has one physical home. Nothing lives in two places; a view may
+      project many sources, but the record is stored once.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 5-1. Physical layout of each layer (all inside DuckBrain unless noted)</div>
+  <table>
+    <thead><tr><th>Layer</th><th>Storage layout</th><th>Keyed by</th><th>Write path</th></tr></thead>
+    <tbody>
+      <tr><td>L0 global</td><td class="v">builtin file in Hermes home (native, untouched)</td><td>none</td><td>Hermes memory tool only</td></tr>
+      <tr><td>L1 thread log</td><td>append-only JSONL, one record per decision/turn-note</td><td>session_id + turn</td><td>sync_turn, validated (A6)</td></tr>
+      <tr><td>L1 rollup</td><td>derived table, rebuilt at consolidation; never hand-edited</td><td>session_id</td><td>controller rebuild only</td></tr>
+      <tr><td>L2 project</td><td>namespace records: kind enum, project slug, provenance, citations</td><td>project + kind</td><td>derivers + explicit writes</td></tr>
+      <tr><td>L3 task</td><td>task-scoped namespace; misses fall to QUARANTINE/unscoped</td><td>task_id</td><td>derivers only</td></tr>
+      <tr><td>Mount table</td><td>declared table row per session (uri, slice, hits, cost)</td><td>session_id + uri</td><td>controller only</td></tr>
+      <tr><td>Receipts</td><td>local append-only log, content-addressed pack snapshots</td><td>turn hash</td><td>controller per turn</td></tr>
+      <tr><td>Corpus (L4)</td><td>source systems via connectors; never copied, only located</td><td>uri + slice</td><td>not written</td></tr>
+    </tbody>
+  </table>
+
+  <section class="para" style="margin-top:2mm">
+    <div class="num">5.1.2</div>
+    <div>
+      <h2>TRIGGER CATALOG AND DEFAULTS.</h2>
+      <p class="flush">Default knobs are proposed defaults; each is owner-tunable in the rules
+      registry. The additive law binds every trigger: a trigger may only ADD missing mounts.
+      What is already in context is never re-litigated, rejected or re-injected mid-session; the
+      only removals are cold unmounts (K turns), budget eviction, and the compaction re-base.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 5-2. Triggers: when the fabric checks for more memory</div>
+  <table>
+    <thead><tr><th>ID</th><th>Fires on</th><th>Default</th><th>Mode</th><th>Adds</th></tr></thead>
+    <tbody>
+      <tr><td class="v">T0</td><td>session initialize (born tagged)</td><td class="v">ON</td><td>deterministic</td><td>initial mount set</td></tr>
+      <tr><td class="v">T1</td><td>first user message of a session</td><td class="v">ON</td><td>hold + semantic</td><td>missing slices once tags resolve</td></tr>
+      <tr><td class="v">T2</td><td>every N user messages (N=5)</td><td class="v">ON</td><td>semantic diff</td><td>additive only</td></tr>
+      <tr><td class="v">T3</td><td>remaining tokens &lt; 25% of session budget</td><td class="v">ON</td><td>deterministic</td><td>reslice to task packet; evict cold</td></tr>
+      <tr><td class="v">T4</td><td>session compact (on_pre_compress)</td><td class="v">ALLOWED, opt-in per profile</td><td>consolidation</td><td>re-based pack after compaction</td></tr>
+      <tr><td class="v">T5</td><td>session resume / switch (every N sessions, N=1)</td><td class="v">ON</td><td>deterministic + diff</td><td>project re-aim</td></tr>
+      <tr><td class="v">T6</td><td>delegation fork</td><td class="v">ON</td><td>capability grant</td><td>child MOUNT_SESSION catalog</td></tr>
+      <tr><td class="v">T7</td><td>file path / ticket id seen in a turn (every turn)</td><td class="v">ON</td><td>fast pass, no LLM</td><td>table-state updates; queue mounts</td></tr>
+      <tr><td class="v">T8</td><td>new fact lands (record write event)</td><td class="v">OFF</td><td>event subscriber</td><td>view refresh, opt-in</td></tr>
+    </tbody>
+  </table>
+
+  <div class="lower" style="margin-top:2mm">
+    <div>
+      <section class="para">
+        <div class="num">5.1.3</div>
+        <div><h3>Hold-The-Message Primitive.</h3></div>
+      </section>
+      <p style="margin:0 0 1mm; text-indent:9mm">For T1-T3, the shim may hold the user message one
+      beat before it reaches the LLM: run the trigger, merge the mount pack into the prefetch
+      channel, then release the message with its pack. The hold is bounded: 150 ms soft target,
+      hard skip on breach (circuit breaker releases the message unpacked rather than stall the
+      turn). Holding is a delivery aid only &mdash; it never rewrites the message and never
+      reorders turns.</p>
+      <section class="para">
+        <div class="num">5.1.4</div>
+        <div><h3>Additive Law And Defaults Precedence.</h3></div>
+      </section>
+      <p style="margin:0; text-indent:9mm">Per-trigger additions are deduplicated against the
+      Mount Table, not against free-text memory: if a slice is already mounted, a trigger adds
+      nothing; if mounted content is stale, the trigger queues a RESLICE (replace-at-next-turn),
+      never an in-place rewrite. Rule sets override defaults per profile; profiles stack like
+      config files (higher overrides lower, one effective value per knob).</p>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">NOTE</span>
+        <p>Why first-turn matters: tags may resolve only after the first message names the task.
+        T1 exists so the spawn-time UNSCOPED session can upgrade to full mounts as soon as identity
+        is verifiable &mdash; without inferring tags.</p>
+      </div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>Compaction-triggered memory injection (T4) is opt-in per profile because it races the
+        compact itself. Default profile ships T4 off; the consolidation write path always runs.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>TRIGGER TUNE - PER PROFILE</span><span>OPS</span></div>
+        <ol>
+          <li><span>1</span><span>PICK N (T2 MESSAGES): DEFAULT 5</span></li>
+          <li><span>2</span><span>PICK TOKEN FLOOR (T3): 25%</span></li>
+          <li><span>3</span><span>T4 COMPACT OPT-IN: OFF</span></li>
+          <li><span></span><span>&#10003; HOLD BUDGET 150MS</span></li>
+          <li><span>4</span><span>COMMIT RULE SET - GIT-BACKED</span></li>
+          <li><span>5</span><span>RECEIPT SHOWS - WHO FIRED</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">STORAGE LAYOUTS AND TRIGGER POLICY</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4.1</span></span>
+      <span>Page <span class="fill" style="width:18mm">5-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>
