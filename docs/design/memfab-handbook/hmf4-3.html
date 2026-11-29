@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 2</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .nowrap { white-space: nowrap; }
+  figure { margin: 1.6mm 0 0; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { text-align: center; margin-top: 0.6mm; letter-spacing: 0.07em; }
+  figcaption .n { margin-right: 3mm; }
+  svg text { font-family: var(--leroy); fill: var(--ink); letter-spacing: 0.04px; }
+  svg .t { fill: none; stroke: var(--ink); stroke-width: 0.17; stroke-linecap: round; }
+  svg .wa { fill: none; stroke: var(--ink); stroke-width: 0.3; stroke-linejoin: round; marker-end: url(#nh-arrow); }
+  svg .box { fill: var(--paper); stroke: var(--ink); stroke-width: 0.45; }
+  svg .panel { fill: none; stroke: var(--ink); stroke-width: 0.3; stroke-dasharray: 2 1; }
+  svg .lbl { font-size: 2.35px; }
+  svg .lbl-s { font-size: 2.05px; }
+  svg .code { font-size: 2.4px; font-family: "Routed Gothic", sans-serif; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="nh-leader" viewBox="0 0 6 4" refX="5.6" refY="2" markerWidth="2.1" markerHeight="1.05" markerUnits="userSpaceOnUse" orient="auto" preserveAspectRatio="none"><path d="M0,0 L6,2 L0,4 Z" fill="#000"/></marker>
+    <marker id="nh-arrow" viewBox="0 0 6 4" refX="5.6" refY="2" markerWidth="2.4" markerHeight="1.3" markerUnits="userSpaceOnUse" orient="auto" preserveAspectRatio="none"><path d="M0,0 L6,2 L0,4 Z" fill="#000"/></marker>
+  </defs>
+</svg>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-2-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">INTERFACE ALIGNMENT</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">IFACES</div>
+
+  <div class="opener">
+    SECTION 2 &nbsp;&nbsp;&middot;&nbsp;&nbsp; DUCKBRAIN API, HERMES API, MEASURED SURFACES<br>
+    WHAT EXISTS, WHAT IS ADDED, WHO OWNS IT
+  </div>
+
+  <section class="para">
+    <div class="num">2.1.1</div>
+    <div>
+      <h2>MEASURED SURFACES.</h2>
+      <p>DuckBrain is <span class="nowrap">OPERATIONAL:</span> the daemon runs continuously,
+      /health reports 200, and every route family serves live traffic (sync lanes run hourly).
+      It serves HTTP on port 3000 behind an auth boundary: UNAUTHENTICATED calls are refused by
+      design with 401 x-api-key &mdash; refusing keyless requests is correct behavior, not an
+      error state. The key is held by the service config; MCP (24 tools) and the HTTP API serve
+      every family: memories, namespaces, keys, tables (declare/evolve, RLS, idempotent writes),
+      receipts, events + realtime (cursor/replay/fanout), ops, users, activity, compaction, s3.
+      The MCP server has no mount, tag or bind verbs; those are new (A4). The Hermes provider
+      contract gives initialize(session_id, platform, &hellip;) with no chat_id/thread_id, hooks
+      named in table 2-2, and delegation forks that set SKIP_MEMORY=TRUE (verified in installed
+      source). Figure 2-1 shows who will own what.</p>
+    </div>
+  </section>
+
+  <figure>
+    <svg viewBox="0 0 180 34" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two boxes: DuckBrain side and Hermes side, with new additions listed under each and arrows between">
+      <rect class="box" x="6" y="2" width="76" height="13"/>
+      <text class="lbl" x="44" y="5.6" text-anchor="middle">DUCKBRAIN SIDE - ADDITIONS A1-A10</text>
+      <text class="lbl-s" x="44" y="9" text-anchor="middle">mount table (declared table) - controller service - rule registry</text>
+      <text class="lbl-s" x="44" y="12.2" text-anchor="middle">mount_session tool - capability tokens - write validation - views</text>
+      <rect class="box" x="98" y="2" width="76" height="13"/>
+      <text class="lbl" x="136" y="5.6" text-anchor="middle">HERMES SIDE - SHIM B1-B4, CORE B5-B6</text>
+      <text class="lbl-s" x="136" y="9" text-anchor="middle">identity relay - prefetch render - stable system base</text>
+      <text class="lbl-s" x="136" y="12.2" text-anchor="middle">consolidation trigger - upstream: chat/thread ids, tag relay</text>
+      <line class="wa" x1="82" y1="8" x2="97.6" y2="8"/>
+      <text class="lbl-s" x="84.2" y="6.8">packs</text>
+      <line class="wa" x1="97.6" y1="12" x2="82.4" y2="12"/>
+      <text class="lbl-s" x="85" y="15.4">turn signals</text>
+      <text class="code" x="178.6" y="32.4" text-anchor="end">HMF4-201A</text>
+    </svg>
+    <figcaption><span class="n">Figure 2-1.</span>Ownership: fabric logic lands on DuckBrain; Hermes stays a relay.</figcaption>
+  </figure>
+
+  <section class="para" style="margin-top:1.6mm">
+    <div class="num">2.1.2</div>
+    <div>
+      <h2>ALIGNMENT MATRIX.</h2>
+      <p class="flush">Every fabric capability maps to an existing surface it extends, or is named
+      as new. Only A2 is a new engine; everything else composes measured surface.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 2-1. DuckBrain additions A1-A10</div>
+  <table>
+    <thead><tr><th>ID</th><th>Addition</th><th>Extends</th><th>Serves</th></tr></thead>
+    <tbody>
+      <tr><td class="v">A1</td><td>Mount table</td><td>tables (declare)</td><td>Active Mount Table</td></tr>
+      <tr><td class="v">A2</td><td>Controller service</td><td>new (only engine)</td><td>two-speed passes</td></tr>
+      <tr><td class="v">A3</td><td>Rule registry</td><td>git-backed JSONL</td><td>deterministic rules</td></tr>
+      <tr><td class="v">A4</td><td>MOUNT_SESSION tool</td><td>MCP server</td><td>child bootstrap</td></tr>
+      <tr><td class="v">A5</td><td>Capability tokens</td><td>keys route</td><td>scoped delegation</td></tr>
+      <tr><td class="v">A6</td><td>Write validation</td><td>remember / tables</td><td>provenance integrity</td></tr>
+      <tr><td class="v">A7</td><td>Filter views</td><td>query / recall</td><td>Source x Filter x Mode</td></tr>
+      <tr><td class="v">A8</td><td>Tag &amp; binding registry</td><td>session-store join</td><td>identity, fail closed</td></tr>
+      <tr><td class="v">A9</td><td>Mount events</td><td>events + realtime</td><td>observability</td></tr>
+      <tr><td class="v">A10</td><td>Receipts extension</td><td>receipts route</td><td>pack + diff + guards</td></tr>
+    </tbody>
+  </table>
+
+  <div class="lower" style="margin-top:2.2mm">
+    <div>
+      <section class="para">
+        <div class="num">2.1.3</div>
+        <div><h2>HERMES-SIDE CHANGES B1-B7.</h2></div>
+      </section>
+      <div class="tcap">Table 2-2. Shim and core changes</div>
+      <table>
+        <thead><tr><th>ID</th><th>Change</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td class="v">B1</td><td>Slim shim: identity relay + prefetch render</td><td>plugin</td></tr>
+          <tr><td class="v">B2</td><td>Turn-signal relay (paths, cwd, ids, tokens)</td><td>shim</td></tr>
+          <tr><td class="v">B3</td><td>on_pre_compress = consolidation only</td><td>shim</td></tr>
+          <tr><td class="v">B4</td><td>Expose MOUNT_SESSION to tokened children</td><td>shim</td></tr>
+          <tr><td class="v">B5</td><td>Upstream: chat_id/thread_id fields</td><td>core</td></tr>
+          <tr><td class="v">B6</td><td>Upstream: delegation tag relay</td><td>core</td></tr>
+          <tr><td class="v">B7</td><td>Fabric settings live in DuckBrain config</td><td>config</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">WARNING</span>
+        <p>The DuckBrain HTTP key exists only in the service configuration; nothing documents
+        distributing it to operator dashboards. Fix before phase 2 exposes receipt surfaces.</p>
+      </div>
+      <div class="notice">
+        <span class="tag">NOTE</span>
+        <p>Prefix-cache behavior is verified for tail-appended prefetch payloads; re-verify whenever
+        the session model provider changes.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>IFACE CHECK - BEFORE PHASE 2</span><span>OPS</span></div>
+        <ol>
+          <li><span>1</span><span>PROBE :3000/HEALTH - 200 open</span></li>
+          <li><span></span><span>&#10003; AUTH - x-api-key on rest</span></li>
+          <li><span>2</span><span>DECLARE MOUNT TABLE - A1</span></li>
+          <li><span>3</span><span>GREP MCP LIST - A4 absent</span></li>
+          <li><span></span><span>&#10003; KEYS ROUTE - token schema</span></li>
+          <li><span>4</span><span>RECONCILE SHIM - repo == live</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">INTERFACE ALIGNMENT &mdash; MEASURED SURFACES</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4</span></span>
+      <span>Page <span class="fill" style="width:18mm">2-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>
