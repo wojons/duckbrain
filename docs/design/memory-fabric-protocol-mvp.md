@@ -8,6 +8,103 @@ audience: the engineer who builds it without talking to us.
 
 ---
 
+## 0. CORRECTIONS FROM THE PANEL AUDIT (2026-11-29, BINDING — supersedes conflicts below)
+
+Four parallel audits (wire protocol, schema/index, UX, Auger) verified every assumption against
+real source. Verdict: **no fatal flaws; the MVP is buildable as scoped.** The corrections below
+are binding where they contradict sections 1-3:
+
+1. **Composite keys do not exist in the substrate.** PK machinery is single-column end to end
+   (declare writes keyColumns:[primary]; PK-addressed verbs take one value). Therefore: mount
+   table key = `mount_key = hash(session_id|uri|slice)` (synthetic varchar PK), receipt key =
+   `receipt_key = hash(session_id|turn)`; session_id/uri/slice stay plain columns. Decide slice
+   semantics: coexisting slices per uri (3-part logical key, reslice = new row + unmount old) is
+   the chosen semantics; handbook table 5-1 "keyed by session_id + uri" is corrected here.
+2. **The keys route does not mint.** `keys.ts` is a read-only key-tree browser. Minting is the
+   `duckbrain token --role=<role> --namespace=<ns>` CLI (hashed store, mtime hot-reload,
+   expiresAt enforced per request). The fabric scope set (fabric:mounts etc.) does NOT exist in
+   the auth model (closed 4-role enum + tableGrants). MVP auth = role `writer` token scoped to
+   the fabric namespace + tableGrants on mount/receipt tables + expiresAt. Verb scopes are a
+   named post-MVP DuckBrain workstream; docs must not print unenforceable scopes.
+3. **Fabric receipts are a NEW family, not the existing receipts route.** The existing route
+   dedupes on receipt_id (2xx duplicate replay, 409 = CONTENT CONFLICT — inverted vs our spec)
+   and its schema quarantines URI-shaped strings, so fabric payloads cannot land there. Build
+   the fabric receipt ledger as a new append-only family copying the observation_hash pattern
+   (canonical-JSON sha256, sealed segments, serialized tail). Semantics: 2xx = replay of
+   identical receipt; 409 = conflicting re-append.
+4. **Cursor/replay events live on `GET /api/ns/:ns/changes`** (not /api/events/:namespace,
+   which is connection-map SSE without cursors). Delivery is commit-gated (events derive from
+   namespace git commits) — document the latency; payloads are `duckbrain.change.v1` row-change
+   shapes, so mount fanout = declared-table change events. RLS applies on replay and live.
+5. **There is no session store in DuckBrain.** The binding row is a declared fabric table
+   (single PK = session_id); the session-store join lives in the PLUGIN, which writes the
+   binding row. `GET /v1/fabric/binding` reads that table.
+6. **records:validate is a pre-flight verb, not a write-path gate.** Enforcing it inside
+   existing writes would break every current consumer (they funnel through rememberTool without
+   kind/project fields, and `kind`'s real enum is person|event|concept|message|config|raw_note).
+   MVP: DuckBrain write paths unchanged; the plugin calls validate BEFORE writes. SIZE caps and
+   content-hash dedupe are new machinery (no per-record cap or hash dedupe exists today; only
+   the 10MB body limit).
+7. **Idempotency exists on tables writes only** (content-hash bindings, fsync-before-ack,
+   in-process index). MVP idempotency scope = the new fabric verbs via the same machinery;
+   /api/memories has none — named, not hidden. Receipt dedupe at scale: do NOT full-scan; use
+   Idempotency-Key replay + a monotonic `last_receipt_turn` on the binding row.
+8. **Server-side budget deltas.** The substrate serializes writes (per-ns gate + cross-process
+   lockfile, 2s wait → retryable 503 SERIALIZER_LOCKED), but plugin read-compute-PATCH of
+   absolute token_cost_chars is an application-level lost update. POST /v1/fabric/mounts applies
+   deltas server-side in one transaction envelope; per-turn touches go through the multi-op
+   transaction (one lock, one audit batch, one fsync per turn).
+9. **Retention is new.** Nothing prunes table rows today. Ship an ops cron: rewrite receipt
+   segments older than 30-90 days into a per-(session, day) rollup; GC mounts/bindings for
+   sessions inactive K days; segment-consolidation MERGE after.
+10. **Namespace scoping:** fabric tables live in the session's PROJECT namespace (the only
+    partition unit), never one global table — otherwise every fast-pass read scales with the
+    whole fleet.
+11. **Prefix + envelope:** route = `/api/fabric/v1/*` (keeps the /api convention); missing
+    X-Fabric-Version = 400 fail-closed (no silent default); error envelope = house flat
+    `{error, code}` unless the family declares the nested form deliberately — DECIDED: flat.
+    `table_version` is fabric-route-owned state. Budget ceilings are plugin-side and receipted,
+    not DuckBrain-enforced. EMBEDDING_DEGRADED/LOCK_HELD: LOCK_HELD := SERIALIZER_LOCKED
+    (real); EMBEDDING_DEGRADED dropped from the MVP retryable set.
+12. **Plugin config location:** profiles live at `~/.hermes/memory-fabric/<profile>.yaml`
+    (git-backed), NOT inside the plugin dir — the plugin manager can clobber/move plugin-tree
+    files on update; plugin ships only defaults/templates; backup_paths() must return the
+    profile paths so `hermes backup` covers them.
+13. **Plugin runtime contract:** `is_available()` must stay network-free (configured-but-
+    unreachable backend is a normal state with its own UX: deterministic-only turn, receipt
+    gap, status tool — battery item h). T0 mounts run in initialize(), NOT prefetch() — the
+    manager bounds external prefetch at 8s and a cold turn-1 fetch would blow it (turn 1 may
+    legitimately show no recall indicator; document it). Tools are prefixed `fabric_*`;
+    handle_tool_call takes **kwargs; zero module-level profile state (multiplexing contract).
+    FILE-layer ingestion hashes `previous_content` from notify_memory_tool_write — never
+    old_text string-matching.
+14. **Install/grant UX (locked):** install = clone into `~/.hermes/plugins/memory/memory-fabric/`
+    (or catalog later) → `hermes memory setup memory-fabric` wizard (provider entry, deps,
+    schema prompts, secret to .env via save_env_value, non-secrets to config) → start new
+    session → recall indicator. Grant = `duckbrain token --role=writer --namespace=<fabric-ns>`
+    on the host; least privilege = namespace-scoped + tableGrants + expiry. Off-switch =
+    `hermes plugins disable memory-fabric` (built-in memory unaffected). Monitoring day one =
+    `hermes memory-fabric receipt|audit` CLI + DuckBrain SSE `changes` stream + ossification
+    watchdog reading events+receipts only; plugin failures log to `~/.hermes/logs/agent.log`,
+    errors via `hermes logs errors`; hold latency lives in receipts (`hold_ms`).
+15. **Auger corrections:** AUG-216 does not exist — the landed packet/locator work is
+    AUG-121 (packet + sha256 digest bound to approval), AUG-124 (lifecycle states, version
+    1.0), AUG-138 (decision-ref ledger edges); retrieval is AUG-214/215, still pending. Task
+    packets are CLI/file-artifact (`auger spec task-packet --task ID`, digest JSON), NOT
+    HTTP-served; the read-only API (`auger api`, loopback :8768, OpenAPI parity-gated, 10
+    routes) serves blocks (/specs/{blockId} with source locators) but not task packets, and
+    its /specs corpus contains zero task blocks. Therefore: MVP connector transport = CLI/
+    file-artifact (stated, not implied); uri id-space = author-chosen `<task>` block ids (NOT
+    AUG row ids; mapping via `auger spec context`); slices map whole-only for MVP (one packet,
+    one digest); provenance cites (block id, version) or packet digest — bare ids forbidden.
+    Connector read-only, fail-closed: absent Auger = skip/unmount L3 with a receipted
+    connector-unavailable event, never a session error. DuckBrain/auger double-mount caveat:
+    dedupe by digest before mounting both L2 and L3.
+
+Where section 1-3 text contradicts items 1-15, section 0 wins.
+
+---
+
 ## 1. Protocol — the stable communication layer
 
 **Transport:** HTTP JSON on DuckBrain :3000 (`x-api-key` auth; key minted per consumer via the
