@@ -15,7 +15,10 @@
       "provider": "morph",
       "model_rotation": ["kimi-latest", "morph-dsv41flash", "deepseek-flash-latest"],
       "gate_arm": "python3 -m pytest tests -k memory_provider -q (passed summary + exit 0; floor/ceiling cases in output)",
-      "outcome": "in_flight"
+      "outcome": "closed",
+      "worker_commit": "514888e74bb66dd57e98382e66c3fbdaba742447",
+      "landing_merge": "f8f920e86892d3c29cb74000074b56a4d31ae1d5",
+      "gate_at_landing": "/usr/bin/python3 -m pytest tests -k memory_provider -q -> 16 passed in 1.84s, exit 0 (budget_floor + budget_ceiling cases in output)"
     },
     {
       "id": "DF-2026-27",
