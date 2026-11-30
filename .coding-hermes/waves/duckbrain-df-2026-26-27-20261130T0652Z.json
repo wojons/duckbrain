@@ -1,8 +1,8 @@
 {
-  "wave_id": "duckbrain-df-2026-26-27-20261130T0652Z",
-  "driver": "DF-2026-26/DF-2026-27 fabric fast-build rip (CoS seat plan 2026-11-30, owner RUN IT)",
-  "scope_guard": "rows matching DF-2026-2 that are not complete; work-order names DF-2026-26 and DF-2026-27; :3000 daemon out of scope (deploy owner-gated); no service restarts; no docker on host ports",
-  "mode": "SERIAL (both rows edit plugins/hermes-memory-provider/__init__.py; 27 depends on 26's budget state)",
+  "wave_id": "duckbrain-df-2026-2x-20261130T0652Z",
+  "driver": "DF-2026-26/27 fabric fast-build rip (CoS seat plan 2026-11-30, owner RUN IT) CONTINUED over the remaining open DF-2026-2* provider rows (DF-2026-23, DF-2026-24) per driver loop rule 1",
+  "scope_guard": "rows matching DF-2026-2 that are not complete; :3000 daemon out of scope (deploy owner-gated); no service restarts; no docker on host ports",
+  "mode": "SERIAL (all rows edit plugins/hermes-memory-provider/__init__.py; 27 on 26's budget state, 24 behind 23's scopes)",
   "rows": [
     {
       "id": "DF-2026-26",
@@ -33,6 +33,32 @@
       "worker_commit": "3b79dd2e7184d61ac758bf0e5e4252f79a65e36f",
       "landing_merge": "c094af0fc65082df2c06f3fa3f3427b3db8f65f9",
       "gate_at_landing": "/usr/bin/python3 -m pytest tests -k memory_provider -q -> 21 passed, exit 0 (all 4 receipt cases + floor/ceiling cases in output)"
+    },
+    {
+      "id": "DF-2026-35",
+      "kind": "upstream-request-row (record-only, filed 2026-11-30 for DF-2026-24 AC4; totalwindupflightsystems/hermes-agent has issues DISABLED, verified — this row is the named record)",
+      "worktree": "none (record-only)",
+      "outcome": "filed_blocked_hermes_agent_side"
+    },
+    {
+      "id": "DF-2026-23",
+      "status_at_wave_start": "pending",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-23",
+      "branch": "wt/DF-2026-23",
+      "base_sha": "b92c61a7",
+      "brief": "/tmp/df-2026-23-brief-kara-f23.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "outcome": "in_flight"
+    },
+    {
+      "id": "DF-2026-24",
+      "status_at_wave_start": "pending",
+      "worktree": "queued behind DF-2026-23",
+      "brief": "PENDING (written after DF-2026-23 lands)",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "outcome": "queued_behind_DF-2026-23"
     }
   ],
   "landing_protocol": "commit in tree + judge/test re-proven at landing commit: re-run row GATE ARM at the landing commit and quote output; board edits single-row JSONL law, board commits separate from code",
