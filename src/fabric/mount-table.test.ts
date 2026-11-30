@@ -152,7 +152,10 @@ beforeEach(() => {
   // (<namespacesRoot>/.duckbrain-table-idempotency/<ns>.jsonl) and RELOAD
   // from disk when the in-memory index is dropped — wipe the ledger too, or
   // a key bound by an earlier test replays its stored result and silently
-  // skips the write this test means to exercise.
+  // skips the write this test means to exercise. RED proof: removing this
+  // wipe reproduces all three rework failures — replay sees 0 rows, the
+  // FILTER read throws Table 'fabric_mounts' not found, and the second
+  // session's scoped read sees 0 rows.
   fs.rmSync(path.join(tmpRoot, ".duckbrain-table-idempotency"), {
     recursive: true,
     force: true,
