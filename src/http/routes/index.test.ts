@@ -49,6 +49,9 @@ describe("Routes barrel exports (index.ts)", () => {
       "REALTIME_ROUTE_PATH",
       // OBS-DUCKBRAIN-001: read-ledger query routes (additive export)
       "createReadsRoutes",
+      // DF-2026-28: Memory Fabric verbs + family version guard (additive exports)
+      "createFabricRoutes",
+      "fabricVersionGuard",
     ];
     const actualExports = Object.keys(routeIndex).filter(
       (k) => k !== "default",
