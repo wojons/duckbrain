@@ -1,0 +1,7 @@
+columns: key
+rows: 5
+{"key":"/projects/alpha"}
+{"key":"/projects/beta"}
+{"key":"/contacts/alice"}
+{"key":"/fleet/projects/alpha/status"}
+{"key":"/notes/misc"}

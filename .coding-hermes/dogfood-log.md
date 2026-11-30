@@ -1365,3 +1365,71 @@ this fire exercised the battery path, not the user search path. Delivery 1's war
 applicable evidence; no PERF row was minted.
 
 ch:trace tick=duckbrain-dogfood-2026-11-30-00-00-45 fire=4 mode=install-leg-executed target=26a4f3ac756781daa09f48ff173f312bbf727162 rows_filed=1 rows=DOGFOOD-038 annotated=DOGFOOD-036 install=executed:bunker-mvp-substitute fresh-install=OK tests=OK memory=/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire4 perf=no-remeasure-unchanged-product evidence=.coding-hermes/evidence/dogfood-2026-11-30-fire4/
+## 2026-11-30e — fire 5: the read-only SQL surface works, but `query` re-parses the whole store per call
+
+Fifth inbound dispatch of tick duckbrain-dogfood-2026-11-30-00-00-45 (gateway census: 19:00:50, 19:29:14,
+19:49:06, 20:16:18, 21:11:03 — this fire is the 21:11:03 one). Head `794ff8e2` = `origin/main`, parity `0 0`.
+The product allowlist `src bin dist package.json README.md docs skills` is byte-identical from fire 1's measured
+tree `3af6fb10` (the diff is empty; all 45 changed paths are board, log and evidence records).
+
+**Arm choice.** Fires 1-4 already drove HTTP (health, namespace create, exact-key read, key-tree, keyword search),
+CLI `remember`/`recall`, the stdio MCP lifecycle and the install battery. None touched the read-only SQL surface,
+so this fire walked it: `duckbrain query` (README:203/217, `docs/guide/cli-reference.md`:255-274) plus
+`search-index rebuild|status`, `list-keys`, `forget <id>` and the three saved templates.
+
+**Verdict.** The SQL surface WORKS and is genuinely useful on a small store — one user-noticeable cost, two
+contract gaps. Time-to-first-success ~1 minute on a scratch namespace (five `remember`s then the README example
+query), zero friction on the happy path.
+
+**Functionality** (scratch ns `probe5b`, evidence `out2/`): five CLI writes rc=0 (concept/concept/person/
+raw_note/config) and the namespace auto-committed to git with a clean tree; the README example query returned
+`rows: 2` for `/projects/*`; `count(*)` → 5; `--limit=2` → 2 rows; `--limit=5000` clamped to the 1000 cap;
+`SELEC ...` rejected rc=1; `INSERT`/`DELETE`/`DROP` rejected rc=1 with the read-only message (promise holds);
+`search-index status` → `rebuild` (rowCount 5, 215ms) → `status`; `search beta` → 1 hit (score 0.8199);
+`list-keys` tree; `recall --key=/notes/misc` → id; `forget <id>` → ✓; the post-forget `query` excludes the
+tombstone. Templates: `per-project-status` returns a row but `priority/enabled/last_tick` are NULL when the JSON
+body is in `content=` (the template reads `embedding_text`) → DOGFOOD-040.
+
+**PERF (Step 2b)** — the headline operation a user runs is a query, and on the shipped store it is slow enough
+to notice:
+- `duckbrain query "SELECT count(*) AS n FROM memories" --namespace=scheduler` (899,713 rows):
+  16.33s / 13.81s / 15.78s wall, maxrss 4.20 / 4.19 / 4.08GB.
+- Same command on coding-hermes (247,369 rows): 2.05s / 1.87s, 397MB.
+- `--template cost-series` on scheduler: 22.58s, 6.39GB.
+- Isolation (`perf-attribute.js`, view DDL copied from `src/duckdb/query-surface.ts:418-430`): raw `read_json`
+  count 13.58s/9.77s vs windowed view 15.22s/13.41s on scheduler — 259,291 jsonl files, 2.73GB, directory walk
+  only 352ms; coding-hermes 20,054 files, 1.12s/0.66s vs 1.07s/1.02s.
+- Reading: the cost is the full per-invocation parse of the namespace JSONL (file count, not row count: 259k
+  files → 13.6s, 20k → 1.1s) plus the whole-corpus `ROW_NUMBER` dedup window (~2-3.6s); a `count(*)` peaking at
+  4.2GB RSS is an OOM risk on a shared host, not just a wait. Filed as **PERF-019** with the file:line.
+
+**Findings filed** (ids minted by `board_next_id.py`, each verified free before append; `boardctl validate`
+RESULT: OK, zero duplicate task ids, 659 rows):
+- **PERF-019** (P1) — `query` re-parses the entire namespace per invocation: 13.8-16.3s and 4.1-4.2GB maxrss on
+  the shipped `scheduler` namespace vs 1.9-2.1s on coding-hermes; mechanism isolated, unowned by
+  RETR-009 / DOGFOOD-031 / PERF-002/003/017.
+- **DOGFOOD-039** (P2) — a missing namespace is handled three ways by the CLI: `query` rc=0 `rows: 0` with zero
+  stderr, `recall` rc=0 "No memories found", `list-keys` rc=0 "No keys found", while `search` and `status` rc=1
+  "Namespace ... does not exist"; HTTP read endpoints 404 (GAP-025).
+- **DOGFOOD-040** (P3) — `query --template` row shapes are undocumented; a natural `content=` JSON body renders
+  NULL fields, so the templates are usable only by reading the TS source.
+
+**Install leg: not re-run, and not a silent pass.** Covered by this tick's fire 4 battery on substitute
+bunker-mvp (fresh-install OK; tests 2556 passed / 6 skipped / 0 failed; docker build + compose + deploy +
+ui-probe OK) whose tested tree is product-identical to this HEAD. The designated-host clause stays with
+DOGFOOD-036 / DOGFOOD-038.
+
+**Writes made by this delivery:** the three rows above with their `task_created` events, this entry, and the
+evidence tree `.coding-hermes/evidence/dogfood-2026-11-30-fire5/` (INDEX.md, MEASUREMENTS.md, probe scripts,
+out2/out3/out4/timing). DuckBrain record in namespace `dogfood`:
+`/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire5`, id
+`b992cb7c-735a-4a5a-9e5d-0d9a7f0e5a2d` (grep-verified once on disk). No product code, prior-fire row, scheduler
+state, config, visibility or permission change. No foreman wake — the duckbrain-dogfood and duckbrain foreman
+lanes are both enabled.
+
+**Not filed, recorded instead:** `search-index --help` is read as an action ("Unknown search-index action:
+--help") although `query --help` works; `search-index status` reports `gitignored:false` before the index file
+exists and `true` after; an invalid `--domain` is rejected with a message that enumerates the enum (good error
+design) although the README CLI table never lists the enum.
+
+ch:trace tick=duckbrain-dogfood-2026-11-30-00-00-45 fire=5 mode=documented-surface-walk target=794ff8e2f9c8e724c85628ca56c512ce51cde752 rows=PERF-019,DOGFOOD-039,DOGFOOD-040 rows_filed=3 install=covered:fire4-bunker-mvp-substitute perf=PERF-019 memory=/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire5 evidence=.coding-hermes/evidence/dogfood-2026-11-30-fire5/

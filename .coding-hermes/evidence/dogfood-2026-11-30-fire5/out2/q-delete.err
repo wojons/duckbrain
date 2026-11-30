@@ -1,0 +1,4 @@
+[duckbrain] Cleared stale DuckDB connections
+(node:1657802) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✗ Statement rejected: it contains a keyword that can mutate state, write files, or load extensions (INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/ATTACH/DETACH/COPY/PRAGMA/VACUUM/CALL/INSTALL/LOAD/SET/EXPORT/IMPORT/BEGIN/COMMIT/ROLLBACK/CHECKPOINT/PREPARE/EXECUTE/ANALYZE). The query surface is strictly read-only.

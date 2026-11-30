@@ -1,0 +1,5 @@
+[duckbrain] Cleared stale DuckDB connections
+[recall] Tool called with input: {"namespace":"ns-typo-typo","limit":10,"mode":"prefix","prefix":"/"}
+[recall] Validated input: { limit: 10, offset: 0, namespace: 'ns-typo-typo' }
+(node:1793659) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

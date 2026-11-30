@@ -1,0 +1,2 @@
+[duckbrain] Cleared stale DuckDB connections
+Error: Namespace 'ns-typo-typo' does not exist. Run 'duckbrain namespace list' to see available namespaces.

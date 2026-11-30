@@ -1,0 +1,3 @@
+columns: project, priority, enabled, last_tick, timestamp
+rows: 1
+{"project":"alpha","priority":null,"enabled":null,"last_tick":null,"timestamp":"2026-11-30T02:28:37.084Z"}

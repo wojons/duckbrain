@@ -1,0 +1,14 @@
+{
+  "namespace": "probe5b",
+  "indexExists": true,
+  "dbPath": "/home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/fire5/namespaces/probe5b/.search/fts.duckdb",
+  "meta": {
+    "version": 1,
+    "indexedAt": "2026-11-30T02:28:46.316Z",
+    "rowCount": 5,
+    "sourceFiles": 5,
+    "durationMs": 215
+  },
+  "sizeBytes": 1847296,
+  "gitignored": true
+}

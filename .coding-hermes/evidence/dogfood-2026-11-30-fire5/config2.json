@@ -1,0 +1,53 @@
+{
+  "defaultNamespace": "probe5b",
+  "namespacesPath": "/home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/fire5/namespaces",
+  "gitBatching": {
+    "maxLines": 100,
+    "maxSeconds": 1,
+    "enabled": false
+  },
+  "storage": {
+    "maxLinesPerChunk": 1000,
+    "maxBytesPerChunk": 1048576
+  },
+  "durability": {
+    "defaultMode": "buffered",
+    "overrides": {}
+  },
+  "customTools": {
+    "enabled": false,
+    "timeoutMs": 5000,
+    "maxHeapMb": 64,
+    "tools": []
+  },
+  "namespaces": {
+    "autoCreate": true
+  },
+  "serialization": {
+    "maxPendingRows": 10000,
+    "maxPendingBytes": 33554432
+  },
+  "realtime": {
+    "enabled": false
+  },
+  "squash": {
+    "maxAgeDays": 30,
+    "thresholdRecords": 1000,
+    "autoCompact": false,
+    "squashGitHistory": false,
+    "compressionLevel": 6
+  },
+  "namespaceMappings": {
+    "probe5b": "/home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/fire5/namespaces/probe5b"
+  },
+  "embedding": {
+    "provider": "auto",
+    "model": "text-embedding-qwen3-embedding-0.6b",
+    "dimensions": 384,
+    "cacheDir": ".embeddings",
+    "concurrency": 4
+  },
+  "s3": {
+    "enabled": false
+  }
+}

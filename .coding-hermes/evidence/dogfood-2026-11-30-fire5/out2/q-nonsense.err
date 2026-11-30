@@ -1,0 +1,4 @@
+[duckbrain] Cleared stale DuckDB connections
+(node:1657676) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✗ Statement rejected: only read-only SELECT statements are allowed (got 'selec').

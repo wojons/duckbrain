@@ -1,0 +1,4 @@
+[duckbrain] Cleared stale DuckDB connections
+[search-index] Rebuilding index for namespace 'probe5b' @ /home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/fire5/namespaces/probe5b/.search
+(node:1658186) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

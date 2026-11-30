@@ -1,0 +1,4 @@
+columns: key
+rows: 2
+{"key":"/contacts/alice"}
+{"key":"/fleet/projects/alpha/status"}

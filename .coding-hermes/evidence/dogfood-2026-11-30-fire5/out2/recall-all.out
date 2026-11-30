@@ -1,0 +1,51 @@
+Found 5 memories:
+{
+  "id": "caa9aa1e-06ea-4c18-ad9e-52a325de0843",
+  "key": "/fleet/projects/alpha/status",
+  "domain": "config",
+  "timestamp": "2026-11-30T02:28:37.084Z",
+  "author": "totalwindupflightsystems@gmail.com",
+  "action": "add",
+  "embedding_text": "{\"state\":\"green\",\"owner\":\"dogfood\"}",
+  "attributes": {}
+}
+{
+  "id": "af9b5f45-b4b0-482d-836f-5d31ab53e455",
+  "key": "/notes/misc",
+  "domain": "raw_note",
+  "timestamp": "2026-11-30T02:28:36.387Z",
+  "author": "totalwindupflightsystems@gmail.com",
+  "action": "add",
+  "embedding_text": "Scratch note about shipping",
+  "attributes": {}
+}
+{
+  "id": "35b6c081-7fb9-48d7-89ac-3e2bed055aa1",
+  "key": "/contacts/alice",
+  "domain": "person",
+  "timestamp": "2026-11-30T02:28:35.640Z",
+  "author": "totalwindupflightsystems@gmail.com",
+  "action": "add",
+  "embedding_text": "Met at conference",
+  "attributes": {}
+}
+{
+  "id": "b4b092ed-71fb-4e77-9cc3-f13c11d0ab8a",
+  "key": "/projects/beta",
+  "domain": "concept",
+  "timestamp": "2026-11-30T02:28:34.834Z",
+  "author": "totalwindupflightsystems@gmail.com",
+  "action": "add",
+  "embedding_text": "Beta project retro notes",
+  "attributes": {}
+}
+{
+  "id": "82529b73-68b3-4f14-87b8-5cf8ea0033ce",
+  "key": "/projects/alpha",
+  "domain": "concept",
+  "timestamp": "2026-11-30T02:28:33.993Z",
+  "author": "totalwindupflightsystems@gmail.com",
+  "action": "add",
+  "embedding_text": "Alpha project kickoff notes",
+  "attributes": {}
+}

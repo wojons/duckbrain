@@ -1,0 +1,4 @@
+[duckbrain] Cleared stale DuckDB connections
+(node:1657189) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Note: results auto-capped at 1000 rows (read-only surface) — add a LIMIT clause to refine.
