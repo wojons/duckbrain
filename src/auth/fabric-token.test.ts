@@ -4,8 +4,8 @@
  * The memory-fabric wire client (memory-fabric-protocol-mvp.md §1, auth
  * paragraph) authenticates with a DuckBrain API key carrying the EXISTING
  * closed role `writer`, namespaces scoped to the fabric namespace(s),
- * `tableGrants` covering the fabric mount + receipt tables, and an enforced
- * expiry. Before this row nothing named that credential family in production
+ * `tableGrants` covering the fabric mount + receipt + records tables, and an
+ * enforced expiry. Before this row nothing named that credential family in production
  * code, and `duckbrain token` could not mint table grants or an expiry at all
  * (the RED grep over src/cli + src/auth was empty).
  *
@@ -49,6 +49,7 @@ import { authorizeRawSql, authorizeTableAccess, namespaceScopeDenial } from "./r
 import {
   FABRIC_MOUNTS_TABLE,
   FABRIC_RECEIPTS_TABLE,
+  FABRIC_RECORDS_TABLE,
   FABRIC_WRITER_ROLE,
   FABRIC_WRITER_TABLE_GRANT,
   FABRIC_WRITER_TABLES,
@@ -180,10 +181,12 @@ describe("DF-2026-29 fabric writer contract (module)", () => {
     expect([...FABRIC_WRITER_TABLES]).toEqual([
       "fabric_mounts",
       "fabric_receipts",
+      "fabric_records",
     ]);
     expect(fabricWriterTableGrants()).toEqual({
       [FABRIC_MOUNTS_TABLE]: "rw",
       [FABRIC_RECEIPTS_TABLE]: "rw",
+      [FABRIC_RECORDS_TABLE]: "rw",
     });
     expect(FABRIC_WRITER_TABLE_GRANT).toBe("rw");
     // Fresh object per call: token entries are mutable plain JSON.
@@ -204,6 +207,7 @@ describe("DF-2026-29 fabric writer contract (module)", () => {
     expect(entry.tableGrants).toEqual({
       fabric_mounts: "rw",
       fabric_receipts: "rw",
+      fabric_records: "rw",
     });
     expect(entry.expiresAt).toBe(expiresAt);
     // The store's own schema accepts it — no forked auth shape.
@@ -300,22 +304,22 @@ describe("DF-2026-29 fabric writer contract (module)", () => {
       parseFabricWriterTokenEntry(baseEntry({ namespaces: undefined })),
     ).toThrow(/at least one fabric namespace/);
 
-    // Only one of the two fabric tables, or the wrong direction.
+    // Only some of the fabric tables, or the wrong direction.
     expect(() =>
       parseFabricWriterTokenEntry(
         baseEntry({ tableGrants: { fabric_mounts: "rw" } }),
       ),
-    ).toThrow(/fabric_mounts and fabric_receipts/);
+    ).toThrow(/fabric_mounts, fabric_receipts, fabric_records/);
     expect(() =>
       parseFabricWriterTokenEntry(
         baseEntry({
           tableGrants: { fabric_mounts: "rw", fabric_receipts: "read" },
         }),
       ),
-    ).toThrow(/fabric_mounts and fabric_receipts/);
+    ).toThrow(/fabric_mounts, fabric_receipts, fabric_records/);
     expect(() =>
       parseFabricWriterTokenEntry(baseEntry({ tableGrants: undefined })),
-    ).toThrow(/fabric_mounts and fabric_receipts/);
+    ).toThrow(/fabric_mounts, fabric_receipts, fabric_records/);
 
     // No usable expiry: the credential must expire.
     expect(() =>
@@ -348,6 +352,7 @@ describe("DF-2026-29 fabric writer contract (module)", () => {
     expect(parseFabricWriterTokenEntry(wider).tableGrants).toMatchObject({
       fabric_mounts: "rw",
       fabric_receipts: "rw",
+      fabric_records: "rw",
       memories: "read",
     });
 
@@ -381,12 +386,16 @@ describe("DF-2026-29 authorization through the real auth helpers", () => {
       tokenType: "apikey",
       roles: ["writer"],
       namespaces: [FABRIC_NS],
-      tableGrants: { fabric_mounts: "rw", fabric_receipts: "rw" },
+      tableGrants: {
+        fabric_mounts: "rw",
+        fabric_receipts: "rw",
+        fabric_records: "rw",
+      },
       expiresAt: future.toISOString(),
     });
   });
 
-  it("allows read+write on both fabric tables inside the fabric namespace", async () => {
+  it("allows read+write on every fabric table inside the fabric namespace", async () => {
     const principal = await authenticate(store, plaintext);
     for (const table of FABRIC_WRITER_TABLES) {
       expect(
@@ -567,11 +576,13 @@ describe("DF-2026-29 duckbrain token --fabric-writer", () => {
     expect(entry.tableGrants).toEqual({
       fabric_mounts: "rw",
       fabric_receipts: "rw",
+      fabric_records: "rw",
     });
-    // Value-agnostic shape check: the grant map is exactly the fabric pair.
+    // Value-agnostic shape check: the grant map is exactly the fabric trio.
     expect(Object.keys(entry.tableGrants).sort()).toEqual([
       FABRIC_MOUNTS_TABLE,
       FABRIC_RECEIPTS_TABLE,
+      FABRIC_RECORDS_TABLE,
     ]);
     const lifetime = Date.parse(entry.expiresAt) - Date.now();
     expect(lifetime).toBeGreaterThan(29.9 * DAY_MS);
@@ -655,6 +666,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
       "--role=writer",
       "--table-grant=fabric_mounts=rw",
       "--table-grant=fabric_receipts=rw",
+      "--table-grant=fabric_records=rw",
       "--expires-in=7d",
     ]);
 
@@ -665,8 +677,11 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
     expect(entry.tableGrants).toEqual({
       fabric_mounts: "rw",
       fabric_receipts: "rw",
+      fabric_records: "rw",
     });
-    expect(stdout).toContain("Table grants: fabric_mounts=rw, fabric_receipts=rw");
+    expect(stdout).toContain(
+      "Table grants: fabric_mounts=rw, fabric_receipts=rw, fabric_records=rw",
+    );
     // The preset marker belongs to the preset form only.
     expect(stdout).not.toContain(`Contract: ${FABRIC_WRITER_TOKEN_KIND}`);
     expect(mintedToken(stdout)).toMatch(/^[0-9a-f]{64}$/);
@@ -685,6 +700,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
       "fabric_mounts=rw",
       "--table-grant=fabric_mounts=rw",
       "--table-grant=fabric_receipts=rw",
+      "--table-grant=fabric_records=rw",
       "--expires-at",
       "2030-06-01T00:00:00Z",
     ]);
@@ -693,6 +709,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
     expect(entry.tableGrants).toEqual({
       fabric_mounts: "rw",
       fabric_receipts: "rw",
+      fabric_records: "rw",
     });
     expect(entry.expiresAt).toBe("2030-06-01T00:00:00.000Z");
   });
@@ -904,7 +921,7 @@ describe("DF-2026-29 negative controls: refused before minting", () => {
     // Without tableGrants the WRITER role is enough (documented back-compat),
     // but the entry is not a fabric-writer credential...
     expect(() => parseFabricWriterTokenEntry(entry)).toThrow(
-      /must grant rw on fabric_mounts and fabric_receipts/,
+      /must grant rw on fabric_mounts, fabric_receipts, fabric_records/,
     );
     // ...and adding a grant map that omits them is refused at the gate.
     const principal = await authenticate(snapshot, token);

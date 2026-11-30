@@ -4,8 +4,8 @@
  * The memory-fabric wire client authenticates with a DuckBrain API key and
  * needs exactly one credential class: the EXISTING closed role `writer`
  * (tables + sql grants), namespaces scoped to the fabric namespace(s) so a 403
- * lands on every other namespace, `tableGrants` that cover the fabric mount
- * and receipt tables, and an enforced `expiresAt`.
+ * lands on every other namespace, `tableGrants` that cover the fabric mount,
+ * receipt, and records tables, and an enforced `expiresAt`.
  *
  * This module names that class and builds/validates its store entry so the CLI
  * and the tests share one definition. It deliberately does NOT:
@@ -37,10 +37,14 @@ export const FABRIC_MOUNTS_TABLE = "fabric_mounts";
 /** The fabric receipt ledger table — DF-2026-33. */
 export const FABRIC_RECEIPTS_TABLE = "fabric_receipts";
 
+/** The fabric records write table grant name — DF-2026-36. */
+export const FABRIC_RECORDS_TABLE = "fabric_records";
+
 /** Every table a fabric writer must be able to read and write. */
 export const FABRIC_WRITER_TABLES = [
   FABRIC_MOUNTS_TABLE,
   FABRIC_RECEIPTS_TABLE,
+  FABRIC_RECORDS_TABLE,
 ] as const;
 
 export type FabricWriterTable = (typeof FABRIC_WRITER_TABLES)[number];
@@ -56,6 +60,7 @@ export function fabricWriterTableGrants(): Record<
   return {
     [FABRIC_MOUNTS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
     [FABRIC_RECEIPTS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
+    [FABRIC_RECORDS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
   };
 }
 
@@ -72,6 +77,7 @@ export interface FabricWriterTokenEntry {
   tableGrants: Record<string, TableGrant> & {
     fabric_mounts: TableGrant;
     fabric_receipts: TableGrant;
+    fabric_records: TableGrant;
   };
   expiresAt: string;
 }
@@ -213,7 +219,8 @@ function grantsBothFabricTables(
  * Validate that a store-shaped entry IS a fabric-writer credential.
  *
  * Required: a hashed key, EXACTLY the closed role `writer`, at least one
- * namespace, `rw` grants on BOTH fabric tables, and a parseable `expiresAt`.
+ * namespace, `rw` grants on ALL fabric tables (mounts, receipts, records),
+ * and a parseable `expiresAt`.
  *
  * "Covering" is literal: additional `tableGrants` are admitted here (a wider
  * token is still one the fabric can use), while the CLI preset refuses them so
@@ -255,8 +262,7 @@ export function parseFabricWriterTokenEntry(
   if (!grantsBothFabricTables(entry.tableGrants)) {
     throw new FabricTokenError(
       `Fabric writer token '${entry.name}' must grant ` +
-        `${FABRIC_WRITER_TABLE_GRANT} on ${FABRIC_MOUNTS_TABLE} and ` +
-        `${FABRIC_RECEIPTS_TABLE}.`,
+        `${FABRIC_WRITER_TABLE_GRANT} on ${FABRIC_WRITER_TABLES.join(", ")}.`,
     );
   }
 

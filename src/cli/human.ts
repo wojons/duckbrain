@@ -2305,8 +2305,8 @@ async function tokenCommand(args: string[]): Promise<void> {
     --expires-at=<ISO>    Absolute expiry (ISO-8601, e.g. 2026-12-31T00:00:00Z).
     --expires-in=<dur>    Relative expiry (<number><s|m|h|d>, e.g. 30d, 12h).
     --fabric-writer       Memory-fabric preset (DF-2026-29): role writer +
-                          fabric_mounts/fabric_receipts rw. Requires
-                          --namespace=<fabric-ns> and an expiry flag.
+                          fabric_mounts/fabric_receipts/fabric_records rw.
+                          Requires --namespace=<fabric-ns> and an expiry flag.
     --auth-file=<path>    Write the token to PATH instead of the default store
                           (env: DUCKBRAIN_AUTH_FILE). An explicit path that is
                           missing or unparseable is a fatal error — the token

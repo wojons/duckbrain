@@ -80,6 +80,7 @@ import { createReceiptsRoutes } from "../http/routes/receipts.js";
 import { createFabricRoutes } from "../http/routes/fabric.js";
 import { createFabricBindingRoutes } from "../http/routes/fabric-binding.js";
 import { createFabricRecordsValidateRoutes } from "../http/routes/fabric-records-validate.js";
+import { createFabricRecordsRoutes } from "../http/routes/fabric-records.js";
 import { createFabricReceiptRoutes } from "../http/routes/fabric-receipts.js";
 import { createReadLedgerStore } from "../http/readLedger.js";
 import { createHttpMetrics } from "../http/metrics.js";
@@ -964,6 +965,10 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   // its verb path and its own fail-closed version gate.
   app.use("/api/fabric/v1", createFabricRecordsValidateRoutes());
   app.use("/api/fabric/v1", createFabricBindingRoutes());
+  // DF-2026-36: the guarded records WRITE — records:validate's closed set is
+  // mandatory server-side before persistence; valid writes receipt into the
+  // fabric ledger. Writer-token + namespace tableGrants gated like mounts.
+  app.use("/api/fabric/v1", createFabricRecordsRoutes());
   // DF-2026-33: fabric receipt ledger + Source x Filter x Mode views.
   app.use("/api/fabric/v1", createFabricReceiptRoutes());
 

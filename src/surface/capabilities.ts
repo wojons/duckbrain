@@ -200,6 +200,20 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   },
   {
+    // DF-2026-36: the GUARDED WRITE — the closed set is MANDATORY server-side
+    // before persisting; valid writes land in the existing records store
+    // (rememberTool) and receipt into the fabric receipt ledger
+    // (observation-hash pattern). Legacy write routes stay untouched.
+    id: "fabric.records",
+    summary:
+      "Memory Fabric records write verb: server-side closed violation set (KIND/PROJECT/SIZE/MULTI/SNAPSHOT/HASH) mandatory before persist, records-store persistence, observation-hash fabric receipt per write",
+    http: ["POST /api/fabric/v1/records"],
+    na: {
+      cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1)",
+      mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
+    },
+  },
+  {
     // DF-2026-31: read-only binding lookup; write path is internal
     // upsertFabricBinding(), deliberately not a public verb.
     id: "fabric.binding",
