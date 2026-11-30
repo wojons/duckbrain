@@ -414,11 +414,16 @@ export function collectNamespaceJsonl(namespacePath: string): string[] {
  * Validity filtering (DOGFOOD-031) excludes rows
  * with expired valid_until or not-yet-valid valid_from, matching the
  * recall layer's default behavior.
+ *
+ * DB-HTTP-002: `content` is projected too — the view is the ad-hoc SQL
+ * surface over memory rows, so dropping the persisted client payload here
+ * would make `SELECT content FROM memories` fail (or serve embedding_text
+ * while the column exists elsewhere) for a record whose content diverged.
  */
 export function buildNamespaceViewSql(jsonlFiles: string[]): string {
   const fileList = jsonlFiles.map((f) => `'${f}'`).join(", ");
   return `CREATE TEMP VIEW memories AS
-SELECT id, key, domain, timestamp, author, action, embedding_text, attributes
+SELECT id, key, domain, timestamp, author, action, embedding_text, content, attributes
 FROM (
   SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY try_cast(timestamp AS TIMESTAMP) DESC NULLS LAST) AS __rn
   FROM read_json_auto([${fileList}], format='newline_delimited', ignore_errors=true, ${READ_JSON_COLUMNS})

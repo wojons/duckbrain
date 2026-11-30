@@ -75,7 +75,7 @@ export const KEYS_CACHE_VERSION = 1;
  * it (the rebuild SQL only needs `key`, `timestamp` and `action`).
  */
 const READ_JSON_COLUMNS_COPY =
-  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', attributes:'VARCHAR'}";
+  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', content:'VARCHAR', attributes:'VARCHAR'}";
 
 export function keysCacheEnabled(): boolean {
   return process.env[KEYS_CACHE_ENABLED_ENV] !== "off";
