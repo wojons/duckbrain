@@ -1,0 +1,188 @@
+{
+  "task": "INT-CI-046",
+  "title": "CORS example-app suite ENOTEMPTY teardown race",
+  "worker": "coding-hermes wave worker (wt/INT-CI-046)",
+  "date": "2026-11-30",
+  "worktree": "/home/kara/worktrees/duckbrain-INT-CI-046",
+  "branch": "wt/INT-CI-046",
+  "base_commit": "cd1febb85c1d74e5d815ef7fa3a6bd4cb9c1b616",
+  "file_changed": "src/cli/http-cors-example-app-001.test.ts",
+  "scope": "test-only (fixture teardown); no product code touched",
+
+  "symptom": {
+    "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmpdir>/cors-example-app-XXXX/taskboard/.git/objects'",
+    "where": "vitest suite teardown of src/cli/http-cors-example-app-001.test.ts (afterAll) — not a failing assertion",
+    "reported_occurrences": [
+      "CI run 46198628151 at 5d6da8a2 (docs-only commit): 306 files / 2562 tests green, teardown killed the run",
+      "judged runs b8210408 and 92bdaec4"
+    ],
+    "impact": "reds main on unrelated commits; intermittent (needs a sub-millisecond interleaving)"
+  },
+
+  "root_cause": {
+    "class": "1515 node-vitest-temp-git-enotempty-cleanup-race",
+    "mechanism": "The namespace write path (src/git/autocommit.ts: scheduleAsyncCommit) spawns an async git chain (init -> identity -> add -A -> diff -> commit -> push) when the test writes a table row. Nothing in the test body awaits that chain. afterAll closed the server and immediately fs.rmSync(namespacesPath, {recursive}) — Node's recursive rm walks the tree, then rmdirs; a git child still writing a loose object into .git/objects between the walk and the rmdir leaves the directory non-empty and the run dies with ENOTEMPTY.",
+    "second_shape": "A git commit may also spawn git gc --auto (gc.auto=6700 loose objects) and, with gc.autoDetach=true (default), detach it — a grandchild that outlives the command that started it and writes into .git/objects on its own schedule. Same failure, different writer.",
+    "not_the_cause": "Not a product defect: the JSONL write is durable before git runs, and git history is best-effort by design (module docstring of src/git/autocommit.ts). The fixture deleted a directory a live child was still using.",
+    "code_refs": [
+      "src/git/autocommit.ts: scheduleAsyncCommit (line ~587), asyncCommit (line ~486), drainAsyncCommits (line ~625), flushAllCommits (line ~861)",
+      "src/cli/http.ts:1546 — the daemon's own shutdown uses the same drain"
+    ]
+  },
+
+  "reproduction": {
+    "summary": "The microsecond ENOTEMPTY interleaving was NOT reproduced on this host (local runs are fast enough that git usually finishes first — which is why the bug is intermittent). The HAZARD the class describes was reproduced deterministically instead: a live git child with cwd inside the tmp root at the moment teardown deletes it.",
+    "harness": "A 0.4s-delay git wrapper first on PATH (/tmp/int-ci-046-shim/git: `sleep 0.4; exec /usr/bin/git \"$@\"`) widens every git invocation the namespace write spawns, standing in for a loaded CI runner. A temporary /proc scan in afterAll listed every process whose cwd resolves under the fixture tmp root, plus the state of <tmp>/taskboard/.git/objects.",
+    "pre_fix_observations": [
+      "shim, no extra delay — PROBE-046 gitDir=false objects=[] live=[\"2184295:/bin/sh /tmp/int-ci-046-shim/git init\",\"2184297:sleep 0.4\"]  (teardown deleted the root while `git init` was still running)",
+      "shim, +1200ms delay in the last test — PROBE-046 gitDir=true objects=[\"info\",\"pack\"] live=[\"2194574:/bin/sh /tmp/int-ci-046-shim/git add -A\",\"2194576:sleep 0.4\"]  (rm walked .git/objects while `git add -A` was live)",
+      "shim, +2400ms delay, three probes — [before-close] t=2586 gitDir=true objects=[\"info\",\"pack\"] live=[... git add -A]; [after-close] t=2594 identical; [after-rm] t=2604 gitDir=false objects=[] live=[... git add -A STILL ALIVE]  (the tree was deleted out from under a running git)",
+      "field residue from the unfixed suite on this host: /mnt/ssd/tmp/cors-example-app-{AMSJOb,NbSnlS,JQgOJ4,wqYt9M,FMjLjA} (2026-11-22 .. 2026-11-29) — each survived teardown with .git/objects/<xx>, COMMIT_EDITMSG or a half-written .git/index, i.e. git writing after the rm. Five orphan roots in nine days on one box."
+    ],
+    "post_fix_observations": [
+      "same shim, no extra delay — PROBE-046[post-drain] gitDir=true objects=[\"01\",\"09\",\"0d\",\"11\",\"6d\",\"83\",\"b6\",\"d7\",\"info\",\"pack\"] live=[]  (duration 6.21s: teardown waited for the chain to finish)",
+      "same shim, repeat — PROBE-046[post-drain] gitDir=true objects=[\"01\",\"0d\",\"6d\",\"83\",\"a7\",\"b5\",\"fe\",\"info\",\"pack\"] live=[]  (duration 5.83s)",
+      "the commit's loose objects are all present BEFORE removal, and no git process is live at the moment of the rm"
+    ],
+    "tmp_residue_after_fix": "0 new /mnt/ssd/tmp/cors-example-app-* roots created by today's 20 runs (the five above all predate 2026-11-30)."
+  },
+
+  "fix": {
+    "shape": "Fixture-side teardown hygiene in src/cli/http-cors-example-app-001.test.ts. Product code and the CORS assertions are untouched.",
+    "steps": [
+      {
+        "what": "git auto-maintenance off for EVERY git child, including grandchildren (beforeAll, before the first write)",
+        "how": "GIT_CONFIG_COUNT/GIT_CONFIG_KEY_n/GIT_CONFIG_VALUE_n env (git >= 2.31) set to gc.auto=0 and gc.autoDetach=false. The env is inherited down the whole process tree, so it binds the init/add/commit the write path spawns and any `git gc --auto` a commit would spawn — a `-c` flag on our own invocation could not, because the fixture does not launch git at all. Ambient GIT_CONFIG_* values are snapshotted and restored in afterAll (try/finally).",
+        "mechanism_proof": "in an empty scratch repo: with the env, `git config --get gc.auto` -> 0 and `git config --get gc.autoDetach` -> false; without it, both unset (gc.auto defaults to 6700, gc.autoDetach to true). Verified 2026-11-30."
+      },
+      {
+        "what": "teardown drains the git work instead of racing it (afterAll)",
+        "how": "(a) flushAllCommits() — force any open debounce window to commit NOW; the exit-path flush is fully synchronous, so nothing it starts can outlive the call. (b) await drainAsyncCommits(15_000) — the same bounded drain the HTTP daemon's shutdown uses; it settles on the child's close, so no git process is left writing into .git/objects. Budget 15s sits under vitest's 30s hookTimeout."
+      },
+      {
+        "what": "repo-level belt (afterAll)",
+        "how": "pinRepoAutoMaintenanceOff(<tmp>/taskboard) writes gc.auto=0 / gc.autoDetach=false into the namespace repo itself via `git --no-optional-locks config`, so the repo on disk refuses auto-maintenance too. Best effort, skipped when no repo exists."
+      },
+      {
+        "what": "removal that tolerates the errnos the race produced",
+        "how": "fs.rmSync(namespacesPath, {recursive, force, maxRetries: 12, retryDelay: 50}) — Node retries EBUSY/EMFILE/ENFILE/ENOTEMPTY/EPERM with linear backoff."
+      },
+      {
+        "what": "unique tmp root per run",
+        "how": "mkdtempSync(os.tmpdir(), `cors-example-app-${process.pid}-${Date.now().toString(36)}-`). mkdtemp was already unique; the pid+clock infix makes a shared/predictable root impossible even if a future edit drops mkdtemp."
+      }
+    ],
+    "declined": [
+      "git -c gc.auto=0 ... init inside the fixture: the fixture never runs git — the write path does — so an init-level flag would not bind the commit or its gc grandchild; the env form binds every invocation.",
+      "awaiting waitForNamespaceCommit(nsDir) only: it flushes a debounce window but is not what the write path opened here (first write to a repo-less namespace goes straight to scheduleAsyncCommit), so the in-flight chain would still need the drain.",
+      "retrying-rm alone: it papers over a live writer instead of waiting for it; kept only as the last-resort layer."
+    ]
+  },
+
+  "acceptance": {
+    "command": "pnpm vitest run src/cli/http-cors-example-app-001.test.ts",
+    "loop_script": "/home/kara/.hermes/cache/scratch/int-ci-046-acceptance.sh (20 sequential runs, one log per run, one JSONL record per run)",
+    "logs": "/tmp/int-ci-046-runs/run-<N>.log + /tmp/int-ci-046-runs/results.jsonl",
+    "window": "2026-11-30T19:44:55Z .. 2026-11-30T19:45:33Z (final committed bytes)",
+    "runs": 20,
+    "consecutive": true,
+    "all_exit_zero": true,
+    "runs_detail": [
+      {"run": 1, "exit": 0, "start": "2026-11-30T19:44:55Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "848ms", "enotempty": 0},
+      {"run": 2, "exit": 0, "start": "2026-11-30T19:44:56Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "868ms", "enotempty": 0},
+      {"run": 3, "exit": 0, "start": "2026-11-30T19:44:58Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "812ms", "enotempty": 0},
+      {"run": 4, "exit": 0, "start": "2026-11-30T19:44:59Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "882ms", "enotempty": 0},
+      {"run": 5, "exit": 0, "start": "2026-11-30T19:45:01Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "865ms", "enotempty": 0},
+      {"run": 6, "exit": 0, "start": "2026-11-30T19:45:02Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "927ms", "enotempty": 0},
+      {"run": 7, "exit": 0, "start": "2026-11-30T19:45:04Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.60s", "enotempty": 0},
+      {"run": 8, "exit": 0, "start": "2026-11-30T19:45:06Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.30s", "enotempty": 0},
+      {"run": 9, "exit": 0, "start": "2026-11-30T19:45:08Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.32s", "enotempty": 0},
+      {"run": 10, "exit": 0, "start": "2026-11-30T19:45:10Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.21s", "enotempty": 0},
+      {"run": 11, "exit": 0, "start": "2026-11-30T19:45:12Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.06s", "enotempty": 0},
+      {"run": 12, "exit": 0, "start": "2026-11-30T19:45:14Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.39s", "enotempty": 0},
+      {"run": 13, "exit": 0, "start": "2026-11-30T19:45:16Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "986ms", "enotempty": 0},
+      {"run": 14, "exit": 0, "start": "2026-11-30T19:45:18Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.46s", "enotempty": 0},
+      {"run": 15, "exit": 0, "start": "2026-11-30T19:45:20Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.14s", "enotempty": 0},
+      {"run": 16, "exit": 0, "start": "2026-11-30T19:45:22Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.84s", "enotempty": 0},
+      {"run": 17, "exit": 0, "start": "2026-11-30T19:45:25Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.53s", "enotempty": 0},
+      {"run": 18, "exit": 0, "start": "2026-11-30T19:45:27Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.53s", "enotempty": 0},
+      {"run": 19, "exit": 0, "start": "2026-11-30T19:45:30Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.13s", "enotempty": 0},
+      {"run": 20, "exit": 0, "start": "2026-11-30T19:45:31Z", "summary": "Test Files  1 passed (1) / Tests  8 passed (8)", "duration": "1.19s", "enotempty": 0}
+    ],
+    "aggregate_checks": {
+      "records_in_results_jsonl": 20,
+      "runs_with_nonzero_exit": 0,
+      "runs_without_'8 passed (8)'": 0,
+      "runs_without_'Test Files 1 passed (1)'": 0,
+      "total_enotempty_string_matches_in_20_logs": 0,
+      "total_failure_markers_in_20_logs": 0,
+      "new_tmp_roots_left_behind": 0
+    },
+    "typecheck": "npx tsc --noEmit -p tsconfig.json -> exit 0 (2026-11-30)"
+  },
+
+  "preserved_assertions": {
+    "note": "No assertion was weakened, removed or made conditional. Test count is unchanged at 8; the describe block and every expectation are byte-identical to the pre-fix file. The same 8 tests, each re-verified green in all 20 acceptance runs:",
+    "tests": [
+      {
+        "name": "answers the uncredentialed preflight for a PATCH with the API-key header",
+        "pins": "OPTIONS /api/ns/taskboard/tables/cards?pk=eq.k1 with Origin + Access-Control-Request-Method: PATCH + Access-Control-Request-Headers: x-api-key,content-type -> 204 (explicitly not 401); Access-Control-Allow-Origin: *; Allow-Methods contains get/post/patch/delete/options; Allow-Headers contains x-api-key and content-type"
+      },
+      {
+        "name": "allows browser MCP preflight headers without bypassing authentication",
+        "pins": "OPTIONS /mcp requesting content-type, authorization, x-api-key, mcp-protocol-version, x-duckbrain-profiles -> 204, ACAO *, Allow-Methods contains post, Allow-Headers contains all five; then the same POST /mcp with no key -> 401 with ACAO *, with a wrong key -> 401, with the admin key -> 200 and result.serverInfo defined (preflight does not authenticate anything)"
+      },
+      {
+        "name": "does not authenticate anything: the same write without a key is still refused",
+        "pins": "POST /api/ns/taskboard/tables/cards with Origin and no credential -> 401"
+      },
+      {
+        "name": "carries CORS on a 401 so the browser can read the refusal",
+        "pins": "GET table with Origin, no key -> 401, ACAO *, body error matches /Unauthorized/"
+      },
+      {
+        "name": "carries CORS on a liveness read (the app's health badge)",
+        "pins": "GET /health with Origin -> 200 or 503 (GAP-030: a host with no embedding provider is legitimately degraded), ACAO *, content-type application/json; when 503 the body status is 'degraded'"
+      },
+      {
+        "name": "exposes the accounting headers the app displays",
+        "pins": "preflight Access-Control-Expose-Headers contains x-durability, x-total-count and content-range (REST-RANGE-001)"
+      },
+      {
+        "name": "allows the Range request header a browser .range() fetch sends",
+        "pins": "preflight requesting x-api-key,range -> 204 and Allow-Headers contains 'range'"
+      },
+      {
+        "name": "still serves an authenticated write+read from the cross-origin caller",
+        "pins": "POST row {id:k1,title:'cross-origin card'} with the admin key -> 201, ACAO *, x-durability non-empty; GET ?order=id.asc -> 200, ACAO *, body equals [{id:'k1', title:'cross-origin card'}]"
+      }
+    ]
+  },
+
+  "test_counts": {
+    "file_tests_before": 8,
+    "file_tests_after": 8,
+    "test_count_manifest": "test-counts.json untouched (suites 313 / tests 2701); no test added or removed, so no regeneration needed"
+  },
+
+  "environment": {
+    "node": "v22.22.3",
+    "git": "2.53.0",
+    "vitest": "5.0.5",
+    "pnpm": "12.4.2 (pnpm install --frozen-lockfile, scripts enabled)",
+    "TMPDIR": "/mnt/ssd/tmp",
+    "vitest_config": "maxWorkers 4, testTimeout 15s, hookTimeout 30s, setupFiles src/test-setup.ts"
+  },
+
+  "ci_verification": {
+    "status": "rides the merge",
+    "note": "Acceptance criterion 3 is the foreman's merge step: this branch carries the fix and the green-on-main CI run is produced by landing it. No CI run can exist for a commit that has not been pushed (workers do not push)."
+  },
+
+  "residual_notes": [
+    "The ENOTEMPTY interleaving itself was not observed locally in either arm (fast host, microsecond window); what was reproduced deterministically is its cause — a live git child (init/add) inside the tmp root when teardown deletes it, plus five orphan tmp roots left by the unfixed suite on this host between 2026-11-22 and 2026-11-29.",
+    "drainAsyncCommits(15_000) is a budget, not a guarantee: under an extreme stall teardown proceeds after 15s and the retrying rm is the remaining layer. The budget sits under the 30s hookTimeout so a slow git can never turn into a hook timeout.",
+    "flushAllCommits() is process-global by design; in vitest each test file is an isolated module registry, so it can only touch windows this file opened.",
+    "Prettier is not wired as a gate in this repo (gitreins lint: false) and the file was not prettier-clean before this change; it is left unformatted so the diff stays scoped to the fix."
+  ]
+}
