@@ -12,7 +12,7 @@ import {
   getMcpRequestDenialAuditor,
   getMcpRequestPrincipal,
 } from "../../cli/http";
-import { namespaceScopeDenial } from "../../auth/roles";
+import { hasAnyRole, namespaceScopeDenial, type Role } from "../../auth/roles";
 import type {
   AuthPrincipal,
   DenialAuditEvent,
@@ -220,6 +220,101 @@ export function namespaceScopeViolation(
     code: "NAMESPACE_SCOPE",
     error: denial.message,
   };
+}
+
+/**
+ * MCP-SQUASH-GATE-001: machine-readable refusal returned by an MCP tool
+ * handler when the caller's token lacks the role the operation requires —
+ * the same refusal shape namespace-scope enforcement returns, with REST's
+ * `FORBIDDEN` code and its `role` denial reason.
+ */
+export interface RoleViolation {
+  success: false;
+  reason: "role";
+  code: "FORBIDDEN";
+  error: string;
+}
+
+/**
+ * MCP-SQUASH-GATE-001: the pure role check behind `enforceRole`.
+ *
+ * Grades the SAME role union `requireRole` grades on the REST path
+ * (`hasAnyRole`, including its pre-SUPA-4 compatibility rule: a token with a
+ * MISSING roles field stays admin-equivalent, an explicit list that lacks the
+ * role is refused). Returns `undefined` when the call is allowed — no
+ * principal (auth=none local mode, where REST's `requireRole` passes through
+ * untouched) or the principal carries a required role.
+ */
+export function roleViolation(
+  principal: AuthPrincipal | undefined,
+  roles: readonly Role[],
+): RoleViolation | undefined {
+  if (!principal) return undefined;
+  if (hasAnyRole(principal, roles)) return undefined;
+  return {
+    success: false,
+    reason: "role",
+    code: "FORBIDDEN",
+    // Word-for-word the message requireRole answers a REST 403 with.
+    error: `Forbidden: principal '${principal.name}' lacks required role`,
+  };
+}
+
+/**
+ * MCP-SQUASH-GATE-001: append a denial row for a role refusal taken on the
+ * MCP path.
+ *
+ * Mirrors the row `requireRole` writes on the REST path (`op:
+ * "require_role:<roles>"`, `reason: "role"`, the token name as `principal`,
+ * the target namespace as `ns`) so a REST 403 and an MCP refusal for the same
+ * operation produce the same audit evidence through the same
+ * `createDenialAuditor` sink. Best-effort by contract: a throwing or
+ * rejecting auditor is swallowed and can never change the refusal payload.
+ */
+export function auditRoleDenial(
+  context: McpToolContext | undefined,
+  namespace: string | undefined,
+  roles: readonly Role[],
+  principal: AuthPrincipal | undefined,
+): void {
+  const auditor = resolveToolDenialAuditor(context);
+  if (!auditor) return;
+  const event: DenialAuditEvent = {
+    ts: new Date().toISOString(),
+    ...(namespace === undefined ? {} : { ns: namespace }),
+    op: `require_role:${roles.join(",")}`,
+    principal: principal?.name ?? null,
+    outcome: "denied",
+    reason: "role",
+  };
+  try {
+    void Promise.resolve(auditor(event)).catch(() => undefined);
+  } catch {
+    // Auditing is best-effort and never changes a denial response.
+  }
+}
+
+/**
+ * MCP-SQUASH-GATE-001: enforce the token's roles on the MCP path AND audit
+ * the refusal.
+ *
+ * The REST routers mount `requireRole(...)` as Express middleware so the
+ * check runs before the route body; the /mcp transport has no per-tool route
+ * to hang middleware on and the required role lives only in the tool's
+ * policy, so destructive-tool handlers call this helper with the role list
+ * and the namespace they are about to touch (the RESOLVED one, for the audit
+ * row). Returns the machine-readable refusal, or `undefined` when allowed.
+ */
+export function enforceRole(
+  context: McpToolContext | undefined,
+  roles: readonly Role[],
+  namespace?: string,
+): RoleViolation | undefined {
+  const principal = resolveToolPrincipal(context);
+  const violation = roleViolation(principal, roles);
+  if (!violation) return undefined;
+  auditRoleDenial(context, namespace, roles, principal);
+  return violation;
 }
 
 /**

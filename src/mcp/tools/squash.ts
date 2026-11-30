@@ -15,8 +15,13 @@ import {
   resolveNamespaceName,
   resolveNamespacePath,
   enforceNamespaceScope,
+  enforceRole,
   type McpToolContext,
 } from "./shared";
+import {
+  SQUASH_REQUIRED_ROLES,
+  resolveSquashWrite,
+} from "./squash-contract";
 import path from "path";
 
 /**
@@ -33,13 +38,32 @@ const SquashInputSchema = z.object({
     .string()
     .optional()
     .describe("Namespace to operate on (defaults to the active namespace)"),
-  /** Preview without making changes */
-  dryRun: z.boolean().default(false).describe("Preview without making changes"),
+  /**
+   * MCP-SQUASH-GATE-001: safe by default, exactly like POST
+   * /api/compaction/squash. Omitting dryRun (or passing true) is a preview;
+   * a real compaction must explicitly send dryRun:false AND confirm:true.
+   */
+  dryRun: z
+    .boolean()
+    .default(true)
+    .describe(
+      "Preview without making changes (default true — a real compaction requires dryRun:false AND confirm:true)",
+    ),
   /** Squash git history aggressively */
   aggressive: z
     .boolean()
     .default(false)
     .describe("Squash git history aggressively"),
+  /**
+   * MCP-SQUASH-GATE-001: required true whenever dryRun is false. The same
+   * confirmation gate the REST route applies.
+   */
+  confirm: z
+    .boolean()
+    .optional()
+    .describe(
+      "Must be true to accompany dryRun:false — a real compaction is refused without it",
+    ),
 });
 
 type SquashInput = z.infer<typeof SquashInputSchema>;
@@ -92,16 +116,15 @@ export async function squashTool(
       };
     }
 
-    const { partition, dryRun, aggressive, namespace } = parseResult.data;
+    const { partition, dryRun, aggressive, namespace, confirm } =
+      parseResult.data;
+    const resolvedNamespace = resolveNamespaceName(namespace);
 
     // DB-GAP-031 (MCP parity): squash rewrites/compacts a namespace's storage,
     // so a token scoped to other namespaces must be refused before any work —
     // REST's table/compaction routes enforce this via middleware and /mcp has
     // no per-tool route to mount it on.
-    const scopeViolation = enforceNamespaceScope(
-      context,
-      resolveNamespaceName(namespace),
-    );
+    const scopeViolation = enforceNamespaceScope(context, resolvedNamespace);
     if (scopeViolation) {
       return {
         success: false,
@@ -113,6 +136,47 @@ export async function squashTool(
       };
     }
 
+    // MCP-SQUASH-GATE-001 (MCP parity): POST /api/compaction/squash mounts
+    // requireRole(SQUASH_REQUIRED_ROLES) BEFORE its route body, so compaction
+    // is an administrator action on the REST transport — a namespace grant is
+    // not enough to rewrite history. /mcp has no per-tool route to mount that
+    // middleware on, so the same check runs here, in the same order (scope,
+    // then role, then confirmation): a token without the role gets the
+    // structured FORBIDDEN/role refusal, audited through the same sink a REST
+    // 403 uses, and the refusal wins over the confirmation gate exactly like
+    // the REST 403 does.
+    const roleRefusal = enforceRole(
+      context,
+      SQUASH_REQUIRED_ROLES,
+      resolvedNamespace,
+    );
+    if (roleRefusal) {
+      return {
+        success: false,
+        message: roleRefusal.error,
+        code: roleRefusal.code,
+        reason: roleRefusal.reason,
+        error: roleRefusal.error,
+        errors: [roleRefusal.error],
+      };
+    }
+
+    // MCP-SQUASH-GATE-001: the SAME confirmation gate the REST route applies
+    // (resolveSquashWrite, src/mcp/tools/squash-contract.ts) — safe by
+    // default: a call that does not opt in to the write is a preview, and a
+    // real run must carry dryRun:false AND confirm:true.
+    const writeDecision = resolveSquashWrite({ dryRun, confirm });
+    if (!writeDecision.allowed) {
+      return {
+        success: false,
+        message: writeDecision.message,
+        code: writeDecision.code,
+        error: writeDecision.message,
+        errors: [writeDecision.message],
+      };
+    }
+    const effectiveDryRun = writeDecision.dryRun;
+
     // If specific partition provided, squash it directly
     if (partition) {
       const namespacePath = resolveNamespacePath(namespace);
@@ -121,14 +185,14 @@ export async function squashTool(
         : path.join(namespacePath, partition);
 
       const result = await squashPartition(partitionPath, {
-        dryRun,
+        dryRun: effectiveDryRun,
         squashCommits: aggressive,
       });
 
       if (result.success) {
         return {
           success: true,
-          message: dryRun
+          message: effectiveDryRun
             ? `Preview: Would compact ${result.recordsKept} records, removing ${result.recordsRemoved} tombstones`
             : `Compacted partition: kept ${result.recordsKept} records, removed ${result.recordsRemoved} tombstones`,
           stats: {
@@ -150,7 +214,7 @@ export async function squashTool(
     const result = await compactHistory({
       maxAge: 30,
       threshold: 1000,
-      dryRun,
+      dryRun: effectiveDryRun,
       squashCommits: aggressive,
       namespacePath: resolveNamespacePath(namespace),
     });
@@ -158,7 +222,7 @@ export async function squashTool(
     if (result.success) {
       return {
         success: true,
-        message: dryRun
+        message: effectiveDryRun
           ? `Preview: Would compact ${result.partitionsCompacted} partitions (${result.totalRecordsKept} records kept, ${result.totalRecordsRemoved} removed)`
           : `Compacted ${result.partitionsCompacted} partitions: kept ${result.totalRecordsKept} records, removed ${result.totalRecordsRemoved} tombstones`,
         stats: {
@@ -263,7 +327,8 @@ export const squashToolDef = {
   name: "squash",
   title: "Squash Memory Partitions",
   description:
-    "Compact old memory partitions to reduce repository size. Converts JSONL to Parquet, removes tombstones, optionally squashes git history.",
+    "Compact old memory partitions to reduce repository size. Converts JSONL to Parquet, removes tombstones, optionally squashes git history. " +
+    "ADMIN role required (same gate as POST /api/compaction/squash). Dry-run by default: a real compaction needs dryRun:false AND confirm:true.",
   inputSchema: SquashInputSchema,
   handler: squashTool,
 };

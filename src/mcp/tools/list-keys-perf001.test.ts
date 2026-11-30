@@ -273,10 +273,12 @@ describe("PERF-001: REAL-tool invalidation (AC#2)", () => {
     expect(warmBefore.keys).toContain("/sq/doomed");
 
     // Squash the partition holding the records (explicit branch: no age/threshold gate).
+    // MCP-SQUASH-GATE-001: a real run needs confirm:true alongside dryRun:false.
     const squashResult = await squashTool({
       namespace: NS,
       partition: "concept/" + new Date().toISOString().slice(0, 7),
       dryRun: false,
+      confirm: true,
       aggressive: false,
     });
     expect(squashResult.success).toBe(true);

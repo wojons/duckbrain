@@ -173,6 +173,9 @@ describe("POST /api/compaction/squash", () => {
       partition: undefined,
       dryRun: false,
       aggressive: false,
+      // MCP-SQUASH-GATE-001: the confirmation evidence travels with the call
+      // so the tool's own gate re-checks the same facts.
+      confirm: true,
     });
   });
 
