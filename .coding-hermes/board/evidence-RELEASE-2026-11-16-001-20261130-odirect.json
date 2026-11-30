@@ -1,0 +1,104 @@
+{
+  "task": "RELEASE-2026-11-16-001",
+  "title": "Make the SUPA-1 direct-mode durability test deterministic",
+  "date": "2026-11-30",
+  "worktree": "/home/kara/worktrees/duckbrain-RELEASE-2026-11-16-001",
+  "branch": "wt/RELEASE-2026-11-16-001",
+  "base_commit": "cd1febb8",
+  "scope": "test-only change (src/storage/durability.test.ts + this evidence file)",
+  "affected_surfaces": [
+    "src/storage/durability.test.ts",
+    "src/storage/durability.test.ts:test 'opens the target with fs.constants.O_DIRECT and honors the fsync commit protocol'"
+  ],
+  "root_cause": {
+    "summary": "The test gated its assertion on a hand-rolled O_DIRECT probe built with fs.constants flags and a Buffer.alloc(4096) write. An EINVAL from an O_DIRECT write does NOT mean the filesystem rejects O_DIRECT - it means the user-buffer address was not aligned to the filesystem block size. JS heap buffers cannot guarantee that alignment, so the probe (and the production append) each flip between success and EINVAL by allocation luck. When the probe returned false and the separately-allocated production buffer happened to land aligned, the append succeeded and 'toThrow(/DURABILITY_UNSUPPORTED/)' failed - the exact CI signature 'AssertionError: expected [Function] to throw an error'.",
+    "mechanism": "Measured on this host (/mnt/ssd/tmp on ext4, via a gcc probe): a 4096-aligned buffer written through open(O_WRONLY|O_CREAT|O_APPEND|O_DIRECT) succeeds (posix_memalign OK); every glibc-malloc'd 4096-byte buffer lands at addr % 4096 = 16 and fails the write with EINVAL (20/20). The filesystem supports O_DIRECT; the EINVAL is about buffer alignment, not capability.",
+    "ci_runs_red_on_unchanged_tree": [
+      "46445693838 (head cd1febb8)",
+      "46445354594 (head 2cd45274)"
+    ]
+  },
+  "measurements": [
+    {
+      "probe": "hand-rolled test probe (pre-fix code), fill 0x41, N=20",
+      "tmpdir": "/mnt/ssd/tmp (ext4)",
+      "result": "open+write+EINVAL at write: 20/20 FAILED (probe reports 'unsupported')"
+    },
+    {
+      "probe": "production appendJsonlDirect path, N=20, same process",
+      "result": "19/20 DURABILITY_UNSUPPORTED, 1/20 OK (append succeeded while probe said unsupported -> exactly the CI red)"
+    },
+    {
+      "probe": "hand probe vs production path, N=30",
+      "result": "hand err@write:EINVAL 30/30; prod 29/30 err, 1/30 ok"
+    },
+    {
+      "probe": "hand probe vs production path, N=40",
+      "result": "hand ok 3/40, err 37/40; prod ok 1/40 (at loop iteration 38), err 39/40 - both syscall outcomes flip independently by allocation luck on the same filesystem"
+    },
+    {
+      "probe": "gcc C probe (odirect-align.c) against /mnt/ssd/tmp",
+      "result": "malloc(4096) buffers: addr%4096=16, EINVAL 20/20; posix_memalign(4096) buffer: O_DIRECT write OK -> fs capability PROVEN present; failures are alignment, not capability"
+    }
+  ],
+  "red_proof": {
+    "how": "restored the pre-fix file verbatim from HEAD (git show HEAD:src/storage/durability.test.ts), ran the focused suite repeatedly, restored the fix afterwards",
+    "result": "RED reproduced on run 6 of the loop with the identical CI assertion: 'AssertionError: expected [Function] to throw an error' at 'SUPA-1 direct mode > opens the target with fs.constants.O_DIRECT and honors the fsync commit protocol' (1 failed | 19 passed)",
+    "evidence_snippet": "odirect-red-proof-run6.txt (captured during the run; 14 lines, full FAIL block)"
+  },
+  "fix_design": {
+    "summary": "Removed the ambient capability probe entirely. The test now asserts the mechanism only, deterministically on every filesystem: (a) the writer REQUESTS O_DIRECT (checked against the requested open flags the spy records, independent of kernel behavior); (b) the fsync commit protocol (fdatasync on the data fd, then fsync on the parent dir) runs inside the call; (c) the block-framed payload stays readable by the normal JSONL reader. A new spyFs({translateDirectOpen}) test seam translates an O_DIRECT open into a buffered open when the kernel refuses it, so the real downstream code path (write, barriers, readability) still runs end to end on any filesystem.",
+    "why_no_live_cap_assertion": "A real-O_DIRECT success assertion cannot be deterministic from JS: Node Buffers (V8 backing stores) do not guarantee the filesystem-block-size alignment O_DIRECT requires, so the write outcome is a coin flip (measured 1/40 and 3/40 above). The filesystem-rejection contract itself (DURABILITY_UNSUPPORTED, zero bytes acknowledged, no residue) remains covered deterministically by the mocked-EINVAL tests in the same describe block, which force the rejection regardless of the host.",
+    "test_count": {
+      "before": 20,
+      "after": 20,
+      "note": "no tests added or removed; one existing test rewritten"
+    }
+  },
+  "sweep_findings": {
+    "grep": "O_DIRECT|DURABILITY_UNSUPPORTED across all *.test.ts in the repo",
+    "files": [
+      {
+        "file": "src/storage/durability.test.ts",
+        "finding": "one capability-gated assertion without a reliable guard (the failing test at old line 349) - FIXED by this change. Its three sibling tests in the same describe block force the O_DIRECT rejection with an EINVAL mock (open mock and write mock), so they are deterministic and were left unchanged.",
+        "action": "fixed"
+      },
+      {
+        "file": "src/cli/http-durability.test.ts",
+        "finding": "'returns 201 for the serializer-framed append and writes one memory' (:278-304) already branches on the observed status and asserts the full contract in each arm (201 happy path with x-durability=direct, or 500 with code=DURABILITY_UNSUPPORTED, no bytes, no buffered fallback); the other O_DIRECT test in the file (:311) forces the rejection with an EINVAL mock. No ambient-only assertion.",
+        "action": "no change needed (verified)"
+      },
+      {
+        "file": "src/http/middleware/errorHandler.durability.test.ts",
+        "finding": "asserts the error envelope for a hand-constructed DURABILITY_UNSUPPORTED DurabilityError object; no real syscall, no fs-capability dependence.",
+        "action": "no change needed (verified)"
+      },
+      {
+        "file": "src/http/routes/tables-durability-honesty.test.ts",
+        "finding": "mentions O_DIRECT only in a comment (:278) - a legacy table line can never be block-framed, so O_DIRECT is unreachable by design and the asserted achieved mode is fsync. No fs-capability assertion.",
+        "action": "no change needed (verified)"
+      }
+    ]
+  },
+  "determinism_proof": {
+    "command": "npx vitest run src/storage/durability.test.ts, 10 consecutive runs with no shared state; then 5 further runs with TMPDIR=/dev/shm (tmpfs capability class) to cover a different /tmp",
+    "host_ext4_loop": "10/10 runs passed (1 file, 20 tests each)",
+    "tmpfs_loop": "5/5 runs passed (1 file, 20 tests each)",
+    "note": "The pre-fix code was proven to red in the same environment (see red_proof), so the determinism delta is attributable to the fix, not to a permissive host."
+  },
+  "verification": {
+    "focused_suite": "npx vitest run src/storage/durability.test.ts -> 1 file passed, 20 tests passed",
+    "typecheck": "npx tsc -p tsconfig.json --noEmit -> clean (tsc_exit=0)",
+    "not_run_per_brief": "full suite and pnpm vitest loop beyond the focused file were explicitly out of scope (brief: focused suite only, loop of 10)"
+  },
+  "follow_ups_for_foreman": [
+    {
+      "summary": "Product defect adjacent to this fix (test-only change cannot address it): appendJsonlDirect's real O_DIRECT write relies on the V8 Buffer backing-store address being aligned to the filesystem block size, which is not guaranteed - the append itself intermittently EINVALs on ext4 (measured 1/40 success in a controlled loop) and lands in the DURABILITY_UNSUPPORTED failure path. Direct mode on this host class is therefore mostly inadvertently degraded to the loud-failure path. Candidate remedies: aligned-buffer allocation for the O_DIRECT payload (e.g. native add-on or a measured-offset slice) or O_SYNC/pwritev2 RWF_DSYNC as the direct-mode implementation.",
+      "evidence": "measurements entries 2 and 5; prod_ok_iterations=[38] in the N=40 loop"
+    },
+    {
+      "summary": "Same alignment-luck caveat applies to any other code path that builds O_DIRECT payloads with plain Buffer.alloc; grep for O_DIRECT in production files shows only src/storage/durability.ts builds such payloads.",
+      "evidence": "grep O_DIRECT over src/ hits only durability.ts (flag construction), durability-errors.ts (codes), config/index.ts + mcp/tools/remember.ts + mcp/tools/shared.ts (docs/comments)"
+    }
+  ]
+}
