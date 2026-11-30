@@ -537,9 +537,18 @@ function buildWhereConditions(filters?: MemoryQueryFilters): string[] {
  * converts any remaining per-record conversion error (e.g. a malformed JSON
  * line) into an all-NULL row, which the `action != 'tombstone'` outer filter
  * drops, instead of a native throw.
+ *
+ * DB-HTTP-002: `content` is part of the schema. With an explicit `columns=`
+ * map, read_json DROPS every field not listed — so before this column was
+ * added, the client payload DB-HTTP-001 persists alongside `embedding_text`
+ * never survived a DuckDB read (or a squash's `SELECT *` → Parquet write):
+ * readers served `embedding_text` for every row and a record whose `content`
+ * genuinely diverged from `embedding_text` lost the divergence. Rows written
+ * before the field existed load as NULL, which the mapper leaves absent so
+ * consumers keep falling back to `embedding_text`.
  */
 export const READ_JSON_COLUMNS =
-  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', attributes:'VARCHAR'}";
+  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', content:'VARCHAR', attributes:'VARCHAR'}";
 
 /**
  * Map one raw DuckDB row (all-VARCHAR READ_JSON_COLUMNS shape) to the
@@ -568,6 +577,11 @@ function mapMemoryRow(row: any): MemoryType {
     author: row.author,
     action: row.action,
     embedding_text: row.embedding_text,
+    // DB-HTTP-002: echo the persisted client payload when the row carries one.
+    // Legacy rows (written before DB-HTTP-001) load as NULL and stay ABSENT
+    // here, so every consumer keeps its `content ?? embedding_text` fallback
+    // and a DuckDB read stays faithful to what is actually on disk.
+    ...(typeof row.content === "string" ? { content: row.content } : {}),
     attributes:
       typeof row.attributes === "string"
         ? parseDuckDBStruct(row.attributes)
@@ -656,7 +670,7 @@ export function queryMemories(
   // Use read_json with explicit file list instead of glob pattern
   const fileList = jsonlFiles.map((f) => `'${f}'`).join(", ");
   const sql = `
-    SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, attributes
+    SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, content, attributes
     FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY try_cast(timestamp AS TIMESTAMP) DESC NULLS LAST) as __rn
       FROM read_json([${fileList}], format='newline_delimited', ignore_errors=true, ${READ_JSON_COLUMNS})
@@ -847,6 +861,12 @@ interface RawJsonRow {
   author: string;
   action: string;
   embedding_text: string;
+  /**
+   * DB-HTTP-002: the persisted client payload. NULL on rows written before
+   * DB-HTTP-001 started stamping it, so consumers fall back to
+   * embedding_text (same contract as the HTTP response transform).
+   */
+  content?: string | null;
   attributes: string;
   /**
    * PERF-DUCKBRAIN-003: `epoch_ms(try_cast(timestamp AS TIMESTAMP))` of the
@@ -1065,7 +1085,7 @@ async function runBoundedRead(
 ): Promise<BoundedReadResult> {
   const sql = `
     WITH src AS MATERIALIZED (
-      SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, attributes,
+      SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, content, attributes,
              epoch_ms(try_cast(timestamp AS TIMESTAMP)) AS __ts_ms
       FROM read_json([${fileList}], format='newline_delimited', ignore_errors=true, ${READ_JSON_COLUMNS})
       ${innerWhereClause}
@@ -1078,11 +1098,11 @@ async function runBoundedRead(
     page AS (
       SELECT * FROM src ORDER BY try_cast(timestamp AS TIMESTAMP) DESC NULLS LAST, id ASC LIMIT ${window}
     )
-    SELECT kind, id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, attributes, __ts_ms, __total
+    SELECT kind, id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, content, attributes, __ts_ms, __total
     FROM (
       SELECT 'row' AS kind, p.*, 0 AS __total FROM page p
       UNION ALL
-      SELECT 'total' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, t.__total FROM total t
+      SELECT 'total' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, t.__total FROM total t
     ) fused
     ORDER BY kind DESC, try_cast(timestamp AS TIMESTAMP) DESC NULLS LAST, id ASC
   `;
@@ -1602,7 +1622,7 @@ export async function queryMemoriesWithTotalFused(
   const fileList = jsonlFiles.map((f) => `'${f}'`).join(", ");
   const sql = `
     WITH matches AS MATERIALIZED (
-      SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, attributes
+      SELECT id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, content, attributes
       FROM (
         SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY try_cast(timestamp AS TIMESTAMP) DESC NULLS LAST) as __rn
         FROM read_json([${fileList}], format='newline_delimited', ignore_errors=true, ${READ_JSON_COLUMNS})
@@ -1619,11 +1639,11 @@ export async function queryMemoriesWithTotalFused(
       ${limitClause}
       ${offsetClause}
     )
-    SELECT kind, id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, attributes, __total
+    SELECT kind, id, key, domain, timestamp, valid_from, valid_until, author, action, embedding_text, content, attributes, __total
     FROM (
       SELECT 'row' AS kind, p.*, 0 AS __total FROM page p
       UNION ALL
-      SELECT 'total' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, t.__total FROM total t
+      SELECT 'total' AS kind, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, t.__total FROM total t
     ) fused
     ORDER BY kind DESC
   `;

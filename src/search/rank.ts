@@ -26,6 +26,9 @@ export interface IndexRow {
   author: string;
   action: string;
   embedding_text: string;
+  /** DB-HTTP-002: the persisted client payload when the rebuilt sidecar
+   *  carries it (absent on legacy rows and stale sidecars) */
+  content?: string;
   /** Raw attributes JSON (parsed by callers) */
   attributes: string;
   /** Raw searchable text (key + content + attributes) — literal + prefix checks */

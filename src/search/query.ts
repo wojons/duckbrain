@@ -44,6 +44,10 @@ export interface KeywordHit {
   author: string;
   action: string;
   embedding_text: string;
+  /** DB-HTTP-002: the persisted client payload — echoed from the sidecar row
+   *  when the rebuilt sidecar carries it; absent for legacy rows and stale
+   *  sidecars, where consumers fall back to embedding_text. */
+  content?: string;
   attributes: Record<string, unknown>;
   /** BM25 relevance score (keyword path only) */
   score: number;
@@ -165,22 +169,23 @@ function allAsync(db: Database, sql: string): Promise<any[]> {
 }
 
 /**
- * RETR-011: does this sidecar's `memories` table carry the validity columns?
+ * RETR-011 / DB-HTTP-002: which optional columns does this sidecar's
+ * `memories` table carry?
  *
- * Sidecars rebuilt before RETR-011 lack valid_from/valid_until; the
- * current-view validity clause would error on them, so the keyword leg
- * checks once per search and degrades gracefully (no validity filtering)
- * until the operator runs `duckbrain search-index rebuild`.
+ * Sidecars rebuilt before RETR-011 lack valid_from/valid_until, and sidecars
+ * rebuilt before DB-HTTP-002 lack `content`; the keyword leg checks once per
+ * search and degrades gracefully (no validity filtering, content falls back
+ * to embedding_text) until the operator runs
+ * `duckbrain search-index rebuild`.
  */
-async function sidecarHasValidityColumns(db: Database): Promise<boolean> {
+async function sidecarColumns(db: Database): Promise<Set<string>> {
   try {
     const rows = await allAsync(db, "PRAGMA table_info(memories)");
-    const names = new Set(
+    return new Set(
       rows.map((r: any) => String(r.name ?? r.column_name ?? "")),
     );
-    return names.has("valid_from") && names.has("valid_until");
   } catch {
-    return false;
+    return new Set();
   }
 }
 
@@ -206,6 +211,16 @@ function validityProjection(hasValidity: boolean): string {
     : ", NULL AS valid_from, NULL AS valid_until";
 }
 
+/**
+ * DB-HTTP-002: same stale-sidecar contract as validityProjection — a sidecar
+ * rebuilt before the payload landed has no `content` column, and DuckDB binds
+ * the projection before it evaluates predicates, so the column must be
+ * synthesized as NULL rather than referenced unconditionally.
+ */
+function contentProjection(hasContent: boolean): string {
+  return hasContent ? ", content" : ", NULL AS content";
+}
+
 function toIndexRow(row: any): IndexRow {
   return {
     id: String(row.id ?? ""),
@@ -223,6 +238,9 @@ function toIndexRow(row: any): IndexRow {
     author: String(row.author ?? ""),
     action: String(row.action ?? ""),
     embedding_text: String(row.embedding_text ?? ""),
+    // DB-HTTP-002: echoed when the sidecar carries the column (stale sidecars
+    // yield undefined → consumers fall back to embedding_text).
+    ...(typeof row.content === "string" ? { content: row.content } : {}),
     attributes: String(row.attributes ?? "{}"),
     raw_text: String(row.raw_text ?? ""),
     search_text: String(row.search_text ?? ""),
@@ -291,7 +309,9 @@ async function collectKeywordCandidates(
   // on a stale sidecar the columns are missing and the clause would make
   // every keyword search error, so it is skipped (the keyword leg degrades
   // to unfiltered validity until `duckbrain search-index rebuild`).
-  const hasValidity = await sidecarHasValidityColumns(db);
+  const columns = await sidecarColumns(db);
+  const hasValidity = columns.has("valid_from") && columns.has("valid_until");
+  const hasContent = columns.has("content");
   const validityConditions = hasValidity
     ? buildValidityConditions(opts.historical, opts.now)
     : [];
@@ -301,7 +321,7 @@ async function collectKeywordCandidates(
       : "";
   // GAP-054: the projection must match the WHERE guard — see
   // validityProjection above. Without this, a stale sidecar fails to bind.
-  const cols = ROW_COLUMNS + validityProjection(hasValidity);
+  const cols = ROW_COLUMNS + validityProjection(hasValidity) + contentProjection(hasContent);
   try {
     if (ftsTokens.length > 0) {
       // Digit-map + collapse separator runs so the query never produces
@@ -505,6 +525,9 @@ export async function keywordSearch(
     author: hit.row.author,
     action: hit.row.action,
     embedding_text: hit.row.embedding_text,
+    // DB-HTTP-002: echo the persisted payload when the row carries one
+    // (legacy / stale-sidecar hits stay absent → embedding_text fallback).
+    ...(typeof hit.row.content === "string" ? { content: hit.row.content } : {}),
     attributes: parseAttributes(hit.row.attributes),
     score: hit.score,
     snippet: hit.snippet,
@@ -636,6 +659,9 @@ export async function keywordSearchAllNamespaces(
     author: hit.row.author,
     action: hit.row.action,
     embedding_text: hit.row.embedding_text,
+    // DB-HTTP-002: echo the persisted payload when the row carries one
+    // (legacy / stale-sidecar hits stay absent → embedding_text fallback).
+    ...(typeof hit.row.content === "string" ? { content: hit.row.content } : {}),
     attributes: parseAttributes(hit.row.attributes),
     score: hit.score,
     snippet: hit.snippet,

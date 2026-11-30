@@ -39,7 +39,7 @@ export const INDEX_META_NAME = "meta.json";
 
 /** Explicit all-VARCHAR read_json schema for the staged row file. */
 export const SEARCH_ROW_COLUMNS =
-  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', attributes:'VARCHAR', raw_text:'VARCHAR', search_text:'VARCHAR'}";
+  "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', content:'VARCHAR', attributes:'VARCHAR', raw_text:'VARCHAR', search_text:'VARCHAR'}";
 
 /** DuckDB connection options — one thread, matching connection.ts. */
 export const DB_CONFIG = { threads: "1" };
@@ -207,6 +207,12 @@ export interface MemoryRecord {
   author: string;
   action: string;
   embedding_text: string;
+  /**
+   * DB-HTTP-002: the persisted client payload (DB-HTTP-001), carried through
+   * so keyword hits can echo it instead of serving embedding_text. Absent on
+   * rows written before the field existed — consumers fall back.
+   */
+  content?: string;
   attributes: Record<string, unknown>;
   /** RETR-011: optional validity-window start (ISO-8601) */
   valid_from?: string;
@@ -314,6 +320,11 @@ export function collectLiveMemoryRows(namespacePath: string): MemoryRecord[] {
                 author: typeof rec.author === "string" ? rec.author : "",
                 action: typeof rec.action === "string" ? rec.action : "add",
                 embedding_text: text,
+                // DB-HTTP-002: carry the persisted client payload when the
+                // row has one (absent = legacy row, consumers fall back).
+                ...(typeof (rec as any).content === "string"
+                  ? { content: (rec as any).content as string }
+                  : {}),
                 attributes:
                   rec.attributes && typeof rec.attributes === "object"
                     ? (rec.attributes as Record<string, unknown>)
@@ -523,6 +534,9 @@ async function rebuildNamespaceIndexLocked(
       author: rec.author,
       action: rec.action,
       embedding_text: rec.embedding_text,
+      // DB-HTTP-002: stage the persisted client payload when present so the
+      // sidecar can echo it (absent for legacy rows — NULL in the sidecar).
+      ...(typeof rec.content === "string" ? { content: rec.content } : {}),
       attributes: safeStringify(rec.attributes),
       raw_text: rawText,
       search_text: mapDigits(rawText),
@@ -559,7 +573,7 @@ async function rebuildNamespaceIndexLocked(
     }
     await execAsync(
       db,
-      `CREATE TABLE memories (id VARCHAR, key VARCHAR, domain VARCHAR, timestamp VARCHAR, valid_from VARCHAR, valid_until VARCHAR, author VARCHAR, action VARCHAR, embedding_text VARCHAR, attributes VARCHAR, raw_text VARCHAR, search_text VARCHAR)`,
+      `CREATE TABLE memories (id VARCHAR, key VARCHAR, domain VARCHAR, timestamp VARCHAR, valid_from VARCHAR, valid_until VARCHAR, author VARCHAR, action VARCHAR, embedding_text VARCHAR, content VARCHAR, attributes VARCHAR, raw_text VARCHAR, search_text VARCHAR)`,
     );
     if (lines.length > 0) {
       const fileList = `'${tmpRowsPath.replace(/\\/g, "/")}'`;
