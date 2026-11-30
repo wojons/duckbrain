@@ -83,11 +83,11 @@ describe("DOGFOOD-027 + CLI-FIX-001: recall space-form flags", () => {
     );
     // Exact input equality — the namespace name must not leak into
     // positional/key/prefix, and namespace must be the real value.
+    // QA-DUCKBRAIN-042: the prefix rides as `keyPrefix` (the schema field).
     expect(vi.mocked(recallTool)).toHaveBeenCalledWith({
       namespace: "dogfood-scratch",
       limit: 10,
-      mode: "prefix",
-      prefix: "/",
+      keyPrefix: "/",
     });
     expect(vi.mocked(recallTool)).not.toHaveBeenCalledWith(
       expect.objectContaining({ namespace: "true" }),
@@ -101,8 +101,7 @@ describe("DOGFOOD-027 + CLI-FIX-001: recall space-form flags", () => {
     expect(vi.mocked(recallTool)).toHaveBeenCalledWith({
       namespace: "dogfood-scratch",
       limit: 10,
-      mode: "prefix",
-      prefix: "/",
+      keyPrefix: "/",
     });
   });
 

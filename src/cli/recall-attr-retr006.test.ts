@@ -104,8 +104,9 @@ describe("RETR-006: CLI recall --attr", () => {
     );
     expect(vi.mocked(recallTool)).toHaveBeenCalledWith(
       expect.objectContaining({
-        mode: "prefix",
-        prefix: "/cfg/",
+        // QA-DUCKBRAIN-042: `keyPrefix` is the field RecallInputSchema
+        // validates; `mode`/`prefix` were zod-stripped aliases.
+        keyPrefix: "/cfg/",
         attr: { tick: "403" },
       }),
     );

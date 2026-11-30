@@ -529,7 +529,12 @@ async function recallCommand(args: string[]): Promise<void> {
   }
 
   const { flags, positional } = parseArgs(
-    normalizeSpaceFormFlags(args, ["--namespace", "--as-of"]),
+    // QA-DUCKBRAIN-042: `--prefix` joins the space-form list — parseArgs only
+    // splits on "=", so `recall --prefix /team/roster/` otherwise parsed the
+    // prefix as the literal "true" (a filter matching nothing) and leaked the
+    // real prefix into the positionals, which recall ignores. Both documented
+    // spellings must select the same rows.
+    normalizeSpaceFormFlags(args, ["--namespace", "--as-of", "--prefix"]),
   );
 
   // RETR-006: attribute filters — repeatable --attr=<name>=<value> (or
@@ -582,25 +587,28 @@ async function recallCommand(args: string[]): Promise<void> {
     ...(flags.historical !== undefined ? { historical: true } : {}),
   };
 
+  // QA-DUCKBRAIN-042: the tool's input schema is flat — `key`, `keyPrefix`,
+  // `domain`, `query`, `contains` — and knows NOTHING about a `mode`
+  // discriminator or a `prefix` field. The constructor below used to set
+  // `mode` + `prefix`, which zod silently stripped (`mode` is not in
+  // RecallInputSchema and `prefix` is the field name only at the REST layer,
+  // which maps `?prefix=` onto `keyPrefix`). Net effect: every CLI recall ran
+  // as an unfiltered namespace list — `recall --prefix=/team/roster/`
+  // returned 44/44 rows where REST and MCP return 9. Name the field the tool
+  // validates (mirror src/http/routes/memories.ts), never a local alias.
   if (flags.key) {
-    input.mode = "exact";
     input.key = flags.key;
   } else if (flags.prefix) {
-    input.mode = "prefix";
-    input.prefix = flags.prefix;
+    input.keyPrefix = flags.prefix;
   } else if (flags.domain) {
-    input.mode = "domain";
     input.domain = flags.domain;
   } else if (flags.query) {
-    input.mode = "semantic";
     input.query = flags.query;
   } else if (flags.contains) {
     // RETR-001: keyword filter path (offline).
-    input.mode = "keyword";
     input.contains = flags.contains;
   } else {
-    input.mode = "prefix";
-    input.prefix = "/";
+    input.keyPrefix = "/";
   }
 
   try {

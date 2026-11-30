@@ -109,8 +109,9 @@ describe("RETR-011: CLI recall --historical", () => {
     );
     expect(vi.mocked(recallTool)).toHaveBeenCalledWith(
       expect.objectContaining({
-        mode: "prefix",
-        prefix: "/validity/",
+        // QA-DUCKBRAIN-042: the tool validates `keyPrefix` (the field REST
+        // maps `?prefix=` onto) — `mode`/`prefix` were silently stripped.
+        keyPrefix: "/validity/",
         historical: true,
       }),
     );
