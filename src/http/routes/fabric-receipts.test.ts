@@ -285,9 +285,15 @@ describe("DF-2026-33: X-Fabric-Version fail-closed gate", () => {
   it("gates the views surface too, and parses versions at the unit level", () => {
     expect(parseFabricVersionHeader("1")).toEqual({ ok: true, major: 1, minor: null });
     expect(parseFabricVersionHeader("1.2")).toEqual({ ok: true, major: 1, minor: 2 });
-    expect(parseFabricVersionHeader(undefined)?.ok).toBe(false);
-    expect(parseFabricVersionHeader("")?.code).toBe("FABRIC_VERSION_MISSING");
-    expect(parseFabricVersionHeader("3.0")?.code).toBe("FABRIC_VERSION_UNSUPPORTED");
+    const missing = parseFabricVersionHeader(undefined);
+    if (missing.ok) throw new Error("missing header must fail closed");
+    expect(missing.code).toBe("FABRIC_VERSION_MISSING");
+    const blank = parseFabricVersionHeader("");
+    if (blank.ok) throw new Error("blank header must fail closed");
+    expect(blank.code).toBe("FABRIC_VERSION_MISSING");
+    const unsupported = parseFabricVersionHeader("3.0");
+    if (unsupported.ok) throw new Error("major 3 must be unsupported");
+    expect(unsupported.code).toBe("FABRIC_VERSION_UNSUPPORTED");
   });
 });
 
@@ -1022,7 +1028,11 @@ describe("DF-2026-33: retention (dry-run default, rollup, GC)", () => {
           table: "fabric_mounts",
           op: "insert",
           record: {
-            mount_key: deriveReceiptKey("s-inactive|duckbrain://ns/p/kinds/prd").slice(0, 32),
+            mount_key: crypto
+              .createHash("sha256")
+              .update("s-inactive|duckbrain://ns/p/kinds/prd")
+              .digest("hex")
+              .slice(0, 32),
             session_id: "s-inactive",
             uri: "duckbrain://ns/p/kinds/prd",
             last_activity_at: "2026-11-01T00:00:00.000Z",
@@ -1036,7 +1046,11 @@ describe("DF-2026-33: retention (dry-run default, rollup, GC)", () => {
           table: "fabric_mounts",
           op: "insert",
           record: {
-            mount_key: deriveReceiptKey("s-active|duckbrain://ns/p/kinds/prd").slice(0, 32),
+            mount_key: crypto
+              .createHash("sha256")
+              .update("s-active|duckbrain://ns/p/kinds/prd")
+              .digest("hex")
+              .slice(0, 32),
             session_id: "s-active",
             uri: "duckbrain://ns/p/kinds/prd",
             last_activity_at: "2026-11-28T00:00:00.000Z",
@@ -1211,7 +1225,11 @@ describe("DF-2026-33: fabric mount changes surface as duckbrain.change.v1", () =
         table: "fabric_mounts",
         op: "insert",
         record: {
-          mount_key: deriveReceiptKey("s-123|duckbrain://ns/proj-acme/kinds/prd").slice(0, 32),
+          mount_key: crypto
+            .createHash("sha256")
+            .update("s-123|duckbrain://ns/proj-acme/kinds/prd")
+            .digest("hex")
+            .slice(0, 32),
           session_id: "s-123",
           uri: "duckbrain://ns/proj-acme/kinds/prd",
           slice: "head",
