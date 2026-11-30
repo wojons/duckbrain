@@ -3746,3 +3746,56 @@ tasks:
   status: complete
   created_at: '2026-11-30T19:34:22.047651+00:00'
   completed_at: '2026-11-30T20:29:27.424617+00:00'
+- id: MCP-SQUASH-GATE-001
+  title: MCP squash admin gate + confirm
+  criteria:
+  - 'MCP squash enforces the admin role like REST: a token without admin gets a structured
+    FORBIDDEN role refusal audited through the same sink a REST 403 uses; dryRun defaults
+    to true on the MCP tool and a real run requires explicit confirm:true with omitting
+    both asserted by test to be a preview; a shared test table asserts three-way agreement
+    (role, dry-run default, confirmation) between src/http/routes/compaction.ts and
+    src/mcp/tools/squash.ts; a live POST /mcp probe with a writer-scoped token returns
+    the refusal and changes no partition files (mtimes and counts compared before
+    and after); focused vitest suites green and pnpm tsc --noEmit clean on the delivered
+    tree'
+  status: in_progress
+  created_at: '2026-11-30T21:03:41.216665+00:00'
+- id: REST-LIKE-WILDCARD-001
+  title: PostgREST star wildcard for like/ilike
+  criteria:
+  - 'like/ilike filters accept PostgREST star patterns: name=like.*wid* matches rows
+    containing wid and name=ilike.*WID* matches case-insensitively; a literal percent
+    remains reachable via a documented escape; a bare percent pattern keeps working
+    unchanged for back-compat; the new src/http/routes/tables-like-wildcard.test.ts
+    covers star, percent, underscore and an escaped literal; http-api.md states star
+    is the PostgREST wildcard and percent is still accepted; the keys.test.ts negative
+    control still passes unchanged; focused vitest suites green and pnpm tsc --noEmit
+    clean on the delivered tree'
+  status: in_progress
+  created_at: '2026-11-30T21:03:42.471050+00:00'
+- id: AUTH-TOKEN-MINT-001
+  title: Least-privilege token minting across CLI/HTTP/MCP
+  criteria:
+  - duckbrain token create gains name, namespace, role, repeatable per-table grants
+    (read|write|rw) validated against declared tables with typos fatal, an expiry
+    option and an sql-scope option, writing tableGrants/expiresAt/sql into the hashed
+    store; the same capability exists over HTTP as an admin-only audited route with
+    the secret returned once, including revoke and list, and as an MCP tool with revoke
+    and list; examples/taskboard/start.sh mints both tokens through that surface with
+    no hand-written auth.json and still produces the 403 with reason table_grant;
+    tests cover reader with cards=read reading then getting 403 table_grant on POST,
+    expired token refused, grant naming an undeclared table refused at mint, denial
+    audited, and hot reload picking up a new token without restart; focused vitest
+    suites green and pnpm tsc --noEmit clean on the delivered tree
+  status: in_progress
+  created_at: '2026-11-30T21:03:43.457307+00:00'
+- id: DB-HTTP-002
+  title: DuckDB read projection carries content
+  criteria:
+  - READ_JSON_COLUMNS in src/duckdb/queries.ts and any sibling DuckDB projection of
+    memory rows includes the content field; a DuckDB-backed read test proves a record
+    whose content differs from embedding_text returns content through the DuckDB read
+    path, and a legacy row without content still reads via the embedding_text fallback;
+    focused vitest suites green and pnpm tsc --noEmit clean on the delivered tree
+  status: in_progress
+  created_at: '2026-11-30T21:03:45.313431+00:00'
