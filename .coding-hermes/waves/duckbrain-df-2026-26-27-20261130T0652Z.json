@@ -23,10 +23,13 @@
     {
       "id": "DF-2026-27",
       "status_at_wave_start": "pending",
-      "worktree": "PENDING (created after DF-2026-26 lands, from its landing commit)",
-      "brief": "PENDING",
-      "gate_arm": "python3 -m pytest tests -k memory_provider -q (passed summary + exit 0; receipt path exercised)",
-      "outcome": "queued_behind_DF-2026-26"
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-27",
+      "branch": "wt/DF-2026-27",
+      "base_sha": "27203fa1",
+      "brief": "/tmp/df-2026-27-brief-kara-f27.txt",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "outcome": "in_flight"
     }
   ],
   "landing_protocol": "commit in tree + judge/test re-proven at landing commit: re-run row GATE ARM at the landing commit and quote output; board edits single-row JSONL law, board commits separate from code",
