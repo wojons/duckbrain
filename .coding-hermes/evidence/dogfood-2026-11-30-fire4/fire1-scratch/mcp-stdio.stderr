@@ -1,0 +1,5 @@
+[duckbrain] Cleared stale DuckDB connections
+(node:2808189) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[duckbrain] MCP server started in stdio mode
+[namespace-autocreate] WARN: namespace 'dogfood-stdio' did not exist and was auto-created by this write (mkdir -p + git init). If this namespace is unexpected (e.g. a typo in ?namespace=), inspect /home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/namespaces/dogfood-stdio. Set namespaces.autoCreate=false / DUCKBRAIN_NAMESPACES_AUTOCREATE=false to reject such writes instead.

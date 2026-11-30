@@ -1,0 +1,1 @@
+{"ts":"2026-11-30T00:14:40.143Z","ns":"dogfood-stdio","table":"memories","op":"insert","principal":null,"outcome":"accepted","seq":1,"contentHash":"03aaf9d78d31d8d5dc6272ca8a583937a3ae8385c539afe1d549bf3b75b31193","key":{"id":"beeed930-6b72-4bf1-95e5-5bc0d9a13ab1"},"targetPath":"event/2026-11/current.jsonl","tombstone":false,"schemaVersion":1}

@@ -1,0 +1,11 @@
+agent=
+server=bunker-las-03
+evidence=/home/kara/.hermes/cache/scratch/duckbrain-dogfood-20261130-000045/bunker/evidence.jsonl
+launched=2026-11-30T00:18:12Z
+keep=0
+project=duckbrain
+phase=spawning
+target=
+runner=duckbrain-dogfood
+identity_source=origin-remote
+repo=/home/kara/duckbrain

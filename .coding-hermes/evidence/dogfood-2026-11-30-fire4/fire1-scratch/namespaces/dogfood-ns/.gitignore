@@ -1,0 +1,4 @@
+# DuckBrain search index (rebuildable, never commit)
+/.search/
+# DuckBrain key-list cache (rebuildable, never commit)
+/.keys/

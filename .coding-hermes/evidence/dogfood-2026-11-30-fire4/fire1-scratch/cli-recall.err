@@ -1,0 +1,5 @@
+[duckbrain] Cleared stale DuckDB connections
+[recall] Tool called with input: {"namespace":"dogfood-cli","limit":10,"mode":"exact","key":"/dogfood/cli"}
+[recall] Validated input: { key: '/dogfood/cli', limit: 10, offset: 0, namespace: 'dogfood-cli' }
+(node:2822562) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

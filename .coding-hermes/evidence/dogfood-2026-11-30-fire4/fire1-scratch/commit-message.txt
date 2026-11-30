@@ -1,0 +1,3 @@
+dogfood: record third duplicate fire for 2026-11-30 tick
+
+Records-only closeout. Product paths unchanged; DOGFOOD-036 and DOGFOOD-037 remain the finding owners. DuckBrain fire3 record was written and read back. Co-authored-by: Alexis Okuwa <wojonstech@gmail.com>

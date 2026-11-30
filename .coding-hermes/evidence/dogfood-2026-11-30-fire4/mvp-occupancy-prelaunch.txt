@@ -1,0 +1,13 @@
+bunker: reading server "bunker-mvp"
+
+══════════ Agents ══════════
+
+  Agent ID       Status     Disk Used      Max File Size  Created                   Public URL
+  ────────       ──────     ─────────      ─────────────  ───────                   ──────────
+  ci-e2e-01      running    18.5 GB        20.0 GB        2026-11-07T20:45:08Z      (no URL)
+    └ net: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+  cf-node        running    268.5 MB       20.0 GB        2026-11-08T01:41:31Z      (no URL)
+    └ net: shared — host network namespace (no network isolation: shared loopback, global port space) — NOT tenant isolation
+
+Total: 2 agents (server: bunker-mvp)
+Disk Used is the agent's measured usage; Max File Size (per-file cap — not a total-disk quota)

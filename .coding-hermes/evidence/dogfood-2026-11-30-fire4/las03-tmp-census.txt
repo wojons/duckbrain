@@ -1,0 +1,32 @@
+drwx------ 5            1003            1003 120 2026-11-27 06:56:59.772553330 -0800 /tmp/pytest-of-bunker-18beb8fa
+drwx------ 5            1005            1005 120 2026-11-27 13:48:44.324425301 -0800 /tmp/pytest-of-bunker-1fb44061
+drwx------ 5            1003            1003 120 2026-11-27 12:51:28.266592530 -0800 /tmp/pytest-of-bunker-36a8d5cd
+drwx------ 5 bunker-7b01b53f bunker-7b01b53f 120 2026-11-23 06:43:06.054136877 -0800 /tmp/pytest-of-bunker-3ded5e26
+drwx------ 5            1003            1003 120 2026-11-27 07:22:57.024446428 -0800 /tmp/pytest-of-bunker-4aaf392a
+drwx------ 5 bunker-7b01b53f bunker-7b01b53f 120 2026-11-22 17:14:34.259199715 -0800 /tmp/pytest-of-bunker-524a8ece
+drwx------ 6            1008            1008 140 2026-11-27 14:35:52.148490020 -0800 /tmp/pytest-of-bunker-5591c38c
+drwx------ 5            1004            1004 120 2026-11-26 08:30:35.444063528 -0800 /tmp/pytest-of-bunker-8381d137
+drwx------ 5            1004            1004 120 2026-11-27 13:36:33.488758133 -0800 /tmp/pytest-of-bunker-900fbf3b
+drwx------ 4            1003            1003 100 2026-11-24 13:54:52.385407963 -0800 /tmp/pytest-of-bunker-90365977
+drwx------ 3 bunker-955b460a bunker-955b460a  60 2026-11-17 10:19:23.844292158 -0800 /tmp/pytest-of-bunker-955b460a
+drwx------ 4            1003            1003 100 2026-11-27 14:27:05.067754963 -0800 /tmp/pytest-of-bunker-9e2371cf
+drwx------ 5            1005            1005 120 2026-11-26 09:53:41.500725901 -0800 /tmp/pytest-of-bunker-c40ac60b
+drwx------ 5 bunker-7b01b53f bunker-7b01b53f 120 2026-11-22 16:44:35.361358506 -0800 /tmp/pytest-of-bunker-e934f5c6
+drwx------ 5            1003            1003 120 2026-11-20 07:56:51.749560466 -0800 /tmp/pytest-of-bunker-f884d320
+2326697	/tmp/pytest-of-bunker-18beb8fa
+66666386	/tmp/pytest-of-bunker-1fb44061
+65637978	/tmp/pytest-of-bunker-36a8d5cd
+2313512	/tmp/pytest-of-bunker-3ded5e26
+2326700	/tmp/pytest-of-bunker-4aaf392a
+59343871	/tmp/pytest-of-bunker-524a8ece
+108896550	/tmp/pytest-of-bunker-5591c38c
+2326682	/tmp/pytest-of-bunker-8381d137
+66700753	/tmp/pytest-of-bunker-900fbf3b
+7318900293	/tmp/pytest-of-bunker-90365977
+0	/tmp/pytest-of-bunker-955b460a
+6253104356	/tmp/pytest-of-bunker-9e2371cf
+975066	/tmp/pytest-of-bunker-c40ac60b
+59142753	/tmp/pytest-of-bunker-e934f5c6
+293961410	/tmp/pytest-of-bunker-f884d320
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs            16G   16G  4.0K 100% /tmp

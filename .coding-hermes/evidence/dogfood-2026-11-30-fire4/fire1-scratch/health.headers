@@ -1,0 +1,14 @@
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, Last-Event-ID, Accept, Range, MCP-Protocol-Version, X-DuckBrain-Profiles
+Access-Control-Expose-Headers: X-Durability, X-Durability-Configured, X-Durability-Degraded, X-Total-Count, Content-Range, X-RateLimit-Limit, X-RateLimit-Remaining
+Access-Control-Max-Age: 600
+Content-Type: application/json; charset=utf-8
+Content-Length: 462
+ETag: W/"1ce-3px9TLkrY2ULYcXtJmw3aI24plk"
+Date: Mon, 30 Nov 2026 00:12:08 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+

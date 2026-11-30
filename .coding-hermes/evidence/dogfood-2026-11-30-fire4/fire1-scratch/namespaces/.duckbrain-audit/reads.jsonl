@@ -1,0 +1,4 @@
+{"ts":"2026-11-30T00:13:16.547Z","route":"GET /api/memories","method":"GET","ns":"dogfood-ns","status":200,"dur_ms":1875}
+{"ts":"2026-11-30T00:13:16.622Z","route":"GET /api/memories","method":"GET","ns":"dogfood-ns","status":200,"dur_ms":58}
+{"ts":"2026-11-30T00:13:35.835Z","route":"GET /api/memories/key/:key","method":"GET","ns":"dogfood-ns","status":200,"dur_ms":310}
+{"ts":"2026-11-30T00:13:35.858Z","route":"GET /api/keys","method":"GET","ns":"dogfood-ns","status":200,"dur_ms":9}

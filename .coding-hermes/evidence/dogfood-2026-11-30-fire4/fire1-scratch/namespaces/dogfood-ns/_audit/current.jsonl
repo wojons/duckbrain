@@ -1,0 +1,1 @@
+{"ts":"2026-11-30T00:13:02.571Z","ns":"dogfood-ns","table":"memories","op":"insert","principal":null,"outcome":"accepted","seq":1,"contentHash":"0cd57015b6881b5dd34795a68821112007e2471a3e8b6f0469bc036a0f382356","key":{"id":"2a7dde49-48e9-4320-bbd0-c5db040f0810"},"targetPath":"concept/2026-11/current.jsonl","tombstone":false,"schemaVersion":1}

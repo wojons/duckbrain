@@ -1299,3 +1299,69 @@ DuckBrain record for this fire was written and read back in namespace `dogfood`:
 Writes made by this delivery: this records-only log entry. No board row, product file, scheduler state, config, visibility, permission, or credential change.
 
 ch:trace tick=duckbrain-dogfood-2026-11-30-00-00-45 fire=3 mode=duplicate-record-only target=3017b5f9e6903146bb357240cc895985e315c9ab rows_filed=0 memory=/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire3 install=SKIPPED-install-bunker:keygen-no-space product-delta=none perf=no-remeasure
+## 2026-11-30d — fire 4: install leg executed on substitute host; designated-host /tmp exhaustion filed
+
+Tick `duckbrain-dogfood-2026-11-30-00-00-45`, fourth inbound dispatch (census: four distinct inbound timestamps
+for this API chat — 2026-11-29 19:00:50, 19:29:14, 19:49:06, and 20:16:18; this fire is the 20:16:18 one). Fires
+1-3 landed d527a01d / 3017b5f9 / 26a4f3ac; at census the board held DOGFOOD-036 and DOGFOOD-037 pending exactly
+once each, events 8834/8835 paired once each, zero duplicate ids, and local parity with origin/main was 0 0.
+
+**What this fire did that fires 2-3 did not.** Fire 3 named DOGFOOD-036 as the open install-proof gap. This fire
+ran the install leg. It first retried the DESIGNATED host — and reproduced the keygen ENOSPC live, which also
+corrects the earlier reading that the cause had cleared: the failure is not the controller's /tmp (278G free) but
+bunker-las-03's own 16G /tmp tmpfs at 100% (4.0K free), filled with ~14G of stale `pytest-of-bunker-*` residue
+from destroyed agents (90365977 7.3G, 9e2371cf 6.3G, plus 13 more; mtimes Nov 17-27; roster 0/8, zero orphan
+users). Enabler: the host reports "Private /tmp is NOT active" (pam_namespace drop-in missing), so destroyed
+agents' /tmp survives on the shared tmpfs. Root cleanup (`rm -rf /tmp/pytest-of-bunker-*`) was REFUSED by the
+unattended consent gate — silence is not consent, it did not run, and it was not retried or routed around.
+
+**Substitution, per the procedure.** bunker-mvp was validated on the four probes (API roster 2/50 with two foreign
+long-lived agents left untouched, ssh+key OK, 56G free, loadavg 0.14) and ran the battery: agent 02e8fe02, 25-row
+terminal battery, teardown verified (absent from roster, key file removed). Product cells: **fresh-install OK,
+tests OK (2562 tests: 2556 passed, 6 skipped, 0 failed), docker_build OK, compose_config OK, docker-deploy OK,
+ui-probe OK**, lint N/A (no configured trigger). The battery's install leg is therefore PROVEN on a clean ephemeral
+machine; the designated-host clause persists and is filed separately.
+
+**Cell reds, each attributed (none filed as a product defect):**
+- `ci-pass FAIL` — act container lacks PyYAML: `ModuleNotFoundError: No module named 'yaml'` from the
+  release-workflow test's `python3 -c` parser; the same test PASSES natively on the controller, and hosted GitHub
+  CI is GREEN on the same tree (runs 46333660288 / 46331109417 / 46329021976, success). Act-environment gap.
+- `upgrade FAIL` — `npm install -g duckbrain@1.0.0` E404; registry 404 re-witnessed live. The README's documented
+  install path is FROM GIT ("Install from git"), and this exact premise is already owned by **DF-0923-05
+  (complete, P3)**. Harness premise, not a product red.
+- `chaos-shutdown FAIL` — `docker compose up -d` rc=1 with compose.log 0 bytes after docker-deploy had left the
+  stack up — the documented deploy/chaos serialization collision class, nothing was exercised (UP=1 marker only,
+  stop/kill chain never ran).
+- `chaos-disconnect UNVERIFIED` — the cell's own note claims the log lacks NETWORK_CUT_APPLIED; it is line 1 and
+  the suite counts are present. The grader misfire is owned by pending **QA-DUCKBRAIN-019**. The suite was
+  genuinely red on ONE test: `waitForUrl` timeout on `http://127.0.0.1:23162/health` after 60s under the cut
+  despite "HTTP server ready" — the waitForUrl timing class owned by INT-CI-001 / INT-CI-008 (complete); passed
+  natively in the same run's tests cell.
+- `chaos-resource UNVERIFIED` — 3G `ulimit -v` cap artifact (harness cap, not a repo verdict).
+- `chaos-corruption INFO` — truncated the TRACKED `.gitreins/gitreins.db`, restart ENOENT unverified; the
+  tracked-.gitreins drift class is owned by OPS-016 (complete). No product signal.
+- `chaos-errorpath INFO` — environment-gap probe skipped.
+
+**Filed this fire (ids minted via board_next_id.py; both verified free before append):**
+- **DOGFOOD-038** (P1, task, capability bunker/infra/install/dogfood) — bunker-las-03 /tmp tmpfs 100% with ~14G
+  stale destroyed-agent residue; every spawn dies at keygen ENOSPC. Acceptance: df <90% + ≥4G free, a fresh spawn
+  succeeds and is destroyed, and a same-host bunker-qa.sh run reaches fresh-install with no ENOSPC. Event
+  `task_created` id 8836.
+- **DOGFOOD-036 audit event** id 8837 — install leg EXECUTED on substitute bunker-mvp with the full battery
+  summary, evidence paths and teardown proof; row left pending for the foreman to decide close.
+
+**Writes made by this delivery:** the DOGFOOD-038 row, two events (8836 task_created, 8837 audit on DOGFOOD-036),
+this log entry, and the committed evidence tree `.coding-hermes/evidence/dogfood-2026-11-30-fire4/` (INDEX.md,
+fire-1 scratch bundle salvaged byte-for-byte before the 24h prune, designated-host census/launch logs, substitute
+launch log, cell roster). DuckBrain record written and read back in namespace `dogfood`:
+`/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire4`, id
+`fcab4694-07a1-4635-ab51-2dd6f8602a78` (grep-verified once on disk). No product code, visibility, permission,
+scheduler state, or config change. No foreman wake — the duckbrain-dogfood lane and the duckbrain foreman lane are
+both enabled.
+
+**PERF (Step 2b):** not re-measured, and that is correct here — the product allowlist (`src bin dist
+package.json README docs skills`) is byte-identical from the measured fire-1 tree 3af6fb10 to HEAD 26a4f3ac, and
+this fire exercised the battery path, not the user search path. Delivery 1's warm/cold search numbers remain the
+applicable evidence; no PERF row was minted.
+
+ch:trace tick=duckbrain-dogfood-2026-11-30-00-00-45 fire=4 mode=install-leg-executed target=26a4f3ac756781daa09f48ff173f312bbf727162 rows_filed=1 rows=DOGFOOD-038 annotated=DOGFOOD-036 install=executed:bunker-mvp-substitute fresh-install=OK tests=OK memory=/dogfood/duckbrain/ticks/duckbrain-dogfood-2026-11-30-00-00-45/fire4 perf=no-remeasure-unchanged-product evidence=.coding-hermes/evidence/dogfood-2026-11-30-fire4/
