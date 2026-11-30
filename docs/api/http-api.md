@@ -1210,8 +1210,8 @@ store gives), or a tracked TODO. Nothing is silently dropped.
 | `neq` (alias `ne`) | IMPLEMENTED | Not equal |
 | `gt` / `gte` | IMPLEMENTED | Greater than / greater than or equal — numeric on a `int64`/`float64` column, chronological on `timestamp`, lexicographic on `string` |
 | `lt` / `lte` | IMPLEMENTED | Less than / less than or equal |
-| `like` | IMPLEMENTED | SQL `LIKE` pattern (`%` wildcards, `_` single char) |
-| `ilike` | IMPLEMENTED | Case-insensitive `LIKE` |
+| `like` | IMPLEMENTED | SQL `LIKE` pattern. The PostgREST wildcard `*` (`?name=like.*wid*`) is translated to SQL `%`; `%` is still accepted as the bare SQL wildcard. `_` stays the single-character wildcard. `\` escapes the next character for a literal `*`, `%`, `_` or `\` (e.g. `like.50\%off`) |
+| `ilike` | IMPLEMENTED | Case-insensitive `like` — same `*` wildcard and `\` escape as `like` |
 | `in` | IMPLEMENTED | Membership in a parenthesized list |
 | `is` | IMPLEMENTED | `is.null` / `is.true` / `is.false` / `is.unknown` — the NULL-safe exact check |
 | `isdistinct` | IMPLEMENTED | `IS DISTINCT FROM`: unlike `neq`, a NULL column **is** distinct from a value |
@@ -1238,6 +1238,16 @@ store gives), or a tracked TODO. Nothing is silently dropped.
 - `in` takes a comma-separated, parenthesized list:
   `?name=in.(widget,gadget)`.
 - Several filters AND together: `?qty=gte.10&name=like.wid%25`.
+- **Wildcards on `like`/`ilike`:** PostgREST clients write the multi-character
+  wildcard as `*` — `?name=like.*wid*` — so `*` is translated to the SQL `%`
+  wildcard before matching (a verbatim `*` is an ordinary character in SQL
+  `LIKE` and used to silently match zero rows). The bare SQL form keeps
+  working: `%` is still the multi-character wildcard and `_` the
+  single-character one. To match a literal `*`, `%`, `_` or `\`, prefix it
+  with `\`: `like.50\%off`, `like.2\*3`, `like.a\\b`. The escape is carried on
+  the predicate as SQL `ESCAPE '\'`, so it reaches the value exactly as
+  written; a trailing lone `\` degrades to a literal backslash rather than a
+  LIKE escape error.
 - **Negation:** any operator takes the PostgREST `not.` prefix —
   `?name=not.eq.widget`, `?qty=not.in.(5,9)`, `?archived_at=not.is.null`.
   The predicate is wrapped in `NOT (...)`, so a NULL column never satisfies a
