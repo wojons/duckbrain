@@ -63,6 +63,10 @@ def pytest_terminal_summary(terminalreporter):
         "test_removing_thread_leaves_global_byte_identical",
         "test_no_scoped_tiers_pack_equals_legacy_global_only",
         "test_scoped_tier_honors_its_own_budget",
+        # DF-2026-24: session-record identity and switch semantics.
+        "test_thread_tier_from_session_record",
+        "test_missing_session_record_global_only",
+        "test_session_switch_reset_vs_resume",
     )
     for report in terminalreporter.getreports("passed"):
         if any(case in report.nodeid for case in required_cases):
@@ -87,6 +91,8 @@ def provider(plugin, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DUCKBRAIN_BUDGET_FLOOR", raising=False)
     monkeypatch.delenv("DUCKBRAIN_BUDGET_CEILING", raising=False)
+    # Never let an ambient override point a test at the real Hermes store.
+    monkeypatch.delenv("DUCKBRAIN_STATE_DB", raising=False)
     for name in (
         "DUCKBRAIN_PROJECT_NAMESPACE",
         "DUCKBRAIN_PROJECT_TIER_BUDGET",

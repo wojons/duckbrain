@@ -177,6 +177,6 @@ def test_project_namespace_requires_a_distinct_scope(provider, monkeypatch):
     assert provider._project_namespace is None
 
 
-def test_thread_identity_is_absent_until_df2026_24(provider):
+def test_thread_identity_absent_without_session_record(provider):
     assert provider.resolve_thread_identity() is None
     assert provider._thread_namespace() is None
