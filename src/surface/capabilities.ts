@@ -71,6 +71,7 @@ export const OPTIONAL_HTTP_ROUTES: Readonly<Record<string, string>> = Object.fre
 });
 
 const S3_DISPATCHER = { file: "src/s3/cli.ts", fn: "s3Command" } as const;
+const TOKEN_DISPATCHER = { file: "src/cli/human.ts", fn: "tokenCommand" } as const;
 
 export const CAPABILITIES: readonly Capability[] = [
   // ── memory records ───────────────────────────────────────────────────────
@@ -562,8 +563,24 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "auth.token",
-    summary: "Mint an API token",
-    cli: { verb: "token" },
+    summary: "Mint a least-privilege API token (name, namespace, role, per-table grants, expiry, sql scope)",
+    cli: { verb: "token", sub: "create", dispatcher: TOKEN_DISPATCHER },
+    http: ["POST /api/admin/tokens", "GET /api/admin/tokens/schema"],
+    mcp: ["token_create"],
+  },
+  {
+    id: "auth.token_list",
+    summary: "List API tokens with their scope (never the secret)",
+    cli: { verb: "token", sub: "list", dispatcher: TOKEN_DISPATCHER },
+    http: ["GET /api/admin/tokens"],
+    mcp: ["token_list"],
+  },
+  {
+    id: "auth.token_revoke",
+    summary: "Revoke an API token by name",
+    cli: { verb: "token", sub: "revoke", dispatcher: TOKEN_DISPATCHER },
+    http: ["DELETE /api/admin/tokens/:name"],
+    mcp: ["token_revoke"],
   },
   {
     id: "git.identity",

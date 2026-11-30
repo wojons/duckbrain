@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**73 capabilities** cover 63 HTTP routes, 25 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**75 capabilities** cover 67 HTTP routes, 28 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -158,7 +158,9 @@ test also fails when the committed block is stale.
 
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
-| `auth.token` — Mint an API token | `token` | **pending** | **pending** |
+| `auth.token` — Mint a least-privilege API token (name, namespace, role, per-table grants, expiry, sql scope) | `token create` | `POST /api/admin/tokens`, `GET /api/admin/tokens/schema` | `token_create` |
+| `auth.token_list` — List API tokens with their scope (never the secret) | `token list` | `GET /api/admin/tokens` | `token_list` |
+| `auth.token_revoke` — Revoke an API token by name | `token revoke` | `DELETE /api/admin/tokens/:name` | `token_revoke` |
 
 ### Git identity
 
@@ -237,7 +239,6 @@ test also fails when the committed block is stale.
 - `metrics.recall` — missing http, mcp
 - `server.status` — missing http
 - `config` — missing http, mcp
-- `auth.token` — missing http, mcp
 - `git.identity` — missing http, mcp
 - `remote.pull` — missing http, mcp
 - `remote.push` — missing http, mcp

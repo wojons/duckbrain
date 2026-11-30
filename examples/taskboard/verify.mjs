@@ -22,8 +22,36 @@ import { TableClient, DuckBrainError, makeId } from "./public/api.mjs";
 const BASE = process.env.DUCKBRAIN_URL ?? "http://127.0.0.1:28777";
 const STATE = process.env.TASKBOARD_STATE ?? path.join(process.env.TMPDIR ?? "/tmp", "duckbrain-taskboard");
 const NS = process.env.DUCKBRAIN_NAMESPACE ?? "taskboard";
-const ADMIN_KEY = process.env.DUCKBRAIN_ADMIN_KEY ?? "tb-admin-demo-key";
-const READER_KEY = process.env.DUCKBRAIN_READER_KEY ?? "tb-reader-demo-key";
+
+// start.sh MINTS both tokens and records them in $STATE/demo-keys.env; there are
+// no well-known demo secrets any more (AUTH-TOKEN-MINT-001). Env still wins so a
+// transcript can be replayed against a daemon someone else bootstrapped.
+function keysFromStateFile(file) {
+  const found = {};
+  let raw;
+  try {
+    raw = fs.readFileSync(file, "utf-8");
+  } catch {
+    return found;
+  }
+  for (const line of raw.split("\n")) {
+    const match = /^(DUCKBRAIN_(?:ADMIN|READER)_KEY)=(.*)$/.exec(line.trim());
+    if (match) found[match[1]] = match[2];
+  }
+  return found;
+}
+const fileKeys = keysFromStateFile(path.join(STATE, "demo-keys.env"));
+const ADMIN_KEY = process.env.DUCKBRAIN_ADMIN_KEY ?? fileKeys.DUCKBRAIN_ADMIN_KEY ?? "";
+const READER_KEY = process.env.DUCKBRAIN_READER_KEY ?? fileKeys.DUCKBRAIN_READER_KEY ?? "";
+
+if (!ADMIN_KEY || !READER_KEY) {
+  process.stderr.write(
+    `no minted demo tokens found: start the demo with examples/taskboard/start.sh ` +
+      `(writes ${path.join(STATE, "demo-keys.env")}) or pass DUCKBRAIN_ADMIN_KEY / ` +
+      `DUCKBRAIN_READER_KEY.\n`,
+  );
+  process.exit(2);
+}
 
 const admin = new TableClient({ baseUrl: BASE, apiKey: ADMIN_KEY, namespace: NS });
 const reader = new TableClient({ baseUrl: BASE, apiKey: READER_KEY, namespace: NS });

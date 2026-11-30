@@ -48,6 +48,33 @@ export const TOKEN_ROLES: readonly Role[] = ["admin", "writer", "analyst", "uplo
 export const TOKEN_TABLE_GRANTS: readonly TableGrant[] = ["read", "write", "rw"];
 
 /**
+ * AC1's `--sql-scope` vocabulary. It maps onto the store's boolean SQL policy
+ * (`sql.read` / `sql.write`) rather than inventing a new field: a role still
+ * has to carry `sql.<direction>`, so a scope can only ever NARROW what the
+ * role allows — never grant above it.
+ */
+export const SQL_SCOPE_GRANTS = ["read", "write", "rw", "none"] as const;
+export type SqlScopeGrant = (typeof SQL_SCOPE_GRANTS)[number];
+
+export function sqlPolicyFromScope(scope: string): PrincipalSqlPolicy {
+  switch (scope.trim() as SqlScopeGrant) {
+    case "read":
+      return { read: true, write: false };
+    case "write":
+      return { read: false, write: true };
+    case "rw":
+      return { read: true, write: true };
+    case "none":
+      return { read: false, write: false };
+    default:
+      fail(
+        `Invalid sql scope '${scope}'. Valid scopes: ${SQL_SCOPE_GRANTS.join(", ")}.`,
+        "INVALID_REQUEST",
+      );
+  }
+}
+
+/**
  * Token names become the author identity in change records, so keep the
  * alphabet to what an identity can safely carry (no whitespace/control chars).
  */
@@ -307,6 +334,14 @@ export function validateGrantTargets(
 
   const unknown = Object.keys(tableGrants).filter((table) => !declared.has(table));
   if (unknown.length === 0) return;
+
+  // DF-2026-29 mints a fabric-writer credential BEFORE the fabric tables are
+  // declared (the namespace is empty at mint time), and that contract is
+  // pinned by tests. "Declares nothing yet" carries no information to validate
+  // against, so it is not a typo signal: skip the check. The moment the
+  // namespace declares ANY table, a missing target is fatal — which is the
+  // case that actually catches `cards` mistyped as `card`.
+  if (declared.size === 0) return;
 
   const scope =
     namespaces && namespaces.length > 0
