@@ -16,15 +16,48 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
 | Hook | Behaviour |
 |---|---|
 | `is_available()` | token file present + `GET /health` answers within 1.5 s |
-| `initialize()` | resolves the namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else `hermes-memory`) and selects the interactive or cron/scheduler starting budget |
+| `initialize()` | resolves the **global** namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else basename(cwd) when that namespace directory exists, else `hermes-memory`) and then the **project** namespace when it is distinct; selects the interactive or cron/scheduler starting budget |
 | `on_turn_start()` | stores `remaining_tokens` and derives the per-turn character budget, clamped to the configured floor and ceiling; older callers that omit it keep the starting budget |
 | `system_prompt_block()` | one line telling the model the ledger is live and must be checked before asserting durable facts |
-| `queue_prefetch()` | background thread → `GET /api/memories?namespace=…&q=…&limit=6`, cached per query (90 s TTL) |
+| `queue_prefetch()` | background thread → one `GET /api/memories?namespace=…&q=…&limit=6` per active tier, cached per query (90 s TTL) |
 | `prefetch()` | returns the cached pack, never blocks the turn |
 | `recall_status()` | counts what the **last** pack injected (from the last receipt), `None` before the first pack |
 | `on_pre_compress()` | hands the compressor a compact digest so the ledger state survives context compaction |
 | `sync_turn()` | deliberately a **no-op** — durable user-content writes stay with the foreman/cron sync (a per-turn writer is what produced 16k junk namespaces) |
 | `get_tool_schemas()` | empty — the duckbrain MCP server already exposes the tool surface |
+
+## Tiered recall scopes
+
+One prefetch can carry up to three layers. The global layer is the historical
+single namespace and keeps its historical block format **byte-for-byte**; the
+scoped layers are added only when they resolve and return records.
+
+| Tier | Namespace source | Block |
+|---|---|---|
+| global | `DUCKBRAIN_NAMESPACE` → `agent_workspace` → basename(cwd) → `hermes-memory` | `<duckbrain-recall namespace="…" records="…">` (no `scope` attribute) |
+| project | `DUCKBRAIN_PROJECT_NAMESPACE` → `agent_workspace` → basename(cwd), only when different from global | `<duckbrain-recall scope="project" namespace="…" records="…">` |
+| thread | `f"thread-{safe-thread-id}"`, only when an identity resolves | `<duckbrain-recall scope="thread" namespace="…" records="…">` |
+
+- **Independent budgets.** The global tier keeps the full
+  `on_turn_start()` budget. Each scoped tier defaults to
+  `clamp(global_budget // 4, 100, 400)` characters for its record lines.
+  Override one tier without moving the others with
+  `DUCKBRAIN_PROJECT_TIER_BUDGET` or `DUCKBRAIN_THREAD_TIER_BUDGET` (positive
+  integer, read at build time).
+- **Independent fetches.** Every tier issues its own bounded
+  `GET /api/memories` for its own namespace, in global → project → thread
+  order. If a scoped tier is unavailable or empty it contributes no block.
+- **Global immunity.** The global block is built first and is never reordered,
+  retagged or reformatted by a neighbouring tier. Removing the project or
+  thread tier leaves the global block byte-identical, and a global-only pack is
+  exactly the legacy output.
+- **Thread identity is pending.** The tier machinery and block format ship now,
+  but `resolve_thread_identity()` deliberately returns `None` until the
+  session-record join lands in **DF-2026-24**. Tests stub the seam; production
+  packs are global + project only today.
+- **One receipt.** A multi-tier pack still writes exactly one receipt, and its
+  `keys` field is the deduplicated union of every injected record key. The key
+  prefix, `event` domain and once-per-build rule are unchanged.
 
 ## Injection receipts
 
@@ -72,11 +105,12 @@ without re-running the query by hand.
 
 - **Fail open.** Every call is bounded (`DUCKBRAIN_TIMEOUT`, default 6 s) and every
   exception returns `""`. A dead DuckBrain must never block or break a turn.
-- **Bounded pack.** Each turn uses at most 10% of the estimated remaining
-  context, clamped to 300–2,000 chars, with a prefix guarantee — a pack that
-  spills its cap silently loses the middle records. The interactive and
-  cron/scheduler starting budgets remain 1,200 and 600 chars respectively when
-  `remaining_tokens` is unavailable.
+- **Bounded pack.** The global layer uses at most 10% of the estimated
+  remaining context, clamped to 300–2,000 chars, with a prefix guarantee — a
+  pack that spills its cap silently loses the middle records. The interactive
+  and cron/scheduler starting budgets remain 1,200 and 600 chars respectively
+  when `remaining_tokens` is unavailable. Scoped tiers are bounded separately
+  (see above) and never consume the global layer's envelope.
 - **No user writes — one narrow exception.** `sync_turn()` stays a no-op:
   durable user content belongs to the foreman/cron sync. The only thing a turn
   writes is its injection receipt (observability only, one per pack build).

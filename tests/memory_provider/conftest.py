@@ -58,6 +58,11 @@ def pytest_terminal_summary(terminalreporter):
         "test_receipt_empty",
         "test_receipt_provider_down",
         "test_receipt_one_per_turn",
+        # DF-2026-23: tiering and its byte-identity guarantees.
+        "test_two_tiers_disjoint_keys_same_pack",
+        "test_removing_thread_leaves_global_byte_identical",
+        "test_no_scoped_tiers_pack_equals_legacy_global_only",
+        "test_scoped_tier_honors_its_own_budget",
     )
     for report in terminalreporter.getreports("passed"):
         if any(case in report.nodeid for case in required_cases):
@@ -73,6 +78,12 @@ def plugin():
 def provider(plugin, monkeypatch):
     monkeypatch.delenv("DUCKBRAIN_BUDGET_FLOOR", raising=False)
     monkeypatch.delenv("DUCKBRAIN_BUDGET_CEILING", raising=False)
+    for name in (
+        "DUCKBRAIN_PROJECT_NAMESPACE",
+        "DUCKBRAIN_PROJECT_TIER_BUDGET",
+        "DUCKBRAIN_THREAD_TIER_BUDGET",
+    ):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("DUCKBRAIN_NAMESPACE", "memory-provider-test")
     monkeypatch.setattr(plugin, "_match_skills", lambda query: ["test-skill"])
     instance = plugin.DuckBrainMemoryProvider()
