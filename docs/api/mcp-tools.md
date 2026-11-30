@@ -576,20 +576,23 @@ AI: "Remove that old TODO about fixing the login bug"
 
 Compact old memory partitions to reduce repository size. Converts JSONL to Parquet, removes tombstones, and optionally squashes git history.
 
+**ADMIN role required** (MCP-SQUASH-GATE-001, the same gate as `POST /api/compaction/squash`): a token without the `admin` role is refused with `{"success": false, "code": "FORBIDDEN", "reason": "role", "error": "Forbidden: principal '<name>' lacks required role"}`, and the refusal is audited. A real compaction must explicitly opt in: `dryRun: false` **and** `confirm: true` — anything else is a preview (`400`-equivalent refusal code `CONFIRMATION_REQUIRED` on the REST route).
+
 **Parameters:**
 
 ```typescript
 {
   partition?: string;    // Specific partition to squash (optional — defaults to all old partitions)
-  dryRun?: boolean;      // Preview without making changes (default: false)
+  dryRun?: boolean;      // Preview without making changes (default: true — a real run needs dryRun:false AND confirm:true)
   aggressive?: boolean;  // Squash git history aggressively (default: false)
   namespace?: string;    // Namespace to compact
+  confirm?: boolean;     // Must be true to accompany dryRun:false
 }
 ```
 
 **Examples:**
 
-**Preview what would be compacted:**
+**Preview what would be compacted (the default):**
 
 ```json
 {
@@ -602,6 +605,8 @@ Compact old memory partitions to reduce repository size. Converts JSONL to Parqu
 ```json
 {
   "partition": "concept/time/2025-01",
+  "dryRun": false,
+  "confirm": true,
   "aggressive": true
 }
 ```
@@ -619,6 +624,9 @@ Compact old memory partitions to reduce repository size. Converts JSONL to Parqu
     tombstonesRemoved?: number;
   };
   errors?: string[];
+  code?: string;        // Machine-readable refusal (FORBIDDEN, CONFIRMATION_REQUIRED, NAMESPACE_SCOPE)
+  reason?: string;      // Denial reason token ('role' — the same one REST audits)
+  error?: string;
 }
 ```
 
@@ -627,7 +635,7 @@ Compact old memory partitions to reduce repository size. Converts JSONL to Parqu
 ```
 AI: "Compact old memory partitions"
 → Calls squash({dryRun: true}) to preview first
-→ Then squash({}) to compact partitions older than 30 days with > 1000 records
+→ Then squash({dryRun: false, confirm: true}) to compact partitions older than 30 days with > 1000 records
 ```
 
 ---

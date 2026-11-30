@@ -1906,7 +1906,8 @@ Compact old memory partitions to reduce repository size. Converts JSONL to Parqu
 {
   "partition": "2024-01",
   "dryRun": true,
-  "aggressive": false
+  "aggressive": false,
+  "confirm": false
 }
 ```
 
@@ -1914,8 +1915,11 @@ Compact old memory partitions to reduce repository size. Converts JSONL to Parqu
 |-------|------|---------|-------------|
 | `namespace` | string | active namespace | Namespace to compact. Also accepted as `?namespace=`. Grant-checked. |
 | `partition` | string | — | Specific partition to squash (relative to the namespace path, or absolute). Omit to compact all old partitions. |
-| `dryRun` | boolean | `false` | Preview without making changes. |
+| `dryRun` | boolean | `true` | Preview without making changes. A real run must send `dryRun: false`. |
 | `aggressive` | boolean | `false` | Also squash git history. |
+| `confirm` | boolean | `false` | Required as `true` when `dryRun` is `false`, otherwise `400 CONFIRMATION_REQUIRED`. |
+
+Requires the **admin** role (`403 FORBIDDEN` otherwise — a namespace grant is not enough to rewrite history). The MCP `squash` tool enforces the same gate (MCP-SQUASH-GATE-001).
 
 **Example:**
 

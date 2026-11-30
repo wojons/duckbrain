@@ -2022,9 +2022,22 @@ async function squashCommand(args: string[]): Promise<void> {
     return;
   }
 
+  // parseArgs stores bare --dry-run as the STRING "true" (and
+  // --dry-run=false as "false") — squashTool's schema is boolean, so coerce
+  // presence into the flag (this verb's --dry-run was broken before
+  // MCP-SQUASH-GATE-001: "expected boolean, received string").
+  const dryRunFlag =
+    flags["dry-run"] !== undefined && flags["dry-run"] !== "false";
   const input: any = {
-    dryRun: flags["dry-run"] || false,
-    aggressive: flags.aggressive || false,
+    dryRun: dryRunFlag,
+    // MCP-SQUASH-GATE-001: squashTool requires confirm:true for a real run
+    // (the same gate POST /api/compaction/squash applies). On this local
+    // operator verb, typing `duckbrain squash` without --dry-run IS the
+    // explicit confirmation — the shell invocation cannot be a stale-client
+    // accident, so the command supplies it on the operator's behalf.
+    confirm: !dryRunFlag,
+    aggressive:
+      flags.aggressive !== undefined && flags.aggressive !== "false",
   };
 
   if (flags.partition) {

@@ -7,6 +7,10 @@
 
 import { Router, Request, Response } from "express";
 import { squashTool, getCompactionStatsTool } from "../../mcp/tools/squash";
+import {
+  SQUASH_REQUIRED_ROLES,
+  resolveSquashWrite,
+} from "../../mcp/tools/squash-contract";
 import { asyncHandler, ApiError } from "../middleware/errorHandler";
 import { resolveNamespaceName } from "../../mcp/tools/shared";
 import { getPrincipal, requireNamespaceGrant, requireRole } from "../../auth/middleware";
@@ -78,10 +82,15 @@ router.get(
  *   - every run appends one lifecycle-ledger line (op, outcome, principal).
  * The dry-run response reports the same stats the real run returns, so the
  * preview is the answer, not a promise.
+ *
+ * MCP-SQUASH-GATE-001: the policy half of that contract (required role list,
+ * dry-run default, confirmation refusal message/code) now lives in
+ * src/mcp/tools/squash-contract.ts and is consumed by the MCP `squash` tool
+ * too — the two surfaces cannot drift again.
  */
 router.post(
   "/squash",
-  requireRole("admin"),
+  requireRole(...SQUASH_REQUIRED_ROLES),
   asyncHandler(async (req: Request, res: Response) => {
     const { partition, dryRun, aggressive, confirm } = req.body ?? {};
     // Namespace accepted from body or query string (REST parity, GAP-015).
@@ -108,21 +117,24 @@ router.post(
       throw new ApiError("confirm must be a boolean", 400, "VALIDATION_ERROR");
     }
 
-    // SURFACE-HTTP-OPS-001: safe by default. A body that does not opt in to
-    // the write is a preview; a body that does must also confirm.
-    const effectiveDryRun = dryRun ?? true;
-    if (!effectiveDryRun && confirm !== true) {
-      throw new ApiError(
-        "Confirmation required. Send dryRun=false with confirm=true to compact.",
-        400,
-        "CONFIRMATION_REQUIRED",
-      );
+    // SURFACE-HTTP-OPS-001 + MCP-SQUASH-GATE-001: safe by default — the SAME
+    // resolveSquashWrite decision the MCP tool applies. A body that does not
+    // opt in to the write is a preview; a body that does must also confirm.
+    const writeDecision = resolveSquashWrite({ dryRun, confirm });
+    if (!writeDecision.allowed) {
+      throw new ApiError(writeDecision.message, 400, writeDecision.code);
     }
+    const effectiveDryRun = writeDecision.dryRun;
 
     const result = await squashTool({
       partition,
       dryRun: effectiveDryRun,
       aggressive: aggressive ?? false,
+      // MCP-SQUASH-GATE-001: the tool enforces the SAME resolveSquashWrite
+      // gate, so the confirmation evidence must travel with the call — a
+      // real run reaches the tool only because the route already gated it,
+      // and the tool re-checks with the same facts instead of refusing.
+      confirm,
       ...(namespace ? { namespace } : {}),
     });
 
