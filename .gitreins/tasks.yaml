@@ -3758,8 +3758,9 @@ tasks:
     the refusal and changes no partition files (mtimes and counts compared before
     and after); focused vitest suites green and pnpm tsc --noEmit clean on the delivered
     tree'
-  status: in_progress
+  status: complete
   created_at: '2026-11-30T21:03:41.216665+00:00'
+  completed_at: '2026-11-30T22:24:26.553560+00:00'
 - id: REST-LIKE-WILDCARD-001
   title: PostgREST star wildcard for like/ilike
   criteria:
@@ -3771,8 +3772,9 @@ tasks:
     is the PostgREST wildcard and percent is still accepted; the keys.test.ts negative
     control still passes unchanged; focused vitest suites green and pnpm tsc --noEmit
     clean on the delivered tree'
-  status: in_progress
+  status: complete
   created_at: '2026-11-30T21:03:42.471050+00:00'
+  completed_at: '2026-11-30T22:28:31.556099+00:00'
 - id: AUTH-TOKEN-MINT-001
   title: Least-privilege token minting across CLI/HTTP/MCP
   criteria:
@@ -3787,8 +3789,9 @@ tasks:
     expired token refused, grant naming an undeclared table refused at mint, denial
     audited, and hot reload picking up a new token without restart; focused vitest
     suites green and pnpm tsc --noEmit clean on the delivered tree
-  status: in_progress
+  status: complete
   created_at: '2026-11-30T21:03:43.457307+00:00'
+  completed_at: '2026-11-30T22:36:21.648693+00:00'
 - id: DB-HTTP-002
   title: DuckDB read projection carries content
   criteria:
@@ -3797,5 +3800,6 @@ tasks:
     whose content differs from embedding_text returns content through the DuckDB read
     path, and a legacy row without content still reads via the embedding_text fallback;
     focused vitest suites green and pnpm tsc --noEmit clean on the delivered tree
-  status: in_progress
+  status: complete
   created_at: '2026-11-30T21:03:45.313431+00:00'
+  completed_at: '2026-11-30T22:32:41.427250+00:00'

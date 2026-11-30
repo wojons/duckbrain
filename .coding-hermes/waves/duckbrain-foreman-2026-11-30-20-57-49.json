@@ -2,16 +2,18 @@
   "tick": "duckbrain-foreman-2026-11-30-20-57-49",
   "block": "HARDEN-DUCKBRAIN-010",
   "block_reason": "resume-first: last tick (duckbrain-foreman-2026-11-30-19-29-18) drove this block; it still has ready work. The only pending row in-block is the HARDEN-DUCKBRAIN-001 loop-driver contract, so per foreman-ops step 9 the wave composes the loop's ready feeder rows: MCP-SQUASH-GATE-001 is the only open non-owner-gated P1 (gate-c item); the P2/P3 feeders follow.",
-  "base_sha": "99470d7b5e4db1ca677530545c08ea4af957fa6a",
+  "base_sha": "9d105c9b323717de79eae59b093788febd3da9a0",
   "base_is_origin_main": true,
+  "base_note": "worktrees were cut from 9d105c9b (the published dispatch commit, one board-only commit above the product tip 99470d7b recorded pre-dispatch)",
   "slots": 6,
   "slots_reason": "nproc=16 loadavg=5.76 -> max(1,min(6,16-6))=6",
   "wave_budget": 12,
   "wave_size": 4,
   "path": "wave-parallel",
   "parallel_reason": "4 mutually independent rows verified from the rows themselves: no depends_on edges, disjoint seams (MCP squash tool + compaction route | tables.ts filter parser | CLI token + auth + new admin route + new MCP tool file | duckdb queries.ts projection).",
+  "redispatch": "attempt 1 (glm-5.3-flash@opencode-go-2 per tick authority) refused fleet-wide: opencode-go-2 serves only kimi-k3.1-pro/deepseek-v4.1-flash (config.yaml chain), glm-5.3-flash@zai-glm-default 429/refused for every session incl. the foreman's own; chain silently walked morph seats. All 4 attempt-1 workers killed per seat law at ~4 min (only uncommitted delta: partial postgrestLikePattern in REST worktree, preserved). Attempt 2 pins the verified working lane morph-dsv41flash-1017@morph (evidence: session_model_usage shows it serving 7-12 calls/session after the walk).",
   "held_back": [
-    {"row": "REST-FILTERED-WRITES-001", "reason": "rides the same src/http/routes/tables.ts write-path seam as REST-LIKE-WILDCARD-001 (which is in the wave); one tables.ts writer per wave to avoid merge conflicts"},
+    {"row": "REST-FILTERED-WRITES-001", "reason": "rides the same src/http/routes/tables.ts write-path seam as REST-LIKE-WILDCARD-001 (which is in the wave); one tables.ts rider per wave to avoid merge conflicts"},
     {"row": "DDL-TYPES-001", "reason": "declare-vocabulary surface overlaps src/http/routes/tables.ts declare validation + http-api.md, the same files REST-LIKE-WILDCARD-001 touches"}
   ],
   "residue_disposition": {
@@ -23,9 +25,16 @@
     "docs/design/memfab-handbook/*": "HMF4 handbook build outputs (11-28/11-29), owner = handbook effort; kept untracked, excluded from all commits"
   },
   "workers": [
-    {"row": "MCP-SQUASH-GATE-001", "worktree": "/home/kara/worktrees/duckbrain-MCP-SQUASH-GATE-001", "branch": "wt/MCP-SQUASH-GATE-001", "brief": "/tmp/brief-MCP-SQUASH-GATE-001.txt", "model": "glm-5.3-flash", "provider": "opencode-go-2"},
-    {"row": "REST-LIKE-WILDCARD-001", "worktree": "/home/kara/worktrees/duckbrain-REST-LIKE-WILDCARD-001", "branch": "wt/REST-LIKE-WILDCARD-001", "brief": "/tmp/brief-REST-LIKE-WILDCARD-001.txt", "model": "glm-5.3-flash", "provider": "opencode-go-2"},
-    {"row": "AUTH-TOKEN-MINT-001", "worktree": "/home/kara/worktrees/duckbrain-AUTH-TOKEN-MINT-001", "branch": "wt/AUTH-TOKEN-MINT-001", "brief": "/tmp/brief-AUTH-TOKEN-MINT-001.txt", "model": "glm-5.3-flash", "provider": "opencode-go-2"},
-    {"row": "DB-HTTP-002", "worktree": "/home/kara/worktrees/duckbrain-DB-HTTP-002", "branch": "wt/DB-HTTP-002", "brief": "/tmp/brief-DB-HTTP-002.txt", "model": "glm-5.3-flash", "provider": "opencode-go-2"}
-  ]
+    {"row": "MCP-SQUASH-GATE-001", "worktree": "/home/kara/worktrees/duckbrain-MCP-SQUASH-GATE-001", "branch": "wt/MCP-SQUASH-GATE-001", "brief": "/tmp/brief-MCP-SQUASH-GATE-001.txt", "model": "morph-dsv41flash-1017", "provider": "morph", "impl": "592b9ef6", "merge": "49dd9efb", "judge": "c46c6726", "judge_run_dir": "e3889158", "regrade_verdict": "4587497d", "result": "complete"},
+    {"row": "REST-LIKE-WILDCARD-001", "worktree": "/home/kara/worktrees/duckbrain-REST-LIKE-WILDCARD-001", "branch": "wt/REST-LIKE-WILDCARD-001", "brief": "/tmp/brief-REST-LIKE-WILDCARD-001.txt", "model": "morph-dsv41flash-1017", "provider": "morph", "impl": "d6298a81", "merge": "a95b881a", "judge": "70fbccb9", "judge_run_dir": "35fa7e0e", "result": "complete"},
+    {"row": "AUTH-TOKEN-MINT-001", "worktree": "/home/kara/worktrees/duckbrain-AUTH-TOKEN-MINT-001", "branch": "wt/AUTH-TOKEN-MINT-001", "brief": "/tmp/brief-AUTH-TOKEN-MINT-001.txt", "model": "morph-dsv41flash-1017", "provider": "morph", "impl": "78430584+b70ba98a+3673aa9f", "merge": "d30f6644", "judge": "160c292c", "judge_run_dir": "35956d6e", "result": "complete"},
+    {"row": "DB-HTTP-002", "worktree": "/home/kara/worktrees/duckbrain-DB-HTTP-002", "branch": "wt/DB-HTTP-002", "brief": "/tmp/brief-DB-HTTP-002.txt", "model": "morph-dsv41flash-1017", "provider": "morph", "impl": "03cc54ef", "merge": "caa783d7", "judge": "f4d92452", "judge_run_dir": "fdb6c094", "result": "complete"}
+  ],
+  "merged_tree_gates": {
+    "full_suite_after_each_merge": true,
+    "final_counts": "323 suites / 2782 tests (synced in 9dd3ff75)",
+    "tsc_noEmit": "exit 0",
+    "ci_on_graded_tip_9dd3ff75": "run 46522392160 success",
+    "ci_flake_disclosed": "run 46521917952 (4f2dbd49) failed suite-level: fabric-records.test.ts teardown ENOTEMPTY rmdir (known INT-CI-043/019 class); 2763/2763 tests passed; local full-suite green 4x; recurrence row filed"
+  }
 }
