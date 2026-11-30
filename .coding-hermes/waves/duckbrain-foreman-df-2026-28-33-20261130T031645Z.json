@@ -1,0 +1,25 @@
+{
+  "wave_id": "duckbrain-foreman-df-2026-28-33-20261130T031645Z",
+  "scheduler_tick_id": "duckbrain-foreman-df-2026-28-33-20261130T031645Z",
+  "created_at": "2026-11-30T03:16:45Z",
+  "base_sha": "434848f2",
+  "rows": [
+    {"row": "DF-2026-28", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-28", "branch": "wt/DF-2026-28", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"},
+    {"row": "DF-2026-29", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-29", "branch": "wt/DF-2026-29", "model": "kimi-latest", "provider": "morph", "status": "dispatched"},
+    {"row": "DF-2026-30", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-30", "branch": "wt/DF-2026-30", "model": "morph-dsv41flash", "provider": "morph", "status": "dispatched"},
+    {"row": "DF-2026-31", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-31", "branch": "wt/DF-2026-31", "model": "deepseek-flash-latest", "provider": "morph", "status": "dispatched"},
+    {"row": "DF-2026-32", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-32", "branch": "wt/DF-2026-32", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"},
+    {"row": "DF-2026-33", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-33", "branch": "wt/DF-2026-33", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"}
+  ],
+  "shared_file_ownership": {
+    "src/http/routes/index.ts": ["DF-2026-28"],
+    "src/cli/http.ts": ["DF-2026-28", "integration"],
+    "src/surface/capabilities.ts": ["DF-2026-28", "integration"],
+    "src/http/routes/events.ts": ["DF-2026-32"],
+    "src/http/routes/realtime.ts": ["DF-2026-32"]
+  },
+  "integration": {
+    "required": true,
+    "scope": "mount standalone DF-2026-30/31/33 routers, add capability rows if not already landed, regenerate test-count metadata, run full suite + surface parity"
+  }
+}
