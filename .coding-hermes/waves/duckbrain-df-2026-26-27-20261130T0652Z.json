@@ -63,7 +63,10 @@
       "brief": "/tmp/df-2026-24-brief-kara-f24.txt",
       "model": "morph-kimik31",
       "provider": "morph",
-      "outcome": "in_flight"
+      "outcome": "closed",
+      "worker_commit": "796eba40",
+      "landing_merge": "8a0b50c3b5e29ca6d5c6ca250ff39241ab63d066",
+      "gate_at_landing": "/usr/bin/python3 -m pytest tests -k memory_provider -q from /home/kara/duckbrain at 8a0b50c3 -> 30 passed, exit 0 (all receipt/tier/thread-identity cases in output)"
     }
   ],
   "landing_protocol": "commit in tree + judge/test re-proven at landing commit: re-run row GATE ARM at the landing commit and quote output; board edits single-row JSONL law, board commits separate from code",
