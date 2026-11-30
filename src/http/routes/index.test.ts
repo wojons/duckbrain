@@ -52,6 +52,8 @@ describe("Routes barrel exports (index.ts)", () => {
       // DF-2026-28: Memory Fabric verbs + family version guard (additive exports)
       "createFabricRoutes",
       "fabricVersionGuard",
+      // AUTH-TOKEN-MINT-001: admin-only token administration (additive export)
+      "createAdminTokenRoutes",
     ];
     const actualExports = Object.keys(routeIndex).filter(
       (k) => k !== "default",
