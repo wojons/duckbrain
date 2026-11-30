@@ -49,7 +49,10 @@
       "brief": "/tmp/df-2026-23-brief-kara-f23.txt",
       "model": "morph-kimik31",
       "provider": "morph",
-      "outcome": "in_flight"
+      "outcome": "closed",
+      "worker_commit": "6723f14a6b14538bf9d5b866717cd3fc153ec61c",
+      "landing_merge": "aab6a3778815c28622257299db368d8ffc02bda0 + fixup merge a4dbd415ed020a45a8f03a6564e16a75e3958c26 (fixup commit 19e4b4f3: cwd-isolated conftest — green in worktree but RED on main from the main-checkout cwd; root cause basename(cwd) project-namespace heuristic)",
+      "gate_at_landing": "/usr/bin/python3 -m pytest tests -k memory_provider -q from /home/kara/duckbrain at a4dbd415 -> 27 passed, exit 0 (all tier + receipt + floor/ceiling cases in output)"
     },
     {
       "id": "DF-2026-24",
