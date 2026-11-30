@@ -16,7 +16,8 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
 | Hook | Behaviour |
 |---|---|
 | `is_available()` | token file present + `GET /health` answers within 1.5 s |
-| `initialize()` | resolves the namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else `hermes-memory`) |
+| `initialize()` | resolves the namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else `hermes-memory`) and selects the interactive or cron/scheduler starting budget |
+| `on_turn_start()` | stores `remaining_tokens` and derives the per-turn character budget, clamped to the configured floor and ceiling; older callers that omit it keep the starting budget |
 | `system_prompt_block()` | one line telling the model the ledger is live and must be checked before asserting durable facts |
 | `queue_prefetch()` | background thread → `GET /api/memories?namespace=…&q=…&limit=6`, cached per query (90 s TTL) |
 | `prefetch()` | returns the cached pack, never blocks the turn |
@@ -28,10 +29,26 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
 
 - **Fail open.** Every call is bounded (`DUCKBRAIN_TIMEOUT`, default 6 s) and every
   exception returns `""`. A dead DuckBrain must never block or break a turn.
-- **Bounded pack.** 1,200 chars (`DUCKBRAIN_PACK_BUDGET`), 6 records, prefix
-  guarantee — a pack that spills its cap silently loses the middle records.
+- **Bounded pack.** Each turn uses at most 10% of the estimated remaining
+  context, clamped to 300–2,000 chars, with a prefix guarantee — a pack that
+  spills its cap silently loses the middle records. The interactive and
+  cron/scheduler starting budgets remain 1,200 and 600 chars respectively when
+  `remaining_tokens` is unavailable.
 - **Additive.** Hermes keeps the built-in provider active; this adds a second
   channel. `MEMORY.md` is not replaced.
+
+## Context-aware budget
+
+At four estimated characters per token, `on_turn_start()` derives the character
+budget as `remaining_tokens * 4 // 10`, then applies the floor and ceiling. A
+turn with little context receives the floor; a turn with ample context never
+receives more than the ceiling. Zero and negative values also resolve to the
+floor. If `remaining_tokens` is omitted or `None`, the budget selected by
+`initialize()` is retained.
+
+The defaults are **300 chars floor** and **2,000 chars ceiling**. Set
+`DUCKBRAIN_BUDGET_FLOOR` or `DUCKBRAIN_BUDGET_CEILING` to override either limit;
+both are read at runtime on each budget derivation, not only at module import.
 
 ## Install
 
