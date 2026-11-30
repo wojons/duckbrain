@@ -29,7 +29,10 @@
       "brief": "/tmp/df-2026-27-brief-kara-f27.txt",
       "model": "morph-kimik31",
       "provider": "morph",
-      "outcome": "in_flight"
+      "outcome": "closed",
+      "worker_commit": "3b79dd2e7184d61ac758bf0e5e4252f79a65e36f",
+      "landing_merge": "c094af0fc65082df2c06f3fa3f3427b3db8f65f9",
+      "gate_at_landing": "/usr/bin/python3 -m pytest tests -k memory_provider -q -> 21 passed, exit 0 (all 4 receipt cases + floor/ceiling cases in output)"
     }
   ],
   "landing_protocol": "commit in tree + judge/test re-proven at landing commit: re-run row GATE ARM at the landing commit and quote output; board edits single-row JSONL law, board commits separate from code",
