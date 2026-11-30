@@ -37,6 +37,12 @@ export const AuditEntrySchema = z.object({
     .optional(),
   tombstone: z.boolean().optional(),
   schemaVersion: z.number().int().positive().optional(),
+  /**
+   * AUTH-TOKEN-MINT-001: the API token a mint/revoke row is about. Names only —
+   * a token's secret is never written anywhere, and `name` is the same identity
+   * the change records already attribute writes to.
+   */
+  token: z.string().min(1).optional(),
 });
 
 export type AuditEntry = z.infer<typeof AuditEntrySchema>;
@@ -241,6 +247,94 @@ export function createDenialAuditor(
 
 export async function flushDenialAuditsForTests(): Promise<void> {
   await denialAuditTail;
+}
+
+/**
+ * AUTH-TOKEN-MINT-001: server-level token administration rows.
+ *
+ * Token mint/revoke are the only operations that GRANT authority on this
+ * server, so they are audited through the same sink REST already uses rather
+ * than a private log: rows land in `.duckbrain-audit/tokens.jsonl` (bounded,
+ * rotated once at the same 10 MiB mark as denials) with `ns: "server"`, the
+ * acting principal, the outcome, the loss/denial `reason` when refused, and the
+ * token NAME. The secret is never written — it exists only in the mint reply.
+ */
+export interface TokenAuditInput {
+  ts: string;
+  op: "token.mint" | "token.list" | "token.revoke";
+  principal?: string | null;
+  outcome: "accepted" | "denied";
+  reason?: string;
+  /** Name of the token the operation is about. */
+  token: string;
+}
+
+let tokenAuditTail: Promise<void> = Promise.resolve();
+
+async function appendTokenAuditRow(
+  namespacesPath: string,
+  input: TokenAuditInput,
+): Promise<void> {
+  const dir = path.join(namespacesPath, ".duckbrain-audit");
+  const file = path.join(dir, "tokens.jsonl");
+  await fs.promises.mkdir(dir, { recursive: true });
+  const row = AuditEntrySchema.parse({
+    ...input,
+    ns: "server",
+    principal: input.principal ?? null,
+  });
+  const line = JSON.stringify(row) + "\n";
+  const lineBytes = Buffer.byteLength(line, "utf-8");
+  if (lineBytes > SERVER_AUDIT_MAX_BYTES) {
+    throw new Error("token audit row exceeds the configured log bound");
+  }
+  let size = 0;
+  try {
+    size = (await fs.promises.stat(file)).size;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (size + lineBytes > SERVER_AUDIT_MAX_BYTES) {
+    const rotated = `${file}.1`;
+    await fs.promises.rm(rotated, { force: true });
+    await fs.promises.rename(file, rotated);
+  }
+  await fs.promises.appendFile(file, line, { encoding: "utf-8", mode: 0o600 });
+}
+
+export function createTokenAuditor(
+  namespacesPath: string,
+  log: (message: string) => void = (message) => console.error(message),
+): (input: TokenAuditInput) => Promise<void> {
+  const root = path.resolve(namespacesPath);
+  return (input) => {
+    tokenAuditTail = tokenAuditTail
+      .then(() => appendTokenAuditRow(root, input))
+      .catch((error) => {
+        log(
+          `[duckbrain] token audit failed: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    return tokenAuditTail;
+  };
+}
+
+export async function flushTokenAuditsForTests(): Promise<void> {
+  await tokenAuditTail;
+}
+
+export function readTokenAuditRows(namespacesPath: string): AuditEntry[] {
+  const file = path.join(
+    path.resolve(namespacesPath),
+    ".duckbrain-audit",
+    "tokens.jsonl",
+  );
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, "utf-8")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => AuditEntrySchema.parse(JSON.parse(line)));
 }
 
 export function readServerDenials(namespacesPath: string): AuditEntry[] {

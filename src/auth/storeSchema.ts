@@ -228,6 +228,23 @@ export interface FileAuthStoreOptions {
 }
 
 /**
+ * AUTH-TOKEN-MINT-001: validate + atomically write a store file. Shared by the
+ * CLI/MCP mint path (which owns no long-lived store instance) and by
+ * `FileAuthStore` itself, so a minted entry is written through exactly the same
+ * schema the daemon parses on reload — never a forked shape.
+ */
+export function writeAuthStoreFile(file: string, store: AuthStore): AuthStore {
+  const validated = AuthStoreSchema.parse(store);
+  atomicWrite(file, validated);
+  return validated;
+}
+
+/** The empty store shape used when minting into a file that does not exist yet. */
+export function emptyAuthStore(): AuthStore {
+  return { users: [], apiKeys: [] };
+}
+
+/**
  * Validated, mtime-gated auth store. Startup failures throw; reload failures
  * retain the last good snapshot and are logged once per observed file version.
  */
@@ -319,6 +336,60 @@ export class FileAuthStore implements AuthStoreSource {
     this.log(
       `[duckbrain] Migrated legacy plaintext API keys to sha256 digests: ${migratedNames.join(", ")}`,
     );
+  }
+
+  /**
+   * AUTH-TOKEN-MINT-001: swap the whole store through the validated, atomic
+   * write path and tell reload listeners. The server holds THIS instance, so a
+   * token minted over HTTP is live on the very next request with no restart
+   * and no reliance on the mtime fingerprint (which cannot see a same-instant
+   * rewrite on a coarse-mtime filesystem).
+   */
+  write(next: AuthStore): AuthStore {
+    const validated = writeAuthStoreFile(this.file, next);
+    this.snapshot = validated;
+    this.observedFingerprint = fingerprint(this.file);
+    this.logLegacyTokens(validated);
+    for (const listener of this.reloadListeners) {
+      try {
+        listener(validated);
+      } catch (error) {
+        this.log(
+          `[duckbrain] auth store reload listener failed: ${formatValidation(error)}`,
+        );
+      }
+    }
+    return validated;
+  }
+
+  /** Insert or replace one API key entry (by name) in the hashed store. */
+  upsertApiKey(entry: ApiKeyEntry): AuthStore {
+    const current = this.getSnapshot();
+    const index = current.apiKeys.findIndex((existing) => existing.name === entry.name);
+    const apiKeys = current.apiKeys.map((existing) => ({ ...existing }));
+    if (index >= 0) apiKeys[index] = { ...entry };
+    else apiKeys.push({ ...entry });
+    return this.write({
+      users: current.users.map((user) => ({ ...user })),
+      apiKeys,
+    });
+  }
+
+  /** Revoke one API key by name. Returns false when the name is not present. */
+  removeApiKey(name: string): boolean {
+    const current = this.getSnapshot();
+    const apiKeys = current.apiKeys.filter((entry) => entry.name !== name);
+    if (apiKeys.length === current.apiKeys.length) return false;
+    this.write({
+      users: current.users.map((user) => ({ ...user })),
+      apiKeys,
+    });
+    return true;
+  }
+
+  /** Entries as stored (digests, never plaintext). */
+  listApiKeys(): ApiKeyEntry[] {
+    return this.getSnapshot().apiKeys.map((entry) => ({ ...entry }));
   }
 
   private logLegacyTokens(store: AuthStore): void {

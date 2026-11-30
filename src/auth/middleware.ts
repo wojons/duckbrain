@@ -351,6 +351,7 @@ export function requireRole(...roles: Role[]): RequestHandler {
     res.status(403).json({
       error: `Forbidden: principal '${principal.name}' lacks required role`,
       code: "FORBIDDEN",
+      reason: "role",
     });
   };
 }
@@ -379,7 +380,15 @@ export function requireTableGrant(
       principal: principal.name,
       reason: decision.reason,
     });
-    res.status(403).json({ error: decision.message, code: "FORBIDDEN" });
+    // AUTH-TOKEN-MINT-001: the denial REASON is now on the wire, not only in
+    // the audit row, so a client (and the shipped demo) can distinguish
+    // `table_grant` from `role`/`namespace_scope`/`row_policy` without reading
+    // the server's ledger. Additive: the error+code pair is unchanged.
+    res.status(403).json({
+      error: decision.message,
+      code: "FORBIDDEN",
+      reason: decision.reason,
+    });
   };
 }
 
@@ -403,7 +412,12 @@ export function requireRawSqlGrant(
       principal: principal.name,
       reason: decision.reason,
     });
-    res.status(403).json({ error: decision.message, code: "FORBIDDEN" });
+    // AUTH-TOKEN-MINT-001: mirror the table-grant refusal's on-wire reason.
+    res.status(403).json({
+      error: decision.message,
+      code: "FORBIDDEN",
+      reason: decision.reason,
+    });
   };
 }
 
@@ -421,8 +435,12 @@ export function requireNamespaceGrant(
         principal: principal.name,
         reason: "namespace_scope",
       });
+      // AUTH-TOKEN-MINT-001: `code`/`reason` added so every grant refusal
+      // carries the same on-wire vocabulary as the audit row.
       res.status(403).json({
         error: `Forbidden: token '${principal.name}' has no grant for namespace '${ns}'`,
+        code: "FORBIDDEN",
+        reason: "namespace_scope",
       });
       return;
     }
