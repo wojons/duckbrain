@@ -173,6 +173,21 @@ export const CAPABILITIES: readonly Capability[] = [
     ],
   },
 
+  // ── memory fabric (protocol v1, DF-2026-28) ─────────────────────────────
+  {
+    // memory-fabric-protocol-mvp.md §1.1: the mounts verb — upsert mount rows
+    // + server-side budget deltas over the per-project-namespace declared
+    // `fabric_mounts` table, one transaction envelope, substrate idempotency.
+    id: "fabric.mounts",
+    summary:
+      "Memory Fabric mounts verb: per-project-namespace fabric_mounts declared table, server-side budget deltas, idempotent per-turn envelope",
+    http: ["POST /api/fabric/v1/mounts"],
+    na: {
+      cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1); no CLI verb is scoped for the MVP",
+      mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP (verb-level auth scopes do not exist yet)",
+    },
+  },
+
   // ── namespaces ───────────────────────────────────────────────────────────
   {
     id: "namespace.list",
