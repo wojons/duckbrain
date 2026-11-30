@@ -12,7 +12,7 @@
       "provider": "morph",
       "worker_session": "local-1f8e2651217de69d2153d871ec5d5c1199418bf664d725c9b73f6ead272a0ab4",
       "process": "proc_257786d34cd1",
-      "status": "running",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": "2026-11-30T04:31Z",
       "iter7_worker_session": "local-b4912d7a4d92310adea96dfb7b6bbaf2f9b5ce55c83158405b485d029762b1c2",
@@ -28,7 +28,7 @@
       "provider": "morph",
       "worker_session": "local-ff0941790af65f12168f808cd958fb41a7f29ee2f105f4d7f1b1b9e6f1e777d2",
       "process": "proc_5079439bdc55",
-      "status": "completed_worker",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": "2026-11-30T04:31Z",
       "iter7_worker_session": "local-26afce37193bed5b4a926537c4ad8056593109f8cf98fed4658a7ab1317919c5",
@@ -43,7 +43,7 @@
       "provider": "morph",
       "worker_session": "local-c3db9b02f56a9e8707f9aa06cfbe502e0e3e42a3b29fc97c915cbd8260335368",
       "process": "proc_8fe282e3a40e",
-      "status": "completed_worker",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": "2026-11-30T04:39Z",
       "iter7_worker_session": "local-bd7227a791d7a20fd9558edbfea4298e2cbec6607fafe6e847cdb3006feec796",
@@ -59,7 +59,7 @@
       "provider": "morph",
       "worker_session": "local-7ef04b5d670f1cdc0a9fce3e47610fdbfcdc785d8c7cf78333463d3457e2c9c7",
       "process": "proc_82ad6de4e4c5",
-      "status": "running",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": "2026-11-30T04:31Z",
       "iter7_worker_session": "local-72ee3cf814b61a399ecf5c1384c736bd0868051f53fe63afdb11a835d43e39ec",
@@ -75,7 +75,7 @@
       "provider": "morph",
       "worker_session": "local-ac5d0511946f0f242892549c24e3c00ea6d287a600a063776673073dab7bc206",
       "process": "proc_7da8a3191d4b",
-      "status": "running",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": null,
       "iter7_process": "proc_f487d867c5dc",
@@ -90,7 +90,7 @@
       "provider": "morph",
       "worker_session": "local-90cbab09b175a8f40fb891290b0be2ce3903dbd43fcd8e95d7b9acc3d7046086",
       "process": "proc_bfa92e346dd6",
-      "status": "running",
+      "status": "complete",
       "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
       "seat_verified_at": null,
       "iter7_process": "proc_86715d02264a",
@@ -302,6 +302,17 @@
   },
   "integration": {
     "required": true,
-    "scope": "mount standalone DF-2026-30/31/33 routers, add capability rows if not already landed, regenerate test-count metadata, run full suite + surface parity"
+    "scope": "mount standalone DF-2026-30/31/33 routers, add capability rows if not already landed, regenerate test-count metadata, run full suite + surface parity",
+    "status": "complete",
+    "completed_at": "2026-11-30T05:31:38Z",
+    "commits": [
+      "16ffc9b1",
+      "0986aa6b",
+      "637260e0",
+      "90bd14d7",
+      "56637d2d",
+      "f35d2ccc"
+    ],
+    "evidence": "independent verification at f35d2ccc: full suite 313 files / 2701 tests passed; tsc 0; surface parity green; scratch wire probe all fabric verbs green; origin/main and ghgitlab/main at f35d2ccc"
   }
 }
