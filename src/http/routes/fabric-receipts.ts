@@ -99,7 +99,7 @@ export function createFabricReceiptRoutes(
     next();
   });
 
-  router.get("/", (_req: Request, res: Response): void => {
+  router.get(["/", "/receipts"], (_req: Request, res: Response): void => {
     res.json({
       receipt_kind: "fabric_receipt/v1",
       protocol: "memory-fabric",
