@@ -58,6 +58,8 @@ import { hashApiKey, writeAuthStoreFile } from "../auth/storeSchema";
 // AUTH-TOKEN-MINT-001: shared mint/list/revoke contract (also used by the HTTP
 // route and the MCP tools) — no second code path for grants or validation.
 import {
+  SQL_SCOPE_GRANTS,
+  TokenAdminError,
   listTokensInFile,
   revokeTokenInFile,
   sqlPolicyFromScope,
@@ -2442,6 +2444,15 @@ async function tokenCommand(args: string[]): Promise<void> {
     requestedExpiresAt = resolveExpiryFlag(args);
     requestedSqlScope = scalarRawFlag(args, "--sql-scope");
     if (requestedSqlScope !== undefined) {
+      // Name the FLAG here: the core's message is shared with HTTP/MCP, where
+      // there is no `--sql-scope`, so the CLI states its own spelling.
+      if (!SQL_SCOPE_GRANTS.includes(requestedSqlScope as never)) {
+        throw new TokenAdminError(
+          `Invalid --sql-scope '${requestedSqlScope}'. Valid scopes: ` +
+            `${SQL_SCOPE_GRANTS.join(", ")}.`,
+          "INVALID_REQUEST",
+        );
+      }
       requestedSql = sqlPolicyFromScope(requestedSqlScope);
     }
     // AC1: a per-table grant is a promise about a REAL table. Validate every
