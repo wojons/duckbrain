@@ -4,12 +4,12 @@
   "created_at": "2026-11-30T03:16:45Z",
   "base_sha": "434848f2",
   "rows": [
-    {"row": "DF-2026-28", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-28", "branch": "wt/DF-2026-28", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"},
-    {"row": "DF-2026-29", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-29", "branch": "wt/DF-2026-29", "model": "kimi-latest", "provider": "morph", "status": "dispatched"},
-    {"row": "DF-2026-30", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-30", "branch": "wt/DF-2026-30", "model": "morph-dsv41flash", "provider": "morph", "status": "dispatched"},
-    {"row": "DF-2026-31", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-31", "branch": "wt/DF-2026-31", "model": "deepseek-flash-latest", "provider": "morph", "status": "dispatched"},
-    {"row": "DF-2026-32", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-32", "branch": "wt/DF-2026-32", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"},
-    {"row": "DF-2026-33", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-33", "branch": "wt/DF-2026-33", "model": "morph-kimik31", "provider": "morph", "status": "dispatched"}
+    {"row": "DF-2026-28", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-28", "branch": "wt/DF-2026-28", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-1f8e2651217de69d2153d871ec5d5c1199418bf664d725c9b73f6ead272a0ab4", "process": "proc_257786d34cd1", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"},
+    {"row": "DF-2026-29", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-29", "branch": "wt/DF-2026-29", "model": "kimi-latest", "provider": "morph", "worker_session": "local-ff0941790af65f12168f808cd958fb41a7f29ee2f105f4d7f1b1b9e6f1e777d2", "process": "proc_5079439bdc55", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"},
+    {"row": "DF-2026-30", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-30", "branch": "wt/DF-2026-30", "model": "morph-dsv41flash", "provider": "morph", "worker_session": "local-c3db9b02f56a9e8707f9aa06cfbe502e0e3e42a3b29fc97c915cbd8260335368", "process": "proc_8fe282e3a40e", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"},
+    {"row": "DF-2026-31", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-31", "branch": "wt/DF-2026-31", "model": "deepseek-flash-latest", "provider": "morph", "worker_session": "local-7ef04b5d670f1cdc0a9fce3e47610fdbfcdc785d8c7cf78333463d3457e2c9c7", "process": "proc_82ad6de4e4c5", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"},
+    {"row": "DF-2026-32", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-32", "branch": "wt/DF-2026-32", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-ac5d0511946f0f242892549c24e3c00ea6d287a600a063776673073dab7bc206", "process": "proc_7da8a3191d4b", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"},
+    {"row": "DF-2026-33", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-33", "branch": "wt/DF-2026-33", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-90cbab09b175a8f40fb891290b0be2ce3903dbd43fcd8e95d7b9acc3d7046086", "process": "proc_bfa92e346dd6", "status": "running", "seat_verified_at": "2026-11-30T03:29:10Z"}
   ],
   "shared_file_ownership": {
     "src/http/routes/index.ts": ["DF-2026-28"],
