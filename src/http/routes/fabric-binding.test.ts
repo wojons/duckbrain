@@ -1,0 +1,1119 @@
+/**
+ * DF-2026-31 — fabric binding registry + GET /api/fabric/v1/binding.
+ *
+ * The row's acceptance: RED at the parent (no mounted binding route), GREEN
+ * here with a session-store join returning the binding key, the namespace, a
+ * mount URI, mode, grade, last_receipt_turn and last_activity_at, plus a
+ * negative control where a missing/inconsistent binding is fail-closed to
+ * grade `unknown` — never a fabricated declared/verified.
+ *
+ * What is REAL in this file (no mocks of the surface under test):
+ *   - the declared `fabric_binding` table is created by the production
+ *     `ensureFabricBindingTable()` (declareTable → schema.json), and rows are
+ *     written by the production `upsertFabricBinding()` (which goes through
+ *     the house PUT core `upsertTableRow`);
+ *   - reads go over a real express stack mounted exactly as integration will
+ *     mount it (`app.use(FABRIC_API_PREFIX, createFabricBindingRoutes())`) and
+ *     through the real DuckDB declared-table SELECT plan;
+ *   - the only fixture is the PLUGIN-side gateway session store, which is
+ *     where the protocol puts the canonical identity join ("There is no
+ *     session store in DuckBrain — the canonical identity join lives in the
+ *     PLUGIN"). Only `session_id` crosses the wire.
+ *
+ * The join's mount URI is composed from the namespace the route returns plus
+ * the row's project — mount ROWS belong to the mounts verb (a different row),
+ * so this test proves the binding half of the join rather than inventing a
+ * mounts table here.
+ */
+
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import express, { Request, Response, NextFunction } from "express";
+import crypto from "crypto";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { createServer, type Server } from "http";
+
+import {
+  createFabricBindingRoutes,
+  FABRIC_API_PREFIX,
+  FABRIC_BINDING_ROUTE_PATH,
+  FABRIC_PROTOCOL_MAJOR,
+} from "./fabric-binding";
+import {
+  FABRIC_BINDING_COLUMNS,
+  FABRIC_BINDING_NAMESPACE,
+  FABRIC_BINDING_PRIMARY,
+  FABRIC_BINDING_TABLE,
+  FabricBindingConflictError,
+  FabricBindingSchemaError,
+  ensureFabricBindingTable,
+  readFabricBinding,
+  upsertFabricBinding,
+} from "../../fabric/binding-registry";
+import {
+  getTable,
+  invalidateTableRegistry,
+  namespaceDir,
+} from "../../schema/table-registry";
+import { appendRowsToTable } from "../../duckdb/table-store";
+import { invalidateNamespaceSchema } from "../../serialization/schemaRegistry";
+import { ApiError } from "../middleware/errorHandler";
+
+// ---------------------------------------------------------------------------
+// real express stack, mounted the way integration will mount it
+// ---------------------------------------------------------------------------
+
+function createApp(): express.Express {
+  const app = express();
+  app.use(express.json());
+  app.use(FABRIC_API_PREFIX, createFabricBindingRoutes());
+  // House flat-envelope error handler (the shape src/http/middleware's own
+  // errorHandler emits for ApiError).
+  app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof ApiError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: "Internal server error", code: "INTERNAL_ERROR" });
+  });
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: `Route ${req.method} ${req.path} not found`,
+      code: "ROUTE_NOT_FOUND",
+    });
+  });
+  return app;
+}
+
+interface HttpResult {
+  status: number;
+  body: any;
+  text: string;
+}
+
+function httpRequest(
+  app: express.Express,
+  method: string,
+  reqPath: string,
+  opts: { headers?: Record<string, string>; body?: unknown } = {},
+): Promise<HttpResult> {
+  return new Promise((resolve, reject) => {
+    const server: Server = createServer(app);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      const port = addr && typeof addr !== "string" ? addr.port : 0;
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const http = require("http");
+      const options: any = {
+        hostname: "127.0.0.1",
+        port,
+        path: reqPath,
+        method,
+        headers: {
+          Host: "localhost",
+          ...(opts.body !== undefined && !opts.headers?.["Content-Type"]
+            ? { "Content-Type": "application/json" }
+            : {}),
+          ...(opts.headers ?? {}),
+        },
+      };
+      const req = http.request(options, (res: any) => {
+        let data = "";
+        res.setEncoding("utf-8");
+        res.on("data", (chunk: string) => {
+          data += chunk;
+        });
+        res.on("end", () => {
+          server.close();
+          let parsed: any = data;
+          try {
+            parsed = data === "" ? null : JSON.parse(data);
+          } catch {
+            /* non-JSON body stays raw */
+          }
+          resolve({ status: res.statusCode, body: parsed, text: data });
+        });
+      });
+      req.on("error", (err: Error) => {
+        server.close();
+        reject(err);
+      });
+      if (opts.body !== undefined) {
+        req.write(typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body));
+      }
+      req.end();
+    });
+  });
+}
+
+const V1 = { "X-Fabric-Version": "1" };
+
+function bindingUrl(sessionId: string, extra: Record<string, string> = {}): string {
+  const query = new URLSearchParams({ session_id: sessionId, ...extra });
+  return `${FABRIC_BINDING_ROUTE_PATH}?${query.toString()}`;
+}
+
+// ---------------------------------------------------------------------------
+// plugin-side gateway session store (the ONLY fixture: identity is not
+// DuckBrain's to know; the plugin joins it onto the binding row)
+// ---------------------------------------------------------------------------
+
+interface SessionStoreRecord {
+  profile: string;
+  platform: string;
+  chat_id: string;
+  thread_id: string;
+  project: string;
+  task_id: string;
+  mode: string;
+}
+
+const sessionStore = new Map<string, SessionStoreRecord>();
+
+interface JoinedTurn {
+  binding_key: string;
+  namespace: string;
+  mount_uri: string;
+  mode: string | null;
+  grade: string;
+  last_receipt_turn: string | null;
+  last_activity_at: string | null;
+}
+
+/**
+ * The turn-start join: session store ⊕ binding row ⊕ the project scope the
+ * mounts verb will address. Returns null for an unbound session (the plugin's
+ * `get_binding()` 404 → None → unscoped turn).
+ */
+function joinTurn(
+  sessionId: string,
+  binding: Record<string, any> | null,
+): JoinedTurn | null {
+  const store = sessionStore.get(sessionId);
+  if (!store || binding === null) return null;
+  return {
+    binding_key: binding.session_id,
+    namespace: binding.namespace,
+    mount_uri: `duckbrain://ns/${binding.project}/kinds/prd`,
+    mode: binding.mode,
+    grade: binding.grade,
+    last_receipt_turn: binding.last_receipt_turn,
+    last_activity_at: binding.last_activity_at,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// temp store
+// ---------------------------------------------------------------------------
+
+let tmpRoot = "";
+let previousRoot: string | undefined;
+
+beforeAll(() => {
+  tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fabric-binding-df202631-"));
+  previousRoot = process.env.DUCKBRAIN_NAMESPACES_PATH;
+  process.env.DUCKBRAIN_NAMESPACES_PATH = tmpRoot;
+});
+
+beforeEach(() => {
+  invalidateTableRegistry();
+  invalidateNamespaceSchema();
+});
+
+afterAll(() => {
+  if (previousRoot === undefined) delete process.env.DUCKBRAIN_NAMESPACES_PATH;
+  else process.env.DUCKBRAIN_NAMESPACES_PATH = previousRoot;
+  fs.rmSync(tmpRoot, { recursive: true, force: true });
+});
+
+/** Deterministic snapshot of a namespace directory (path → sha256+size+mtime). */
+function snapshotNamespace(namespace: string): Record<string, string> {
+  const root = namespaceDir(namespace);
+  const out: Record<string, string> = {};
+  const walk = (dir: string): void => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(abs);
+        continue;
+      }
+      const rel = path.relative(root, abs);
+      const stat = fs.statSync(abs);
+      out[rel] = `${crypto.createHash("sha256").update(fs.readFileSync(abs)).digest("hex")}:${stat.size}:${stat.mtimeMs}`;
+    }
+  };
+  walk(root);
+  return out;
+}
+
+/** Append a RAW row image, bypassing the writer's admission rules. */
+function appendRawBindingRow(
+  namespace: string,
+  row: Record<string, unknown>,
+): void {
+  const declaration = getTable(namespace, FABRIC_BINDING_TABLE);
+  appendRowsToTable(namespaceDir(namespace), declaration, [row]);
+}
+
+// ---------------------------------------------------------------------------
+// 1. the verb + the session-store join
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — GET /api/fabric/v1/binding (session-store join)", () => {
+  it("returns the binding key, namespace, mount URI, mode, grade, turn and activity for a bound session", async () => {
+    const app = createApp();
+    const sessionId = "agent-20261129";
+    sessionStore.set(sessionId, {
+      profile: "coding",
+      platform: "telegram",
+      chat_id: "tg-chat-4305778724",
+      thread_id: "topic-2",
+      project: "proj-acme",
+      task_id: "DF-2026-31",
+      mode: "coding",
+    });
+    const store = sessionStore.get(sessionId)!;
+
+    // The plugin writes the row through the production writer helper.
+    const written = await upsertFabricBinding({
+      session_id: sessionId,
+      ...store,
+      grade: "declared",
+      last_receipt_turn: "14",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+    expect(written.outcome).toBe("inserted");
+    expect(written.namespace).toBe(FABRIC_BINDING_NAMESPACE);
+
+    // The client sends ONLY session_id (memory_fabric/client.py get_binding).
+    const res = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    expect(res.status).toBe(200);
+
+    // Protocol columns, exactly the declared set.
+    expect(res.body).toMatchObject({
+      session_id: sessionId,
+      namespace: FABRIC_BINDING_NAMESPACE,
+      profile: "coding",
+      platform: "telegram",
+      chat_id: "tg-chat-4305778724",
+      thread_id: "topic-2",
+      project: "proj-acme",
+      task_id: "DF-2026-31",
+      mode: "coding",
+      grade: "declared",
+    });
+    // int64 travels as a canonical decimal STRING; timestamps are canonical UTC.
+    expect(res.body.last_receipt_turn).toBe("14");
+    expect(typeof res.body.last_receipt_turn).toBe("string");
+    expect(res.body.last_activity_at).toBe("2026-11-29T04:25:00.000Z");
+    expect(res.body.integrity).toBe("ok");
+    expect(res.body.issues).toEqual([]);
+
+    // The join the plugin performs at turn start.
+    const joined = joinTurn(sessionId, res.body);
+    expect(joined).toEqual({
+      binding_key: sessionId,
+      namespace: FABRIC_BINDING_NAMESPACE,
+      mount_uri: "duckbrain://ns/proj-acme/kinds/prd",
+      mode: "coding",
+      grade: "declared",
+      last_receipt_turn: "14",
+      last_activity_at: "2026-11-29T04:25:00.000Z",
+    });
+    // No fabrication: every joined value traces back to the store and the row.
+    expect(joined!.mount_uri).toContain(`/ns/${store.project}/`);
+    expect(res.body.chat_id).toBe(store.chat_id);
+    expect(res.body.thread_id).toBe(store.thread_id);
+
+    // The wire path is the protocol path (client.py: /api/fabric/v1/binding).
+    expect(FABRIC_BINDING_ROUTE_PATH).toBe("/api/fabric/v1/binding");
+    expect(bindingUrl(sessionId)).toBe(
+      "/api/fabric/v1/binding?session_id=agent-20261129",
+    );
+  });
+
+  it("serves the newest row image after a re-bind (append-log version folding)", async () => {
+    const app = createApp();
+    const sessionId = "agent-fold-1";
+    await upsertFabricBinding({
+      session_id: sessionId,
+      chat_id: "c-fold",
+      thread_id: "t-fold",
+      project: "proj-acme",
+      mode: "coding",
+      grade: "declared",
+      last_receipt_turn: "3",
+      last_activity_at: "2026-11-29T04:00:00Z",
+    });
+    await upsertFabricBinding({
+      session_id: sessionId,
+      mode: "cos",
+      grade: "verified",
+      last_receipt_turn: "4",
+      last_activity_at: "2026-11-29T05:00:00Z",
+    });
+
+    const res = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.mode).toBe("cos");
+    expect(res.body.grade).toBe("verified");
+    expect(res.body.last_receipt_turn).toBe("4");
+    expect(res.body.last_activity_at).toBe("2026-11-29T05:00:00.000Z");
+    // The identity the second (partial) write did not carry is preserved.
+    expect(res.body.chat_id).toBe("c-fold");
+    expect(res.body.thread_id).toBe("t-fold");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2. declaration shape: single PK, declared columns, canonical location
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — fabric_binding is a declared, SINGLE-PK table", () => {
+  it("declares session_id as the only key column at tables/fabric_binding/current.jsonl", async () => {
+    const declared = await ensureFabricBindingTable(FABRIC_BINDING_NAMESPACE);
+    expect(declared.table).toBe("fabric_binding");
+
+    const table = getTable(FABRIC_BINDING_NAMESPACE, FABRIC_BINDING_TABLE);
+    // Substrate single-column PK law: (chat_id, thread_id) uniqueness is
+    // application-enforced, NOT a composite key.
+    expect(table.primary).toBe(FABRIC_BINDING_PRIMARY);
+    expect(table.primary).toBe("session_id");
+    expect(table.columns.map((column) => column.name)).toEqual(
+      FABRIC_BINDING_COLUMNS.map((column) => column.name),
+    );
+    expect(table.glob).toBe("tables/fabric_binding/current.jsonl");
+    expect(table.source).toBe("schema.json");
+
+    // Idempotent: a second ensure does not re-declare.
+    const again = await ensureFabricBindingTable(FABRIC_BINDING_NAMESPACE);
+    expect(again.created).toBe(false);
+
+    // A written row lands in the declared file.
+    await upsertFabricBinding({
+      session_id: "agent-declared-1",
+      chat_id: "c-d",
+      thread_id: "t-d",
+      grade: "unknown",
+      last_receipt_turn: "0",
+    });
+    const file = path.join(
+      namespaceDir(FABRIC_BINDING_NAMESPACE),
+      "tables",
+      "fabric_binding",
+      "current.jsonl",
+    );
+    expect(fs.existsSync(file)).toBe(true);
+    const images = fs
+      .readFileSync(file, "utf-8")
+      .split("\n")
+      .filter((line) => line.trim() !== "");
+    expect(images.length).toBeGreaterThan(0);
+    expect(JSON.parse(images[images.length - 1]!).session_id).toBe("agent-declared-1");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3. unbound = 404 NOT_FOUND (the plugin's None), never a fabricated grade
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — unbound sessions are fail-closed", () => {
+  it("answers 404 {error, code:NOT_FOUND} with no grade field at all", async () => {
+    const app = createApp();
+    const res = await httpRequest(app, "GET", bindingUrl("agent-never-bound"), {
+      headers: V1,
+    });
+    expect(res.status).toBe(404);
+    expect(Object.keys(res.body).sort()).toEqual(["code", "error"]);
+    expect(res.body.code).toBe("NOT_FOUND");
+    expect(typeof res.body.error).toBe("string");
+    expect(res.body).not.toHaveProperty("grade");
+
+    // The plugin's mapping: 404 ⇒ None ⇒ unscoped turn (no grade at all).
+    expect(joinTurn("agent-never-bound", null)).toBeNull();
+  });
+
+  it("has no write verb on the binding route (read-only row scope)", async () => {
+    const app = createApp();
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const res = await httpRequest(app, method, bindingUrl("agent-20261129"), {
+        headers: V1,
+        body: { session_id: "agent-20261129", grade: "verified" },
+      });
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe("ROUTE_NOT_FOUND");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 4. fail-closed protocol version gate
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — X-Fabric-Version is fail-closed", () => {
+  it("refuses a missing and a blank header with FABRIC_VERSION_MISSING", async () => {
+    const app = createApp();
+    const absent = await httpRequest(app, "GET", bindingUrl("agent-version-1"));
+    expect(absent.status).toBe(400);
+    expect(absent.body).toMatchObject({ code: "FABRIC_VERSION_MISSING" });
+    expect(Object.keys(absent.body).sort()).toEqual(["code", "error"]);
+
+    const blank = await httpRequest(app, "GET", bindingUrl("agent-version-1"), {
+      headers: { "X-Fabric-Version": "  " },
+    });
+    expect(blank.status).toBe(400);
+    expect(blank.body.code).toBe("FABRIC_VERSION_MISSING");
+  });
+
+  it("refuses any major other than 1 with FABRIC_VERSION_UNSUPPORTED", async () => {
+    const app = createApp();
+    expect(FABRIC_PROTOCOL_MAJOR).toBe(1);
+    for (const version of ["2", "2.0", "0", "10.4", "v1", "beta"]) {
+      const res = await httpRequest(app, "GET", bindingUrl("agent-version-2"), {
+        headers: { "X-Fabric-Version": version },
+      });
+      expect(res.status, `version ${version}`).toBe(400);
+      expect(res.body.code, `version ${version}`).toBe(
+        "FABRIC_VERSION_UNSUPPORTED",
+      );
+    }
+  });
+
+  it("accepts major 1 with any minor, and the version gate runs before validation", async () => {
+    const app = createApp();
+    await upsertFabricBinding({
+      session_id: "agent-version-3",
+      chat_id: "c-v3",
+      thread_id: "t-v3",
+      grade: "declared",
+      last_receipt_turn: "1",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+    for (const version of ["1", "1.0", "1.4", "1.4.2"]) {
+      const res = await httpRequest(app, "GET", bindingUrl("agent-version-3"), {
+        headers: { "X-Fabric-Version": version },
+      });
+      expect(res.status, `version ${version}`).toBe(200);
+    }
+
+    // Missing version wins over a missing session_id: nothing is served or
+    // judged until the protocol version is established.
+    const noVersionNoSession = await httpRequest(
+      app,
+      "GET",
+      FABRIC_BINDING_ROUTE_PATH,
+    );
+    expect(noVersionNoSession.status).toBe(400);
+    expect(noVersionNoSession.body.code).toBe("FABRIC_VERSION_MISSING");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 5. query validation
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — query validation is flat 400 VALIDATION_ERROR", () => {
+  it("requires a non-blank session_id", async () => {
+    const app = createApp();
+    const missing = await httpRequest(app, "GET", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.body).toMatchObject({ code: "VALIDATION_ERROR" });
+    expect(Object.keys(missing.body).sort()).toEqual(["code", "error"]);
+
+    const blank = await httpRequest(app, "GET", bindingUrl(""), { headers: V1 });
+    expect(blank.status).toBe(400);
+    expect(blank.body.code).toBe("VALIDATION_ERROR");
+
+    const spaced = await httpRequest(app, "GET", bindingUrl("   "), {
+      headers: V1,
+    });
+    expect(spaced.status).toBe(400);
+    expect(spaced.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects control characters and repeated parameters", async () => {
+    const app = createApp();
+    const control = await httpRequest(
+      app,
+      "GET",
+      `${FABRIC_BINDING_ROUTE_PATH}?session_id=${encodeURIComponent("agent\u0000x")}`,
+      { headers: V1 },
+    );
+    expect(control.status).toBe(400);
+    expect(control.body.code).toBe("VALIDATION_ERROR");
+
+    const repeated = await httpRequest(
+      app,
+      "GET",
+      `${FABRIC_BINDING_ROUTE_PATH}?session_id=a&session_id=b`,
+      { headers: V1 },
+    );
+    expect(repeated.status).toBe(400);
+    expect(repeated.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("treats filter-operator-looking ids as literal session ids (no operator injection)", async () => {
+    const app = createApp();
+    // A value whose text looks like `not.eq.…` must be read as an ID, not as a
+    // negated predicate: the read binds it as `eq.<id>`. It is simply unbound.
+    const res = await httpRequest(app, "GET", bindingUrl("not.eq.secret"), {
+      headers: V1,
+    });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe("NOT_FOUND");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. project_ns scope
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — optional project_ns scope", () => {
+  it("reads a binding recorded in a project namespace only when that scope is named", async () => {
+    const app = createApp();
+    const sessionId = "agent-scoped-1";
+    await ensureFabricBindingTable("proj-acme");
+    await upsertFabricBinding(
+      {
+        session_id: sessionId,
+        chat_id: "c-scoped",
+        thread_id: "t-scoped",
+        project: "proj-acme",
+        mode: "coding",
+        grade: "declared",
+        last_receipt_turn: "2",
+        last_activity_at: "2026-11-29T04:25:00Z",
+      },
+      { namespace: "proj-acme" },
+    );
+
+    const scoped = await httpRequest(
+      app,
+      "GET",
+      bindingUrl(sessionId, { project_ns: "proj-acme" }),
+      { headers: V1 },
+    );
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.namespace).toBe("proj-acme");
+    expect(scoped.body.session_id).toBe(sessionId);
+
+    // The canonical fabric namespace has no such row: the scope is a real
+    // partition, not a label.
+    const canon = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    expect(canon.status).toBe(404);
+    expect(canon.body.code).toBe("NOT_FOUND");
+  });
+
+  it("rejects a malformed project_ns instead of falling back to the canonical namespace", async () => {
+    const app = createApp();
+    for (const bad of ["../etc", "Fabric", "a b", "fabric!"]) {
+      const res = await httpRequest(
+        app,
+        "GET",
+        `${FABRIC_BINDING_ROUTE_PATH}?session_id=agent-scope-bad&project_ns=${encodeURIComponent(bad)}`,
+        { headers: V1 },
+      );
+      expect(res.status, `project_ns=${bad}`).toBe(400);
+      expect(res.body.code, `project_ns=${bad}`).toBe("VALIDATION_ERROR");
+    }
+    const blank = await httpRequest(
+      app,
+      "GET",
+      `${FABRIC_BINDING_ROUTE_PATH}?session_id=agent-scope-bad&project_ns=`,
+      { headers: V1 },
+    );
+    expect(blank.status).toBe(400);
+    expect(blank.body.code).toBe("VALIDATION_ERROR");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. NEGATIVE CONTROL — inconsistent bindings fail closed to grade unknown
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — negative control: inconsistent rows are never graded", () => {
+  const NS = "corrupt-lab";
+  const ACTIVITY = "2026-11-29T04:25:00Z";
+
+  beforeAll(async () => {
+    await ensureFabricBindingTable(NS);
+  });
+
+  it("serves an out-of-enum grade as unknown, naming the reason", async () => {
+    const app = createApp();
+    appendRawBindingRow(NS, {
+      session_id: "corrupt-grade",
+      chat_id: "c1",
+      thread_id: "t1",
+      grade: "declared_by_admin",
+      last_receipt_turn: 3,
+      last_activity_at: ACTIVITY,
+    });
+
+    const res = await httpRequest(
+      app,
+      "GET",
+      bindingUrl("corrupt-grade", { project_ns: NS }),
+      { headers: V1 },
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.grade).toBe("unknown");
+    expect(res.body.integrity).toBe("inconsistent");
+    expect(res.body.issues).toContain("grade_not_in_enum:declared_by_admin");
+  });
+
+  it("serves a verified claim with no session identity as unknown", async () => {
+    const app = createApp();
+    appendRawBindingRow(NS, {
+      session_id: "corrupt-identity",
+      chat_id: null,
+      thread_id: null,
+      grade: "verified",
+      last_receipt_turn: 4,
+      last_activity_at: ACTIVITY,
+    });
+
+    const res = await httpRequest(
+      app,
+      "GET",
+      bindingUrl("corrupt-identity", { project_ns: NS }),
+      { headers: V1 },
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.grade).toBe("unknown");
+    expect(res.body.integrity).toBe("inconsistent");
+    expect(res.body.issues).toContain("session_identity_missing");
+    expect(res.body.chat_id).toBeNull();
+    expect(res.body.thread_id).toBeNull();
+  });
+
+  it("serves an unusable turn or activity instant as unknown with null scalars", async () => {
+    const app = createApp();
+    appendRawBindingRow(NS, {
+      session_id: "corrupt-turn",
+      chat_id: "c2",
+      thread_id: "t2",
+      grade: "declared",
+      last_receipt_turn: -5,
+      last_activity_at: ACTIVITY,
+    });
+    appendRawBindingRow(NS, {
+      session_id: "corrupt-activity",
+      chat_id: "c3",
+      thread_id: "t3",
+      grade: "declared",
+      last_receipt_turn: 6,
+      last_activity_at: "not-a-time",
+    });
+
+    const turn = await httpRequest(
+      app,
+      "GET",
+      bindingUrl("corrupt-turn", { project_ns: NS }),
+      { headers: V1 },
+    );
+    expect(turn.status).toBe(200);
+    expect(turn.body.grade).toBe("unknown");
+    expect(turn.body.last_receipt_turn).toBeNull();
+    expect(turn.body.issues).toContain("last_receipt_turn_unusable");
+
+    const activity = await httpRequest(
+      app,
+      "GET",
+      bindingUrl("corrupt-activity", { project_ns: NS }),
+      { headers: V1 },
+    );
+    expect(activity.status).toBe(200);
+    expect(activity.body.grade).toBe("unknown");
+    expect(activity.body.last_activity_at).toBeNull();
+    expect(activity.body.issues).toContain("last_activity_at_unusable");
+  });
+
+  it("never serves declared or verified for any inconsistent row", async () => {
+    const app = createApp();
+    for (const sessionId of [
+      "corrupt-grade",
+      "corrupt-identity",
+      "corrupt-turn",
+      "corrupt-activity",
+    ]) {
+      const res = await httpRequest(
+        app,
+        "GET",
+        bindingUrl(sessionId, { project_ns: NS }),
+        { headers: V1 },
+      );
+      expect(res.status, sessionId).toBe(200);
+      expect(["declared", "verified"], sessionId).not.toContain(res.body.grade);
+      expect(res.body.grade, sessionId).toBe("unknown");
+      expect(res.body.integrity, sessionId).toBe("inconsistent");
+    }
+  });
+
+  it("refuses to replay a corrupt stored grade until an explicit legal grade repairs the row", async () => {
+    appendRawBindingRow(NS, {
+      session_id: "corrupt-repair",
+      chat_id: "c4",
+      thread_id: "t4",
+      grade: "superuser",
+      last_receipt_turn: 2,
+      last_activity_at: ACTIVITY,
+    });
+
+    // Writing over the corrupt row without naming a grade would carry the
+    // corruption forward — refused as a schema problem.
+    await expect(
+      upsertFabricBinding(
+        { session_id: "corrupt-repair", last_receipt_turn: "3" },
+        { namespace: NS },
+      ),
+    ).rejects.toMatchObject({ status: 422, code: "SCHEMA" });
+
+    const repaired = await upsertFabricBinding(
+      {
+        session_id: "corrupt-repair",
+        grade: "unknown",
+        last_receipt_turn: "3",
+        last_activity_at: ACTIVITY,
+      },
+      { namespace: NS },
+    );
+    expect(repaired.binding.grade).toBe("unknown");
+    expect(repaired.binding.last_receipt_turn).toBe("3");
+    expect(repaired.binding.chat_id).toBe("c4");
+  });
+
+  it("the writer refuses to mint the same fabrications the reader refuses to trust", async () => {
+    // Write-side counterpart of the negative control: the helper will not
+    // store a grade claim it could only later serve as unknown.
+    await expect(
+      upsertFabricBinding({
+        session_id: "writer-no-identity",
+        grade: "verified",
+        last_receipt_turn: "1",
+      }),
+    ).rejects.toBeInstanceOf(FabricBindingSchemaError);
+
+    await expect(
+      upsertFabricBinding({
+        session_id: "writer-bad-grade",
+        chat_id: "c9",
+        thread_id: "t9",
+        // @ts-expect-error — closed enum is enforced at runtime too
+        grade: "declared_by_admin",
+        last_receipt_turn: "1",
+      }),
+    ).rejects.toMatchObject({ status: 422, code: "SCHEMA" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 8. writer helper — application-enforced consistency (protocol §1.1)
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — writer helper: monotonic last_receipt_turn", () => {
+  it("allows an equal-turn replay, refuses a lower turn, and keeps the stored value", async () => {
+    const app = createApp();
+    const sessionId = "agent-monotonic-1";
+    const base = {
+      session_id: sessionId,
+      chat_id: "c-mon",
+      thread_id: "t-mon",
+      grade: "declared" as const,
+      last_activity_at: "2026-11-29T04:25:00Z",
+    };
+    const first = await upsertFabricBinding({ ...base, last_receipt_turn: "7" });
+    expect(first.outcome).toBe("inserted");
+    expect(first.binding.last_receipt_turn).toBe("7");
+
+    // Same turn = the receipt dedupe replay, explicitly allowed.
+    const replay = await upsertFabricBinding({ ...base, last_receipt_turn: "7" });
+    expect(replay.outcome).toBe("updated");
+    expect(replay.previous_last_receipt_turn).toBe("7");
+    expect(replay.binding.last_receipt_turn).toBe("7");
+
+    // Lower turn = refused, and nothing is written.
+    await expect(
+      upsertFabricBinding({ ...base, last_receipt_turn: "6" }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "BINDING_CONFLICT",
+      reason: "RECEIPT_TURN_REGRESSION",
+    });
+
+    const res = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.last_receipt_turn).toBe("7");
+  });
+
+  it("advances on a higher turn and keeps a partial update's stored fields", async () => {
+    const sessionId = "agent-monotonic-2";
+    await upsertFabricBinding({
+      session_id: sessionId,
+      chat_id: "c-m2",
+      thread_id: "t-m2",
+      project: "proj-acme",
+      grade: "declared",
+      last_receipt_turn: "2",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+    const advanced = await upsertFabricBinding({
+      session_id: sessionId,
+      last_receipt_turn: "9",
+      last_activity_at: "2026-11-29T06:00:00Z",
+    });
+    expect(advanced.binding.last_receipt_turn).toBe("9");
+    expect(advanced.binding.project).toBe("proj-acme");
+    expect(advanced.binding.grade).toBe("declared");
+    expect(advanced.binding.last_activity_at).toBe("2026-11-29T06:00:00.000Z");
+  });
+
+  it("rejects a non-canonical or negative turn as a schema refusal", async () => {
+    for (const bad of ["1.5", "-1", "007", "one", 1.5] as Array<string | number>) {
+      await expect(
+        upsertFabricBinding({
+          session_id: "agent-bad-turn",
+          last_receipt_turn: bad,
+        }),
+        `turn ${JSON.stringify(bad)}`,
+      ).rejects.toMatchObject({ status: 422, code: "SCHEMA" });
+    }
+  });
+});
+
+describe("DF-2026-31 — writer helper: (chat_id, thread_id) uniqueness", () => {
+  it("refuses re-binding one session to a different identity", async () => {
+    const sessionId = "agent-identity-1";
+    await upsertFabricBinding({
+      session_id: sessionId,
+      chat_id: "c-id1",
+      thread_id: "t-id1",
+      grade: "declared",
+      last_receipt_turn: "1",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+
+    await expect(
+      upsertFabricBinding({
+        session_id: sessionId,
+        chat_id: "c-id1-other",
+        thread_id: "t-id1",
+        grade: "declared",
+        last_receipt_turn: "2",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "BINDING_CONFLICT",
+      reason: "SESSION_IDENTITY_MISMATCH",
+    });
+
+    // A partial update that carries no identity keeps the bound one.
+    const partial = await upsertFabricBinding({
+      session_id: sessionId,
+      mode: "cos",
+      last_receipt_turn: "2",
+    });
+    expect(partial.binding.chat_id).toBe("c-id1");
+    expect(partial.binding.thread_id).toBe("t-id1");
+  });
+
+  it("refuses one identity bound to two sessions", async () => {
+    await upsertFabricBinding({
+      session_id: "agent-identity-2a",
+      chat_id: "c-shared",
+      thread_id: "t-shared",
+      grade: "declared",
+      last_receipt_turn: "1",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+
+    await expect(
+      upsertFabricBinding({
+        session_id: "agent-identity-2b",
+        chat_id: "c-shared",
+        thread_id: "t-shared",
+        grade: "declared",
+        last_receipt_turn: "1",
+        last_activity_at: "2026-11-29T04:25:00Z",
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: "BINDING_CONFLICT",
+      reason: "IDENTITY_ALREADY_BOUND",
+    });
+
+    // A different identity is admitted.
+    const ok = await upsertFabricBinding({
+      session_id: "agent-identity-2c",
+      chat_id: "c-distinct",
+      thread_id: "t-distinct",
+      grade: "declared",
+      last_receipt_turn: "1",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+    expect(ok.outcome).toBe("inserted");
+  });
+
+  it("is a typed refusal (not a bare string) so callers can branch on it", async () => {
+    const error = await upsertFabricBinding({
+      session_id: "agent-identity-3",
+      chat_id: "c-3",
+      thread_id: "t-3",
+      grade: "declared",
+      last_receipt_turn: "1",
+    })
+      .then(() => null)
+      .catch((err) => err);
+    expect(error).toBeNull(); // first write is fine
+
+    const conflict = await upsertFabricBinding({
+      session_id: "agent-identity-3",
+      chat_id: "c-3-different",
+      thread_id: "t-3",
+      grade: "declared",
+      last_receipt_turn: "2",
+    })
+      .then(() => null)
+      .catch((err) => err);
+    expect(conflict).toBeInstanceOf(FabricBindingConflictError);
+    expect(conflict.reason).toBe("SESSION_IDENTITY_MISMATCH");
+    expect(conflict.message).toContain("SESSION_IDENTITY_MISMATCH");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 9. read path purity
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — the read path mutates nothing", () => {
+  it("leaves the namespace directory byte-identical across repeated GETs", async () => {
+    const app = createApp();
+    const sessionId = "agent-pure-read";
+    await upsertFabricBinding({
+      session_id: sessionId,
+      chat_id: "c-pure",
+      thread_id: "t-pure",
+      grade: "declared",
+      last_receipt_turn: "5",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+
+    const before = snapshotNamespace(FABRIC_BINDING_NAMESPACE);
+    const first = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    const second = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    // A 404 read must be equally pure (it must not declare the table).
+    const unbound = await httpRequest(app, "GET", bindingUrl("agent-pure-unbound"), {
+      headers: V1,
+    });
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(unbound.status).toBe(404);
+
+    const after = snapshotNamespace(FABRIC_BINDING_NAMESPACE);
+    expect(after).toEqual(before);
+  });
+
+  it("does not declare the table on a read of a namespace that has none", async () => {
+    const app = createApp();
+    const res = await httpRequest(
+      app,
+      "GET",
+      bindingUrl("agent-undeclared", { project_ns: "read-only-lab" }),
+      { headers: V1 },
+    );
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe("NOT_FOUND");
+    expect(fs.existsSync(path.join(namespaceDir("read-only-lab"), "schema.json"))).toBe(
+      false,
+    );
+  });
+
+  it("readFabricBinding returns null for an undeclared table and a row for a bound one", async () => {
+    expect(await readFabricBinding("agent-undeclared", { namespace: "read-only-lab" })).toBeNull();
+
+    await ensureFabricBindingTable("read-lab");
+    await upsertFabricBinding(
+      {
+        session_id: "agent-read-lab",
+        chat_id: "c-rl",
+        thread_id: "t-rl",
+        grade: "declared",
+        last_receipt_turn: "1",
+        last_activity_at: "2026-11-29T04:25:00Z",
+      },
+      { namespace: "read-lab" },
+    );
+    const found = await readFabricBinding("agent-read-lab", { namespace: "read-lab" });
+    expect(found).not.toBeNull();
+    expect(found!.namespace).toBe("read-lab");
+    expect(found!.integrity).toBe("ok");
+    expect(found!.binding.grade).toBe("declared");
+    expect(found!.binding.last_receipt_turn).toBe("1");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 10. wire shape
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-31 — wire shape", () => {
+  it("answers with all protocol columns and nothing nested", async () => {
+    const app = createApp();
+    const sessionId = "agent-wire-1";
+    await upsertFabricBinding({
+      session_id: sessionId,
+      chat_id: "c-w",
+      thread_id: "t-w",
+      grade: "declared",
+      last_receipt_turn: "14",
+      last_activity_at: "2026-11-29T04:25:00Z",
+    });
+    const res = await httpRequest(app, "GET", bindingUrl(sessionId), {
+      headers: V1,
+    });
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(
+      [
+        "chat_id",
+        "grade",
+        "integrity",
+        "issues",
+        "last_activity_at",
+        "last_receipt_turn",
+        "mode",
+        "namespace",
+        "platform",
+        "profile",
+        "project",
+        "session_id",
+        "task_id",
+        "thread_id",
+      ].sort(),
+    );
+    for (const [key, value] of Object.entries(res.body)) {
+      if (key === "issues") {
+        expect(Array.isArray(value)).toBe(true);
+        continue;
+      }
+      // Flat scalar envelope: no nested objects anywhere in the row.
+      expect(typeof value === "object" && value !== null, key).toBe(false);
+    }
+  });
+});
