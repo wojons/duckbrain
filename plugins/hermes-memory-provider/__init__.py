@@ -12,12 +12,20 @@ This provider makes the ledger an automatic channel:
   * on_pre_compress() — the pack survives context compaction instead of being
                         discarded with the transcript
   * system_prompt_block() — one line so the model knows the ledger is live
+  * recall_status() — what the last pack actually injected
 
 Design rules, all deliberate:
   * FAIL OPEN. Every network call is bounded and every exception returns "".
     A dead or slow DuckBrain must never block or break a turn.
-  * NO WRITES. Durable writes belong to the foreman/cron sync, not to chat
-    turns; a per-turn writer is what produced 16k junk namespaces.
+  * NO WRITES — WITH ONE NARROW EXCEPTION: injection receipts. Durable USER
+    writes still belong to the foreman/cron sync, not to chat turns; a
+    per-turn user-content writer is what produced 16k junk namespaces. What
+    a turn DOES write is one observability record of what it read
+    (/receipts/... — key list, character cost, budget left, or the reason the
+    pack was empty). That record is the difference between "a thin tier" and
+    "a broken lookup": without it the pack is opaque, and the owner cannot
+    answer "which memories did you load, and why" except by re-running the
+    query by hand.
   * BOUNDED. The pack uses at most 10% of the estimated remaining context,
     clamped to BUDGET_FLOOR/BUDGET_CEILING (defaults 300/2000 chars, runtime
     overrides DUCKBRAIN_BUDGET_FLOOR/DUCKBRAIN_BUDGET_CEILING), with a prefix
@@ -41,6 +49,11 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from agent.memory_provider import MemoryProvider
+
+try:  # Hermes >= the recall-status contract; older builds simply have no status
+    from agent.memory_provider import RecallStatus
+except ImportError:  # pragma: no cover - depends on the installed Hermes
+    RecallStatus = None  # type: ignore[assignment]
 
 log = logging.getLogger(__name__)
 
@@ -118,6 +131,37 @@ RECORDS = int(os.environ.get("DUCKBRAIN_RECORDS", "6"))
 BUDGET_FLOOR = 300
 BUDGET_CEILING = 2000
 CACHE_TTL = float(os.environ.get("DUCKBRAIN_CACHE_TTL", "90"))
+
+# ---------------------------------------------------------------------------
+# Injection receipts — the one durable write this module makes.
+# ---------------------------------------------------------------------------
+# The pack is otherwise opaque: prefetch() returns a text block and bumps an
+# in-process counter, so a thin tier and a broken lookup look identical from
+# outside and nothing survives the process. Each pack build therefore writes
+# exactly one receipt:
+#
+#   key      /receipts/<namespace>/<session-id>/<utc-timestamp>
+#   domain   "event"  (one of the server's DomainEnum values)
+#   content  a JSON string — see _record_receipt for the fields
+#
+# Exactly one per build, never inside prefetch(): a cache hit is not a new
+# turn, and two receipts for one turn would double-count the same injection.
+RECEIPT_PREFIX = "/receipts"
+RECEIPT_DOMAIN = "event"
+RECEIPT_TIMEOUT = float(os.environ.get("DUCKBRAIN_RECEIPT_TIMEOUT", "3.0"))
+# A receipt must never be the thing that slows a turn down, so it is capped
+# below the recall timeout even when the operator raised the latter.
+RECEIPT_TIMEOUT_MAX = 3.0
+
+
+def _safe_segment(value: str) -> str:
+    """One path segment of a receipt key: no slashes, no surprises."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", value or "").strip("-.")
+    return cleaned[:80] or "unknown"
+
+
+def _utc_stamp() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
 def _budget_bounds() -> tuple:
@@ -270,6 +314,11 @@ class DuckBrainMemoryProvider(MemoryProvider):
         self._remaining_tokens: Optional[int] = None
         self._platform = ""
         self._reason = ""
+        # Most recent injection receipt (dict). Kept in memory as well as
+        # posted, so recall_status() stays honest even when the durable write
+        # could not land (provider down, key rejected, timeout).
+        self._last_receipt: Optional[Dict[str, Any]] = None
+        self._receipt_count = 0
 
     # ---- identity -------------------------------------------------------
     @property
@@ -367,19 +416,123 @@ class DuckBrainMemoryProvider(MemoryProvider):
             log.debug("duckbrain recall failed: %s", e)
             return None
 
+    def _post_receipt(self, receipt: Dict[str, Any]) -> bool:
+        """POST one injection receipt to the ledger. Bounded, fail open.
+
+        This is the module's single durable write and it must be invisible to
+        the turn: any exception is counted and swallowed, never raised.
+        """
+        payload = json.dumps({
+            "key": receipt.get("key") or "",
+            "domain": RECEIPT_DOMAIN,
+            "content": receipt.get("content") or json.dumps(receipt, sort_keys=True),
+        }).encode("utf-8")
+        params = urllib.parse.urlencode({"namespace": self._namespace})
+        req = urllib.request.Request(
+            f"{DEFAULT_URL}/api/memories?{params}",
+            data=payload,
+            method="POST",
+            headers={
+                "x-api-key": self._token or "",
+                "content-type": "application/json",
+            },
+        )
+        try:
+            timeout = max(0.5, min(RECEIPT_TIMEOUT, RECEIPT_TIMEOUT_MAX, HTTP_TIMEOUT))
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return 200 <= int(getattr(r, "status", 0) or 0) < 300
+        except Exception as e:  # noqa: BLE001 - a receipt must never break a turn
+            self._fail_count += 1
+            log.debug("duckbrain receipt write failed: %s", e)
+            return False
+
+    def _record_receipt(self, query: str, keys: List[str], characters_used: int,
+                        reason: str) -> Dict[str, Any]:
+        """Build, remember and post the turn's receipt. Called once per build.
+
+        Fields are the operator's answer to "which memories did you load, and
+        why": session, scope, the injected key list, how many records that is,
+        what it cost in characters, and what budget was left afterwards. When
+        nothing was injected ``reason`` names the cause, so absence is a
+        recorded fact rather than silence.
+        """
+        stamp = _utc_stamp()
+        budget = int(getattr(self, "_budget", PACK_BUDGET))
+        body = {
+            "session": self._session_id,
+            "scope": self._namespace,
+            "keys": list(keys),
+            "records": len(keys),
+            "characters_used": characters_used,
+            "budget_remaining": budget - characters_used,
+            "reason": reason,
+            "query": (query or "")[:200],
+            "timestamp": stamp,
+        }
+        receipt: Dict[str, Any] = {
+            "key": "%s/%s/%s/%s" % (
+                RECEIPT_PREFIX,
+                _safe_segment(self._namespace),
+                _safe_segment(self._session_id),
+                stamp,
+            ),
+            **body,
+            "content": json.dumps(body, sort_keys=True),
+        }
+        with self._lock:
+            self._last_receipt = receipt
+            self._receipt_count += 1
+        try:
+            self._post_receipt(receipt)
+        except Exception as e:  # noqa: BLE001 - in-memory receipt already keeps us honest
+            self._fail_count += 1
+            log.debug("duckbrain receipt not durable: %s", e)
+        return receipt
+
+    def recall_status(self) -> Optional["RecallStatus"]:
+        """What the LAST prefetch injected; ``None`` before the first pack.
+
+        Reflects only the most recent pack build — never a stale prior count.
+        The receipt is remembered in memory, so a turn whose durable write
+        failed still reports its real count.
+        """
+        receipt = self._last_receipt
+        if receipt is None or RecallStatus is None:
+            return None
+        return RecallStatus(
+            provider_label="duckbrain",
+            count=int(receipt.get("records") or 0),
+        )
+
     def _build_pack(self, query: str) -> str:
-        items = []
-        if self._token:
+        """Build the turn's pack, write the turn's receipt, return the block.
+
+        This is the single point where a turn's outcome is known, so it is the
+        single point a receipt is written: exactly one per build. prefetch()
+        never writes one — a cache hit is not a new turn.
+        """
+        lines: List[str] = []
+        keys: List[str] = []
+        reason = ""
+        items: List[dict] = []
+        used = 0
+        budget = getattr(self, "_budget", PACK_BUDGET)
+
+        if not (query or "").strip():
+            reason = "no-query"
+        elif not self._token:
+            reason = "no-token"
+        else:
             data = self._http_json("/api/memories", {
                 "namespace": self._namespace,
                 "q": query[:200],
                 "limit": getattr(self, "_records", RECORDS),
             })
-            if data:
+            if data is None:
+                reason = "provider-down"
+            else:
                 items = data.get("items") or []
-        lines: List[str] = []
-        used = 0
-        budget = getattr(self, "_budget", PACK_BUDGET)
+
         for it in items:
             key = str(it.get("key") or "")
             body = " ".join(str(it.get("content") or "").split())
@@ -389,20 +542,26 @@ class DuckBrainMemoryProvider(MemoryProvider):
             if used + len(line) > budget:
                 break
             lines.append(line)
+            keys.append(key)
             used += len(line) + 1
-        skills = _match_skills(query)
+        skills = _match_skills(query) if not reason else []
         if skills:
             skill_line = "- [skills] " + ", ".join(skills)
             if used + len(skill_line) <= budget:
                 lines.append(skill_line)
-        if not lines:
-            return ""
-        self._recall_count += 1
-        return (
-            f"<duckbrain-recall namespace=\"{self._namespace}\" records=\"{len(lines)}\">\n"
-            + "\n".join(lines)
-            + "\n</duckbrain-recall>"
-        )
+
+        pack = ""
+        if lines:
+            self._recall_count += 1
+            pack = (
+                f"<duckbrain-recall namespace=\"{self._namespace}\" records=\"{len(lines)}\">\n"
+                + "\n".join(lines)
+                + "\n</duckbrain-recall>"
+            )
+        if not keys and not reason:
+            reason = "no-records-returned"
+        self._record_receipt(query, keys=keys, characters_used=len(pack), reason=reason)
+        return pack
 
     def prefetch(self, query: str, *, session_id: str = "") -> str:
         """Return the cached pack for this query; never blocks the turn."""
@@ -456,7 +615,12 @@ class DuckBrainMemoryProvider(MemoryProvider):
 
     def sync_turn(self, user_content: str, assistant_content: str, *,
                   session_id: str = "", messages=None) -> None:
-        """Deliberately no-op: durable writes belong to the foreman/cron sync."""
+        """Deliberately no-op: durable USER writes belong to the foreman/cron sync.
+
+        The only write a turn makes is the injection receipt in _build_pack
+        (observability only, one per pack) — that exception does not open this
+        hook back up to conversation logging.
+        """
         return None
 
     def get_tool_schemas(self) -> List[Dict[str, Any]]:
@@ -469,10 +633,15 @@ class DuckBrainMemoryProvider(MemoryProvider):
 
     # ---- introspection (used by the smoke test and status lines) --------
     def stats(self) -> Dict[str, Any]:
+        last = self._last_receipt or {}
         return {
             "namespace": self._namespace,
             "recalls": self._recall_count,
             "failures": self._fail_count,
             "cache_entries": len(self._cache),
             "last_pack_chars": len(self._last_pack),
+            "receipts": self._receipt_count,
+            "last_receipt_key": last.get("key", ""),
+            "last_receipt_records": last.get("records", 0),
+            "last_receipt_reason": last.get("reason", ""),
         }
