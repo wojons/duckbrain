@@ -42,5 +42,38 @@
     }
   ],
   "merge": "serial behind gates; delete-count check on each merge; go-equivalent local gates: pnpm vitest focused + pnpm tsc --noEmit + full suite on merged tree; push per merge with parity check",
-  "created_at": "2026-11-30T19:29:18Z"
+  "created_at": "2026-11-30T19:29:18Z",
+  "closeout": {
+    "status": "complete",
+    "finished_at_utc": "2026-11-30T20:20:00Z",
+    "rows_landed": {
+      "QA-DUCKBRAIN-042": {
+        "worker_commit": "c0995570",
+        "merge": "87efd11c",
+        "judge_run": "798ca133",
+        "verdict_passed": true,
+        "board_status": "complete"
+      },
+      "INT-CI-046": {
+        "worker_commit": "6f95d4ab",
+        "merge": "23815d24",
+        "judge_run": "956df10d",
+        "verdict_passed": true,
+        "board_status": "complete"
+      },
+      "RELEASE-2026-11-16-001": {
+        "worker_commit": "64034422",
+        "merge": "c903a764",
+        "judge_run": "66e32adb",
+        "verdict_passed": true,
+        "board_status": "complete"
+      }
+    },
+    "graded_tree": "ac0f2d6b53036c8b8a1fad9cfd5283d5871ed416",
+    "local_gate": "PASS (pnpm vitest run 315 files/2731 tests rc=0; tsc -p tsconfig.json --noEmit rc=0; test-counts synced ac0f2d6b)",
+    "remote_ci": "green on ac0f2d6b (run 19:54:36Z success)",
+    "rework_attempts": 0,
+    "gitreins_lifecycle": "task complete x3 minted degraded re-grade verdicts 23309738/6e555e4d/1bc84215 (no-staged-files tier1 skip on clean close tree); substantive standalone judge verdicts 798ca133/956df10d/66e32adb passed=true are the graded evidence",
+    "seat_disclosure": "glm-5.3-flash@opencode-go-2 hard 429 (5h quota reset 2h30m); fallback chains served morph/kimi/deepseek; all work hand-verified in-tree"
+  }
 }
