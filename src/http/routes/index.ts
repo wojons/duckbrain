@@ -14,3 +14,5 @@ export { createTableRoutes, createNamespaceOpenApiRoutes } from "./tables";
 export { createRealtimeRoutes, REALTIME_ROUTE_PATH } from "./realtime";
 // OBS-DUCKBRAIN-001: read-ledger query routes (additive export)
 export { createReadsRoutes } from "./reads";
+// DF-2026-28: Memory Fabric route family (/api/fabric/v1/*)
+export { createFabricRoutes, fabricVersionGuard } from "./fabric";

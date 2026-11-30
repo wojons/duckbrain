@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**67 capabilities** cover 55 HTTP routes, 25 MCP tools and 30 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**68 capabilities** cover 56 HTTP routes, 25 MCP tools and 30 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -50,6 +50,12 @@ test also fails when the committed block is stale.
 | `memory.consolidate` — Cross-namespace daily consolidation digest | `consolidate` | `POST /api/ops/consolidate` | **pending** |
 | `memory.reads` — Read ledger (which keys were actually recalled) | **pending** | `GET /api/reads` | **pending** |
 | `memory.receipts` — Per-skill/per-session retrieval receipts | **pending** | `GET /api/receipts`, `GET /api/receipts/skill/:skillRef`, `GET /api/receipts/session/:sessionRef`, `POST /api/receipts` | **pending** |
+
+### fabric
+
+| Capability | CLI | HTTP | MCP |
+| --- | --- | --- | --- |
+| `fabric.mounts` — Memory Fabric mounts verb: per-project-namespace fabric_mounts declared table, server-side budget deltas, idempotent per-turn envelope | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1); no CLI verb is scoped for the MVP | `POST /api/fabric/v1/mounts` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP (verb-level auth scopes do not exist yet) |
 
 ### Namespaces
 
