@@ -22,16 +22,116 @@
  *   4. liveness reads carry them too, and
  *   5. the write-accounting headers are exposed, not merely sent.
  */
+import { execFileSync } from "child_process";
 import fs from "fs";
 import http, { type Server } from "http";
 import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { drainAsyncCommits, flushAllCommits } from "../git/autocommit";
 import { createHttpServer } from "./http";
 
 const ORIGIN = "http://127.0.0.1:8787";
 const ADMIN_KEY = "cors-test-admin-key";
 const NS = "taskboard";
+
+/**
+ * INT-CI-046 — the suite's teardown used to race a LIVE git child.
+ *
+ * `createHttpServer` writes into the namespace, and the namespace write path
+ * schedules an async `git init` → `add -A` → `commit` (+push) chain
+ * (`src/git/autocommit.ts`: `scheduleAsyncCommit`). Nothing in the test body
+ * awaits that chain, so the fixture's `fs.rmSync(namespacesPath, {recursive})`
+ * could walk `<tmp>/taskboard/.git/objects` while git was still creating loose
+ * objects inside it. Node's recursive rm walks the tree and then rmdirs; an
+ * object written between the walk and the rmdir leaves the directory
+ * non-empty, and the run dies in teardown with
+ *
+ *   Error: ENOTEMPTY: directory not empty, rmdir '<tmp>/taskboard/.git/objects'
+ *
+ * which reds CI on unrelated commits (runs 46198628151 / b8210408 / 92bdaec4).
+ * A detached `git gc --auto` spawned by that commit (gc.autoDetach) has the
+ * same shape: a grandchild that outlives the command that started it.
+ *
+ * Three pieces of teardown hygiene, all of them fixture-side:
+ *   1. every git invocation the write spawns runs with auto-maintenance off
+ *      (see `disableGitAutoMaintenanceForSpawnedChildren`),
+ *   2. teardown forces the debounce window and DRAINS the in-flight chain
+ *      before it deletes anything (`drainAsyncCommits`, the same primitive the
+ *      HTTP daemon's shutdown uses),
+ *   3. the removal itself retries ENOTEMPTY/EBUSY/EPERM with backoff, and the
+ *      tmp root is unique per run (pid + clock) on top of `mkdtemp`.
+ *
+ * The CORS assertions are untouched: this file still pins mount order, the
+ * MCP browser preflight headers, and the refusal/liveness/accounting headers.
+ */
+const GIT_CONFIG_ENV_PREFIX = "GIT_CONFIG_";
+
+/** Teardown's git budget; the vitest hook timeout (30s) stays the outer bound. */
+const GIT_TEARDOWN_DRAIN_MS = 15_000;
+
+/** Ambient git-config env, restored after teardown so the test leaks nothing. */
+const savedGitConfigEnv = new Map<string, string>();
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith(GIT_CONFIG_ENV_PREFIX) && value !== undefined) {
+    savedGitConfigEnv.set(key, value);
+  }
+}
+
+/**
+ * Turn git auto-maintenance off for EVERY git child this file spawns,
+ * including grandchildren.
+ *
+ * `git -c gc.auto=0 …` only binds the one invocation we launch — and the
+ * fixture launches none: the namespace write path spawns its own git. The
+ * `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n` environment
+ * (git ≥ 2.31) is applied to every invocation as if each had been given `-c`,
+ * and the env is inherited down the whole process tree, so a
+ * `git gc --auto` spawned by `git commit` is covered too. `gc.auto=0` stops
+ * the automatic repack; `gc.autoDetach=false` keeps any maintenance that does
+ * run in the foreground instead of detaching a writer that outlives us.
+ */
+function disableGitAutoMaintenanceForSpawnedChildren(): void {
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith(GIT_CONFIG_ENV_PREFIX)) delete process.env[key];
+  }
+  process.env.GIT_CONFIG_COUNT = "2";
+  process.env.GIT_CONFIG_KEY_0 = "gc.auto";
+  process.env.GIT_CONFIG_VALUE_0 = "0";
+  process.env.GIT_CONFIG_KEY_1 = "gc.autoDetach";
+  process.env.GIT_CONFIG_VALUE_1 = "false";
+}
+
+function restoreGitConfigEnv(): void {
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith(GIT_CONFIG_ENV_PREFIX)) delete process.env[key];
+  }
+  for (const [key, value] of savedGitConfigEnv) process.env[key] = value;
+}
+
+/**
+ * Belt to the env brace: write the same two knobs into the namespace repo that
+ * the write path created, so the repo on disk cannot auto-maintain either.
+ * `--no-optional-locks` keeps these (mutative) config writes from parking on
+ * the index lock. Best effort — the env-level config already covers every
+ * invocation, so a repo that was never created (no write landed) is fine.
+ */
+function pinRepoAutoMaintenanceOff(repoPath: string): void {
+  if (!fs.existsSync(path.join(repoPath, ".git"))) return;
+  for (const [key, value] of [
+    ["gc.auto", "0"],
+    ["gc.autoDetach", "false"],
+  ]) {
+    try {
+      execFileSync("git", ["--no-optional-locks", "config", key, value], {
+        cwd: repoPath,
+        stdio: "pipe",
+      });
+    } catch {
+      /* best effort: teardown must keep going */
+    }
+  }
+}
 
 let server: Server;
 let base: string;
@@ -61,7 +161,17 @@ function preflight(urlPath: string, requestHeaders: string, method: string) {
 }
 
 beforeAll(async () => {
-  namespacesPath = fs.mkdtempSync(path.join(os.tmpdir(), "cors-example-app-"));
+  // INT-CI-046: auto-maintenance off BEFORE the first write spawns git.
+  disableGitAutoMaintenanceForSpawnedChildren();
+  // Unique per run: `mkdtemp` already randomises, and the pid + clock suffix
+  // makes an accidental shared/predictable root impossible even if a future
+  // edit stops using mkdtemp.
+  namespacesPath = fs.mkdtempSync(
+    path.join(
+      os.tmpdir(),
+      `cors-example-app-${process.pid}-${Date.now().toString(36)}-`,
+    ),
+  );
   process.env.DUCKBRAIN_NAMESPACES_PATH = namespacesPath;
   const nsDir = path.join(namespacesPath, NS);
   fs.mkdirSync(nsDir, { recursive: true });
@@ -110,12 +220,34 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  );
-  if (savedNsPath === undefined) delete process.env.DUCKBRAIN_NAMESPACES_PATH;
-  else process.env.DUCKBRAIN_NAMESPACES_PATH = savedNsPath;
-  fs.rmSync(namespacesPath, { recursive: true, force: true });
+  try {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    );
+    if (savedNsPath === undefined) delete process.env.DUCKBRAIN_NAMESPACES_PATH;
+    else process.env.DUCKBRAIN_NAMESPACES_PATH = savedNsPath;
+
+    // INT-CI-046 — never delete the tmp root while a git child is live in it.
+    // (a) force any open debounce window to commit NOW: the exit-path flush is
+    //     fully synchronous, so nothing it starts can outlive this call.
+    flushAllCommits();
+    // (b) await every in-flight async init/add/commit/push chain. This is the
+    //     same bounded drain the HTTP daemon's shutdown performs; it resolves on
+    //     the child's `close`, so no git process is left writing into
+    //     `.git/objects` when the removal below walks the tree.
+    await drainAsyncCommits(GIT_TEARDOWN_DRAIN_MS);
+    // (c) the repo itself also refuses to auto-maintain.
+    pinRepoAutoMaintenanceOff(path.join(namespacesPath, NS));
+    // (d) and the removal retries the errnos this race used to surface.
+    fs.rmSync(namespacesPath, {
+      recursive: true,
+      force: true,
+      maxRetries: 12,
+      retryDelay: 50,
+    });
+  } finally {
+    restoreGitConfigEnv();
+  }
 });
 
 describe("EXAMPLE-APP-001 CORS: a cross-origin app can drive the table API", () => {
