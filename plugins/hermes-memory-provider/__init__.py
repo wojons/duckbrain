@@ -132,14 +132,21 @@ BUDGET_FLOOR = 300
 BUDGET_CEILING = 2000
 CACHE_TTL = float(os.environ.get("DUCKBRAIN_CACHE_TTL", "90"))
 
+# The session-record join is a convenience, not a dependency: one short,
+# read-only open against Hermes' local state.db. It is deliberately not
+# configurable beyond the path — a slow or locked store must fail open in about
+# a second, not inherit the six-second recall timeout.
+SESSION_DB_TIMEOUT = 1.0
+SESSION_RECORD_QUERY = "SELECT chat_id, chat_type, thread_id FROM sessions WHERE id = ?"
+
 # ---------------------------------------------------------------------------
 # Tiered recall scopes — one prefetch, three possible layers.
 # ---------------------------------------------------------------------------
 # The global tier is the historical single namespace and keeps its historical
 # block format byte-for-byte. The project tier is a second namespace, resolved
-# only when it differs from the global one. The thread tier is reserved for the
-# identity source that lands in DF-2026-24; the machinery exists now, but
-# resolve_thread_identity() has no source today, so it is absent in production.
+# only when it differs from the global one. The thread tier resolves its
+# identity from the session record in Hermes' state.db (DF-2026-24); an absent
+# or guarded record simply means the tier is absent for that turn.
 TIER_GLOBAL = "global"
 TIER_PROJECT = "project"
 TIER_THREAD = "thread"
@@ -198,6 +205,27 @@ def _safe_segment(value: str) -> str:
 
 def _utc_stamp() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _thread_identity_from_record(record: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Compose a thread-tier identity from one session record.
+
+    Both ids are kept because a chat can contain several threads: using the
+    chat alone would collapse them into one tier, and using the session id
+    would make every turn its own tier. Blank parts are dropped, so a
+    chat-only session still gets a stable tier keyed on its chat.
+    """
+    if not isinstance(record, dict):
+        return None
+    parts: List[str] = []
+    for field in ("chat_id", "thread_id"):
+        value = record.get(field)
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            parts.append(text)
+    return ":".join(parts) or None
 
 
 def _budget_bounds() -> tuple:
@@ -338,10 +366,17 @@ class DuckBrainMemoryProvider(MemoryProvider):
         self._namespace = DEFAULT_NAMESPACE
         self._project_namespace: Optional[str] = None
         self._session_id = ""
+        self._hermes_home = ""
         self._token: Optional[str] = None
         self._cache: Dict[str, tuple] = {}
         self._lock = threading.Lock()
         self._thread: Optional[threading.Thread] = None
+        # Memoized session-record join. The session id is part of the key so a
+        # switch cannot reuse the previous conversation's thread tier; ``None``
+        # is a real cached answer (no identity) and is signalled by storing the
+        # session id here even when ``_thread_identity_memo`` is None.
+        self._thread_identity_memo_session = ""
+        self._thread_identity_memo: Optional[str] = None
         self._last_pack = ""
         self._last_query = ""
         self._recall_count = 0
@@ -391,16 +426,125 @@ class DuckBrainMemoryProvider(MemoryProvider):
         """Hint appended to the "provider unavailable" warning, so the why is visible."""
         return getattr(self, "_reason", "") or ""
 
-    def resolve_thread_identity(self) -> Optional[str]:
-        """Return the current chat/thread identity, when one is available.
+    def _session_db_path(self) -> str:
+        """Where Hermes keeps its session records.
 
-        The identity source lands in DF-2026-24. Until then this deliberately
-        returns ``None`` so the thread tier is absent from every real pack; the
-        tier machinery and block format are exercised by tests that stub this
-        method. Keeping the seam here means DF-2026-24 only has to supply the
-        session-record join, not re-plumb the pack builder.
+        ``hermes_home`` is always supplied by the base class in production;
+        ``DUCKBRAIN_STATE_DB`` exists for hosts whose store lives elsewhere and
+        for tests that must never touch the live database.
         """
-        return None
+        override = os.environ.get("DUCKBRAIN_STATE_DB")
+        if override:
+            return os.path.expanduser(override.strip())
+        if not self._hermes_home:
+            return ""
+        return os.path.join(os.path.expanduser(self._hermes_home), "state.db")
+
+    def _read_session_record(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """Read ``chat_id``/``chat_type``/``thread_id`` for one session.
+
+        This is the provider-side join and the one place that opens the Hermes
+        store. It is deliberately guarded: read-only URI mode, a one-second
+        timeout, a lazy sqlite import, and every exception mapped to ``None``.
+        A missing, locked, blank or unreadable record therefore means "no
+        thread tier", never an outage. Tests monkeypatch this method with a
+        dict fixture; they must not open a database.
+        """
+        db_path = self._session_db_path()
+        if not session_id or not db_path:
+            return None
+        try:
+            import sqlite3  # lazy: embedders without sqlite still get the provider
+        except Exception as exc:  # noqa: BLE001 - optional capability
+            log.debug("duckbrain session-record join unavailable: %s", exc)
+            return None
+
+        conn = None
+        try:
+            conn = sqlite3.connect(
+                f"file:{db_path}?mode=ro", uri=True, timeout=SESSION_DB_TIMEOUT
+            )
+            row = conn.execute(SESSION_RECORD_QUERY, (session_id,)).fetchone()
+        except Exception as exc:  # noqa: BLE001 - a guard must never break recall
+            log.debug("duckbrain session-record read failed: %s", exc)
+            return None
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        if not row:
+            return None
+        try:
+            return {
+                "chat_id": row[0],
+                "chat_type": row[1],
+                "thread_id": row[2],
+            }
+        except (IndexError, TypeError):
+            return None
+
+    def _invalidate_thread_identity(self) -> None:
+        with self._lock:
+            self._thread_identity_memo_session = ""
+            self._thread_identity_memo = None
+
+    def resolve_thread_identity(self) -> Optional[str]:
+        """Return this session's ``chat_id:thread_id``, when the record exists.
+
+        The record is joined read-only from ``<hermes_home>/state.db`` (or
+        ``DUCKBRAIN_STATE_DB``) and memoized per session id. Any guarded
+        failure, or a record with both ids blank, returns ``None`` so the pack
+        degrades to global/project only. This join is a workaround: delete it
+        when the upstream contract in DF-2026-35 passes the ids directly.
+        """
+        session_id = self._session_id
+        if not session_id:
+            return None
+        with self._lock:
+            if self._thread_identity_memo_session == session_id:
+                return self._thread_identity_memo
+
+        try:
+            identity = _thread_identity_from_record(
+                self._read_session_record(session_id)
+            )
+        except Exception as exc:  # noqa: BLE001 - fail open even if a stub raises
+            self._fail_count += 1
+            log.debug("duckbrain thread identity failed: %s", exc)
+            identity = None
+
+        with self._lock:
+            if self._session_id != session_id:
+                # A switch raced this lookup; never hand an old conversation's
+                # identity to the new session. The switch already invalidated
+                # the memo, so the next build resolves the new record.
+                return None
+            self._thread_identity_memo_session = session_id
+            self._thread_identity_memo = identity
+        return identity
+
+    def on_session_switch(self, new_session_id: str, *, parent_session_id: str = "",
+                          reset: bool = False, rewound: bool = False,
+                          **kwargs) -> None:
+        """Rebind per-session state when Hermes switches conversation.
+
+        ``reset=True`` is a genuinely new conversation: drop the old identity
+        and every cached pack, then resolve lazily from the new session's
+        record on the next build (missing => global-only). ``reset=False`` is a
+        resume, branch or compression: the new session id is rebound and its
+        own record is read immediately, so a new session in the same thread
+        recovers the same tier. No pack is ever built here.
+        """
+        self._session_id = new_session_id or ""
+        self._invalidate_thread_identity()
+        with self._lock:
+            self._cache.clear()
+            self._last_pack = ""
+            self._last_query = ""
+        if not reset and self._session_id:
+            self.resolve_thread_identity()
 
     def _resolve_project_namespace(self, kwargs: Dict[str, Any], global_namespace: str) -> Optional[str]:
         """Resolve the project tier, or ``None`` when it would duplicate global.
@@ -423,6 +567,8 @@ class DuckBrainMemoryProvider(MemoryProvider):
 
     def initialize(self, session_id: str, **kwargs) -> None:
         self._session_id = session_id
+        self._hermes_home = str(kwargs.get("hermes_home") or "")
+        self._invalidate_thread_identity()
         self._token = self._token or _find_token()
         self._platform = str(kwargs.get("platform") or "")
         # Lane/cron sessions tick hundreds of times a day: keep their recall pack

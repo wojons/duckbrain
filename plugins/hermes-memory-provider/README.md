@@ -16,8 +16,9 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
 | Hook | Behaviour |
 |---|---|
 | `is_available()` | token file present + `GET /health` answers within 1.5 s |
-| `initialize()` | resolves the **global** namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else basename(cwd) when that namespace directory exists, else `hermes-memory`) and then the **project** namespace when it is distinct; selects the interactive or cron/scheduler starting budget |
+| `initialize()` | resolves the **global** namespace (`DUCKBRAIN_NAMESPACE`, else `agent_workspace`, else basename(cwd) when that namespace directory exists, else `hermes-memory`) and then the **project** namespace when it is distinct; selects the interactive or cron/scheduler starting budget; records `hermes_home` for the session-record join |
 | `on_turn_start()` | stores `remaining_tokens` and derives the per-turn character budget, clamped to the configured floor and ceiling; older callers that omit it keep the starting budget |
+| `on_session_switch()` | rebinds the session identity: `reset=True` drops the memo and cached packs so the next build resolves the new record lazily; `reset=False` (resume/branch/compression) rebinds and reads the new session's record immediately |
 | `system_prompt_block()` | one line telling the model the ledger is live and must be checked before asserting durable facts |
 | `queue_prefetch()` | background thread → one `GET /api/memories?namespace=…&q=…&limit=6` per active tier, cached per query (90 s TTL) |
 | `prefetch()` | returns the cached pack, never blocks the turn |
@@ -36,7 +37,7 @@ scoped layers are added only when they resolve and return records.
 |---|---|---|
 | global | `DUCKBRAIN_NAMESPACE` → `agent_workspace` → basename(cwd) → `hermes-memory` | `<duckbrain-recall namespace="…" records="…">` (no `scope` attribute) |
 | project | `DUCKBRAIN_PROJECT_NAMESPACE` → `agent_workspace` → basename(cwd), only when different from global | `<duckbrain-recall scope="project" namespace="…" records="…">` |
-| thread | `f"thread-{safe-thread-id}"`, only when an identity resolves | `<duckbrain-recall scope="thread" namespace="…" records="…">` |
+| thread | session record `chat_id` + `thread_id` from `<hermes_home>/state.db` (`DUCKBRAIN_STATE_DB` overrides), `f"thread-{safe-identity}"`, only when an identity resolves | `<duckbrain-recall scope="thread" namespace="…" records="…">` |
 
 - **Independent budgets.** The global tier keeps the full
   `on_turn_start()` budget. Each scoped tier defaults to
@@ -51,13 +52,55 @@ scoped layers are added only when they resolve and return records.
   retagged or reformatted by a neighbouring tier. Removing the project or
   thread tier leaves the global block byte-identical, and a global-only pack is
   exactly the legacy output.
-- **Thread identity is pending.** The tier machinery and block format ship now,
-  but `resolve_thread_identity()` deliberately returns `None` until the
-  session-record join lands in **DF-2026-24**. Tests stub the seam; production
-  packs are global + project only today.
+- **Thread identity comes from the session record.** `resolve_thread_identity()`
+  joins the current session id to `sessions.chat_id` / `sessions.thread_id` in
+  `<hermes_home>/state.db` (see [Thread tier identity](#thread-tier-identity-df-2026-24)
+  below). The join is a workaround for a missing upstream field and is guarded:
+  any failure means the thread tier is absent, never an exception.
 - **One receipt.** A multi-tier pack still writes exactly one receipt, and its
   `keys` field is the deduplicated union of every injected record key. The key
   prefix, `event` domain and once-per-build rule are unchanged.
+
+## Thread tier identity (DF-2026-24)
+
+Hermes hands a memory provider a `session_id` and a `platform`, not the chat or
+thread that session belongs to. The thread tier therefore joins the session
+record itself:
+
+```sql
+SELECT chat_id, chat_type, thread_id FROM sessions WHERE id = ?
+```
+
+- **Location.** `<hermes_home>/state.db`, where `hermes_home` comes from
+  `initialize()`. `DUCKBRAIN_STATE_DB` overrides the full path for hosts whose
+  store lives elsewhere. The database is opened with
+  `sqlite3.connect("file:<path>?mode=ro", uri=True, timeout=1.0)` — read-only,
+  never created, never written.
+- **Guard.** `sqlite3` is imported lazily inside the join. Any failure — missing
+  file, missing record, locked/busy database, permissions, malformed row, or a
+  raising reader — returns `None` after at most ~1 second. `None` means the
+  thread tier is absent: the pack is the normal global/project pack and no
+  exception reaches the turn. A record with both `chat_id` and `thread_id`
+  blank is also treated as no identity.
+- **Identity.** Non-blank ids are joined as `chat_id:thread_id` and passed
+  through the existing safe segment, giving a namespace such as
+  `thread-chat-a-thread-1`. Different `(chat, thread)` pairs therefore get
+  different tiers; equal pairs get exactly the same tier. A chat-only record
+  still gets a stable tier keyed on its `chat_id`.
+- **Memoization.** The resolved identity is cached per `session_id`, including
+  a negative `None` result, so a turn does not re-open the store. `initialize()`
+  and every session switch invalidate it.
+- **`on_session_switch`.** `reset=True` is a genuinely new conversation: the
+  memo and cached packs are dropped, and the next build resolves the new
+  session's record (or degrades to global-only). `reset=False` is a
+  resume/branch/compression: the provider rebinds to the new `session_id` and
+  reads its own record immediately, so a new session in the same thread
+  recovers the same tier. The hook never builds a pack.
+- **This is a workaround.** The upstream Hermes contract should pass `chat_id`
+  and `thread_id` (or an opaque `session_context` mapping) into
+  `MemoryProvider.initialize()` and `on_turn_start()`. That request is recorded
+  as board row **DF-2026-35** on the duckbrain board. When it lands, delete the
+  provider-side join and read the ids from the hook arguments instead.
 
 ## Injection receipts
 
