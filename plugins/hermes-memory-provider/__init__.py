@@ -133,6 +133,42 @@ BUDGET_CEILING = 2000
 CACHE_TTL = float(os.environ.get("DUCKBRAIN_CACHE_TTL", "90"))
 
 # ---------------------------------------------------------------------------
+# Tiered recall scopes — one prefetch, three possible layers.
+# ---------------------------------------------------------------------------
+# The global tier is the historical single namespace and keeps its historical
+# block format byte-for-byte. The project tier is a second namespace, resolved
+# only when it differs from the global one. The thread tier is reserved for the
+# identity source that lands in DF-2026-24; the machinery exists now, but
+# resolve_thread_identity() has no source today, so it is absent in production.
+TIER_GLOBAL = "global"
+TIER_PROJECT = "project"
+TIER_THREAD = "thread"
+
+# Explicit tags for the two scoped tiers plus the generic fallback used by any
+# future tier. The global tag deliberately has no scope attribute: adding one
+# when another tier is present would make the global block depend on its
+# neighbours and break the byte-identity guarantee (AC3/AC4).
+PROJECT_BLOCK_TAG = (
+    '<duckbrain-recall scope="project" namespace="{namespace}" records="{records}">'
+)
+THREAD_BLOCK_TAG = (
+    '<duckbrain-recall scope="thread" namespace="{namespace}" records="{records}">'
+)
+SCOPED_BLOCK_TAG = (
+    '<duckbrain-recall scope="{scope}" namespace="{namespace}" records="{records}">'
+)
+_TIER_BLOCK_TAGS = {
+    TIER_PROJECT: PROJECT_BLOCK_TAG,
+    TIER_THREAD: THREAD_BLOCK_TAG,
+}
+_TIER_BUDGET_ENVS = {
+    TIER_PROJECT: "DUCKBRAIN_PROJECT_TIER_BUDGET",
+    TIER_THREAD: "DUCKBRAIN_THREAD_TIER_BUDGET",
+}
+TIER_BUDGET_FLOOR = 100
+TIER_BUDGET_CEILING = 400
+
+# ---------------------------------------------------------------------------
 # Injection receipts — the one durable write this module makes.
 # ---------------------------------------------------------------------------
 # The pack is otherwise opaque: prefetch() returns a text block and bumps an
@@ -300,6 +336,7 @@ def _probe_daemon() -> tuple:
 class DuckBrainMemoryProvider(MemoryProvider):
     def __init__(self) -> None:
         self._namespace = DEFAULT_NAMESPACE
+        self._project_namespace: Optional[str] = None
         self._session_id = ""
         self._token: Optional[str] = None
         self._cache: Dict[str, tuple] = {}
@@ -354,6 +391,36 @@ class DuckBrainMemoryProvider(MemoryProvider):
         """Hint appended to the "provider unavailable" warning, so the why is visible."""
         return getattr(self, "_reason", "") or ""
 
+    def resolve_thread_identity(self) -> Optional[str]:
+        """Return the current chat/thread identity, when one is available.
+
+        The identity source lands in DF-2026-24. Until then this deliberately
+        returns ``None`` so the thread tier is absent from every real pack; the
+        tier machinery and block format are exercised by tests that stub this
+        method. Keeping the seam here means DF-2026-24 only has to supply the
+        session-record join, not re-plumb the pack builder.
+        """
+        return None
+
+    def _resolve_project_namespace(self, kwargs: Dict[str, Any], global_namespace: str) -> Optional[str]:
+        """Resolve the project tier, or ``None`` when it would duplicate global.
+
+        Project identity is a namespace in its own right: it must not reuse the
+        global namespace, because a second block over the same records would
+        double-count the same memories and break the byte-identity guarantee.
+        """
+        ns = os.environ.get("DUCKBRAIN_PROJECT_NAMESPACE")
+        if not ns:
+            ns = (kwargs.get("agent_workspace") or "").strip()
+        if not ns:
+            base = os.path.basename(os.getcwd().rstrip("/"))
+            if base and os.path.isdir(os.path.expanduser(f"~/duckbrain/namespaces/{base}")):
+                ns = base
+        ns = (ns or "").strip()
+        if not ns or ns == global_namespace:
+            return None
+        return ns
+
     def initialize(self, session_id: str, **kwargs) -> None:
         self._session_id = session_id
         self._token = self._token or _find_token()
@@ -375,8 +442,10 @@ class DuckBrainMemoryProvider(MemoryProvider):
             if base and os.path.isdir(os.path.expanduser(f"~/duckbrain/namespaces/{base}")):
                 ns = base
         self._namespace = ns or DEFAULT_NAMESPACE
-        log.info("duckbrain provider: namespace=%s platform=%s budget=%d session=%s",
-                 self._namespace, self._platform or "?", self._budget, session_id[:12])
+        self._project_namespace = self._resolve_project_namespace(kwargs, self._namespace)
+        log.info("duckbrain provider: namespace=%s project_namespace=%s platform=%s budget=%d session=%s",
+                 self._namespace, self._project_namespace or "-", self._platform or "?",
+                 self._budget, session_id[:12])
 
     def on_turn_start(self, turn_number: int, message: str, **kwargs) -> None:
         """Size this turn's pack from remaining context when the caller provides it.
@@ -504,19 +573,56 @@ class DuckBrainMemoryProvider(MemoryProvider):
             count=int(receipt.get("records") or 0),
         )
 
-    def _build_pack(self, query: str) -> str:
-        """Build the turn's pack, write the turn's receipt, return the block.
+    def _tier_budget(self, scope: str) -> int:
+        """Independent character envelope for one scoped tier.
 
-        This is the single point where a turn's outcome is known, so it is the
-        single point a receipt is written: exactly one per build. prefetch()
-        never writes one — a cache hit is not a new turn.
+        Defaults to a quarter of the current global pack budget, clamped to
+        TIER_BUDGET_FLOOR/TIER_BUDGET_CEILING. Each tier has its own override
+        (DUCKBRAIN_PROJECT_TIER_BUDGET / DUCKBRAIN_THREAD_TIER_BUDGET) so one
+        scope can be widened or narrowed without moving the global layer.
+        """
+        env_name = _TIER_BUDGET_ENVS.get(scope)
+        raw = os.environ.get(env_name) if env_name else None
+        if raw:
+            try:
+                return max(1, int(raw))
+            except (TypeError, ValueError):
+                log.warning("ignoring invalid %s=%r", env_name, raw)
+        derived = int(getattr(self, "_budget", PACK_BUDGET)) // 4
+        return max(TIER_BUDGET_FLOOR, min(TIER_BUDGET_CEILING, derived))
+
+    def _thread_namespace(self) -> Optional[str]:
+        """Resolve the thread tier's namespace from the identity seam.
+
+        The identity source is DF-2026-24; an absent/blank identity or one that
+        collides with the global namespace means the tier does not exist this
+        turn. A failing identity lookup must fail open, never break recall.
+        """
+        try:
+            identity = self.resolve_thread_identity()
+        except Exception as e:  # noqa: BLE001 - a lookup must never break a turn
+            self._fail_count += 1
+            log.debug("duckbrain thread identity failed: %s", e)
+            return None
+        if not identity:
+            return None
+        namespace = f"thread-{_safe_segment(str(identity))}"
+        return namespace if namespace != self._namespace else None
+
+    def _collect_tier_lines(self, query: str, namespace: str,
+                            budget: int) -> tuple:
+        """Fetch and format one tier's record lines, independently.
+
+        Returns ``(lines, keys, reason)``. Nothing here reads or mutates another
+        tier's state: the caller owns ordering and concatenation, which is what
+        keeps the global block byte-identical when scoped tiers appear or
+        disappear.
         """
         lines: List[str] = []
         keys: List[str] = []
         reason = ""
         items: List[dict] = []
         used = 0
-        budget = getattr(self, "_budget", PACK_BUDGET)
 
         if not (query or "").strip():
             reason = "no-query"
@@ -524,7 +630,7 @@ class DuckBrainMemoryProvider(MemoryProvider):
             reason = "no-token"
         else:
             data = self._http_json("/api/memories", {
-                "namespace": self._namespace,
+                "namespace": namespace,
                 "q": query[:200],
                 "limit": getattr(self, "_records", RECORDS),
             })
@@ -544,23 +650,70 @@ class DuckBrainMemoryProvider(MemoryProvider):
             lines.append(line)
             keys.append(key)
             used += len(line) + 1
+        return lines, keys, reason
+
+    def _render_recall_block(self, lines: List[str], namespace: str,
+                             scope: Optional[str] = None) -> str:
+        """Render one tier's block; the global form has no scope attribute."""
+        if not lines:
+            return ""
+        if scope:
+            tag = _TIER_BLOCK_TAGS.get(scope, SCOPED_BLOCK_TAG).format(
+                scope=scope, namespace=namespace, records=len(lines))
+        else:
+            tag = f'<duckbrain-recall namespace="{namespace}" records="{len(lines)}">'
+        return tag + "\n" + "\n".join(lines) + "\n</duckbrain-recall>"
+
+    def _build_pack(self, query: str) -> str:
+        """Build the turn's tiered pack, write one receipt, return the block.
+
+        The global block is built first from exactly the historical inputs and
+        format. Scoped tiers are fetched and budgeted independently and appended
+        afterwards, so the global layer cannot be reordered or reformatted by a
+        neighbouring tier. This remains the single point a receipt is written:
+        exactly one per build, with the union of every tier's injected keys.
+        """
+        query = query or ""
+        budget = getattr(self, "_budget", PACK_BUDGET)
+
+        global_lines, keys, reason = self._collect_tier_lines(
+            query, self._namespace, budget)
+        # Skills are a global-layer pointer, not a scoped record: keep the
+        # historical placement inside the global block and its budget.
         skills = _match_skills(query) if not reason else []
         if skills:
             skill_line = "- [skills] " + ", ".join(skills)
+            used = sum(len(line) + 1 for line in global_lines)
             if used + len(skill_line) <= budget:
-                lines.append(skill_line)
+                global_lines.append(skill_line)
 
-        pack = ""
-        if lines:
+        global_block = self._render_recall_block(global_lines, self._namespace)
+        blocks: List[str] = [global_block] if global_block else []
+        all_keys: List[str] = list(keys)
+        seen_namespaces = {self._namespace}
+
+        tier_namespaces = [
+            (TIER_PROJECT, self._project_namespace),
+            (TIER_THREAD, self._thread_namespace()),
+        ]
+        for scope, namespace in tier_namespaces:
+            if not namespace or namespace in seen_namespaces:
+                continue
+            seen_namespaces.add(namespace)
+            tier_lines, tier_keys, _tier_reason = self._collect_tier_lines(
+                query, namespace, self._tier_budget(scope))
+            block = self._render_recall_block(tier_lines, namespace, scope=scope)
+            if block:
+                blocks.append(block)
+                all_keys.extend(tier_keys)
+
+        pack = "\n".join(blocks)
+        if pack:
             self._recall_count += 1
-            pack = (
-                f"<duckbrain-recall namespace=\"{self._namespace}\" records=\"{len(lines)}\">\n"
-                + "\n".join(lines)
-                + "\n</duckbrain-recall>"
-            )
-        if not keys and not reason:
+        all_keys = list(dict.fromkeys(all_keys))
+        if not all_keys and not reason:
             reason = "no-records-returned"
-        self._record_receipt(query, keys=keys, characters_used=len(pack), reason=reason)
+        self._record_receipt(query, keys=all_keys, characters_used=len(pack), reason=reason)
         return pack
 
     def prefetch(self, query: str, *, session_id: str = "") -> str:
