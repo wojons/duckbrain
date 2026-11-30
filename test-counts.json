@@ -1,5 +1,5 @@
 {
-  "suites": 314,
-  "tests": 2708,
-  "provenance": "Totals extracted from the vitest summary (parenthesized Test Files / Tests totals) by scripts/sync-agents-md-counts.sh. Regenerate and commit in the SAME commit that changes the suite/test counts; CI asserts this manifest against the live suite (DF-2026-13 — the gate moved off the protected agent-instruction file). QA-DUCKBRAIN-042 (2026-11-30): committed baseline (313/2701) +1 test file / +7 tests from src/cli/recall-prefix-keyprefix-qa042.test.ts (focused run: 'Test Files 1 passed (1)', 'Tests 7 passed (7)' — see .coding-hermes/board/evidence-QA-DUCKBRAIN-042-20261130-cli.json); the full-suite resync runs at the foreman's merged-tree gate."
+  "suites": 315,
+  "tests": 2731,
+  "provenance": "Totals extracted from the vitest summary (parenthesized Test Files / Tests totals) by scripts/sync-agents-md-counts.sh. Regenerate and commit in the SAME commit that changes the suite/test counts; CI asserts this manifest against the live suite (DF-2026-13 — the gate moved off the protected agent-instruction file)."
 }
