@@ -55,6 +55,17 @@ import {
 import { createTunnel, listTunnels } from "../ssh/tunnel";
 import { resolveAuthStorePath } from "./http";
 import { hashApiKey } from "../auth/storeSchema";
+import {
+  FABRIC_WRITER_ROLE,
+  FABRIC_WRITER_TABLE_GRANT,
+  FABRIC_WRITER_TOKEN_KIND,
+  FabricTokenError,
+  buildFabricWriterTokenEntry,
+  canonicalExpiresAt,
+  expiresAtFromDuration,
+  fabricWriterTableGrants,
+} from "../auth/fabric-token";
+import type { TableGrant } from "../auth/roles";
 import { waitForNamespaceCommit } from "../git/autocommit";
 import { execSync } from "child_process";
 import http from "http";
@@ -2128,7 +2139,152 @@ async function squashCommand(args: string[]): Promise<void> {
  * TOKEN-ROLES-001: --role=<r> grants — repeatable, `=`-form and space form
  * (same raw-args scan). Valid: admin, writer, analyst, uploader. Absent =
  * ["admin"] (backward-compat default). Unknown roles are a fatal error.
+ *
+ * DF-2026-29 (memory-fabric): --table-grant=<table>=<grant> (repeatable),
+ * --expires-at=<ISO> / --expires-in=<dur> (scalar), and the --fabric-writer
+ * convenience preset built by src/auth/fabric-token.ts. The preset mints the
+ * credential the fabric wire client needs — role `writer`, the given fabric
+ * namespace(s), `rw` on the fabric mount + receipt tables, and an expiry —
+ * out of the SAME store schema (no new role, no forked auth semantics).
+ * Every new flag is validated before minting, so a refused invocation writes
+ * nothing (same contract as the unknown-role check).
  */
+
+/**
+ * The value following `--flag` on the command line, or undefined when the next
+ * token is another flag. `parseArgs` keeps only the last `--flag=value`, which
+ * is why repeatable flags are collected from the raw args; a bare flag must
+ * not swallow the flag that follows it.
+ */
+function rawFlagValueAfter(args: string[], index: number): string | undefined {
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith("--")) return undefined;
+  return value;
+}
+
+/** Every value given for `flag`, in `--flag=value` and `--flag value` forms. */
+function rawFlagValues(args: string[], flag: string): string[] {
+  const prefix = `${flag}=`;
+  const values: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === flag) {
+      const value = rawFlagValueAfter(args, i);
+      if (value !== undefined) values.push(value);
+    } else if (arg.startsWith(prefix)) {
+      values.push(arg.slice(prefix.length));
+    }
+  }
+  return values;
+}
+
+/**
+ * One value for a flag that takes exactly one. Repeating it with the same
+ * value is harmless; different values mean the caller is confused about which
+ * credential they are minting, so that is fatal rather than last-wins.
+ */
+function scalarRawFlag(args: string[], flag: string): string | undefined {
+  const values = rawFlagValues(args, flag);
+  if (args.includes(flag) && values.length === 0) {
+    throw new FabricTokenError(
+      `${flag} requires a value: use ${flag}=<value> or ${flag} <value>.`,
+    );
+  }
+  const distinct = [...new Set(values)];
+  if (distinct.length > 1) {
+    throw new FabricTokenError(
+      `${flag} was given ${distinct.length} different values ` +
+        `(${distinct.join(", ")}): pass it once.`,
+    );
+  }
+  return distinct[0];
+}
+
+/** Mirrors the table-key pattern HashedApiKeyEntrySchema enforces on grants. */
+const TABLE_GRANT_NAME_PATTERN = /^[a-z0-9_./-]+$/;
+const TABLE_GRANT_VALUES = ["read", "write", "rw"] as const;
+
+function isTableGrant(value: string): value is TableGrant {
+  return (TABLE_GRANT_VALUES as readonly string[]).includes(value);
+}
+
+/**
+ * --table-grant=<table>=<grant>, repeatable. Refused before minting when the
+ * pair is malformed, the table name cannot be stored, the grant is not one of
+ * the closed three, or the same table is given two different grants.
+ */
+function resolveTableGrantFlags(
+  args: string[],
+): Record<string, TableGrant> | undefined {
+  const values = rawFlagValues(args, "--table-grant");
+  if (args.includes("--table-grant") && values.length === 0) {
+    throw new FabricTokenError(
+      "--table-grant requires a value: use --table-grant=<table>=<grant>.",
+    );
+  }
+  if (values.length === 0) return undefined;
+
+  const grants: Record<string, TableGrant> = {};
+  for (const raw of values) {
+    const separator = raw.indexOf("=");
+    if (separator <= 0 || separator === raw.length - 1) {
+      throw new FabricTokenError(
+        `Invalid --table-grant '${raw}': expected <table>=<grant>.`,
+      );
+    }
+    const table = raw.slice(0, separator).trim();
+    const grant = raw.slice(separator + 1).trim();
+    if (!TABLE_GRANT_NAME_PATTERN.test(table)) {
+      throw new FabricTokenError(
+        `Invalid --table-grant table '${table}': must match ` +
+          `${TABLE_GRANT_NAME_PATTERN}.`,
+      );
+    }
+    if (!isTableGrant(grant)) {
+      throw new FabricTokenError(
+        `Invalid --table-grant grant '${grant}' for table '${table}'. ` +
+          `Valid grants: ${TABLE_GRANT_VALUES.join(", ")}.`,
+      );
+    }
+    const existing = grants[table];
+    if (existing !== undefined && existing !== grant) {
+      throw new FabricTokenError(
+        `Conflicting --table-grant values for table '${table}': ` +
+          `'${existing}' and '${grant}'.`,
+      );
+    }
+    grants[table] = grant;
+  }
+  return grants;
+}
+
+/**
+ * Resolve the token expiry: absolute (--expires-at) or relative
+ * (--expires-in), never both, never in the past. `undefined` = no expiry,
+ * which keeps every pre-DF-2026-29 invocation byte-identical.
+ */
+function resolveExpiryFlag(
+  args: string[],
+  now: Date = new Date(),
+): string | undefined {
+  const absolute = scalarRawFlag(args, "--expires-at");
+  const relative = scalarRawFlag(args, "--expires-in");
+  if (absolute !== undefined && relative !== undefined) {
+    throw new FabricTokenError(
+      "Pass either --expires-at=<ISO> or --expires-in=<duration>, not both.",
+    );
+  }
+  let expiresAt: string | undefined;
+  if (absolute !== undefined) expiresAt = canonicalExpiresAt(absolute);
+  else if (relative !== undefined) expiresAt = expiresAtFromDuration(relative, now);
+  if (expiresAt !== undefined && Date.parse(expiresAt) <= now.getTime()) {
+    throw new FabricTokenError(
+      `Refusing to mint an already-expired token (expiry ${expiresAt}).`,
+    );
+  }
+  return expiresAt;
+}
+
 async function tokenCommand(args: string[]): Promise<void> {
   // Handle --help before minting anything (DB-GAP-034: --help must not
   // generate + persist a token — side-effect-free help like every other command)
@@ -2144,6 +2300,13 @@ async function tokenCommand(args: string[]): Promise<void> {
                           Absent = unrestricted (all namespaces).
     --role=<role>         Role grants — repeatable (admin, writer, analyst,
                           uploader). Absent = admin (backward compatible).
+    --table-grant=<t>=<g> Per-table grant — repeatable. <g> is read, write or rw
+                          (tables outside the map are refused with 403).
+    --expires-at=<ISO>    Absolute expiry (ISO-8601, e.g. 2026-12-31T00:00:00Z).
+    --expires-in=<dur>    Relative expiry (<number><s|m|h|d>, e.g. 30d, 12h).
+    --fabric-writer       Memory-fabric preset (DF-2026-29): role writer +
+                          fabric_mounts/fabric_receipts rw. Requires
+                          --namespace=<fabric-ns> and an expiry flag.
     --auth-file=<path>    Write the token to PATH instead of the default store
                           (env: DUCKBRAIN_AUTH_FILE). An explicit path that is
                           missing or unparseable is a fatal error — the token
@@ -2203,6 +2366,55 @@ async function tokenCommand(args: string[]): Promise<void> {
     }
   }
   const grantedRoles = roleGrants.length > 0 ? roleGrants : ["admin"];
+
+  // DF-2026-29: explicit per-table grants, token expiry, and the
+  // --fabric-writer preset. All of it is validated BEFORE the random token is
+  // generated and before the auth file is touched, so a refused invocation
+  // cannot leave a half-minted entry behind (the same fatal-before-mint
+  // contract as the unknown --role check above).
+  const fabricWriterRequested = args.includes("--fabric-writer");
+  let requestedTableGrants: Record<string, TableGrant> | undefined;
+  let requestedExpiresAt: string | undefined;
+  try {
+    requestedTableGrants = resolveTableGrantFlags(args);
+    requestedExpiresAt = resolveExpiryFlag(args);
+
+    if (fabricWriterRequested) {
+      // The preset IS the contract, so a caller who also passes the flags it
+      // sets is asking for two different credentials. Refuse instead of
+      // guessing which one they meant.
+      if (roleGrants.length > 0) {
+        throw new FabricTokenError(
+          `--fabric-writer already grants the '${FABRIC_WRITER_ROLE}' role: ` +
+            "drop --role.",
+        );
+      }
+      if (requestedTableGrants !== undefined) {
+        throw new FabricTokenError(
+          "--fabric-writer already applies the fabric table grants " +
+            `(${FABRIC_WRITER_TABLE_GRANT} on ` +
+            `${Object.keys(fabricWriterTableGrants()).join(", ")}): drop ` +
+            "--table-grant.",
+        );
+      }
+      if (namespaceGrants.length === 0) {
+        throw new FabricTokenError(
+          "--fabric-writer requires at least one --namespace=<fabric-ns>: " +
+            "the fabric writer contract is namespace-scoped.",
+        );
+      }
+      if (requestedExpiresAt === undefined) {
+        throw new FabricTokenError(
+          "--fabric-writer requires an expiry: pass --expires-at=<ISO> or " +
+            "--expires-in=<duration>.",
+        );
+      }
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
+  }
 
   // Generate secure random token
   const token = crypto.randomBytes(32).toString("hex");
@@ -2319,13 +2531,45 @@ async function tokenCommand(args: string[]): Promise<void> {
   if (!authConfig.apiKeys) {
     authConfig.apiKeys = [];
   }
-  const tokenEntry: any = {
-    keyHash: hashApiKey(token),
-    name: tokenName,
-    roles: grantedRoles,
-  };
-  if (namespaceGrants.length > 0) {
-    tokenEntry.namespaces = namespaceGrants;
+  // DF-2026-29: the preset builds (and validates) the whole fabric-writer
+  // contract through src/auth/fabric-token.ts; the explicit-flag path keeps the
+  // historical entry shape and only adds the fields the caller actually
+  // passed. Either way the entry is plain store JSON — no new role, no extra
+  // keys the auth schema would reject.
+  let tokenEntry: Record<string, unknown>;
+  try {
+    if (fabricWriterRequested) {
+      tokenEntry = {
+        // Spread into a plain store record: the builder returns the validated
+        // contract entry, and the store writes plain JSON either way.
+        ...buildFabricWriterTokenEntry({
+          keyHash: hashApiKey(token),
+          name: tokenName,
+          namespaces: namespaceGrants,
+          expiresAt: requestedExpiresAt as string,
+        }),
+      };
+    } else {
+      tokenEntry = {
+        keyHash: hashApiKey(token),
+        name: tokenName,
+        roles: grantedRoles,
+      };
+      if (namespaceGrants.length > 0) {
+        tokenEntry.namespaces = namespaceGrants;
+      }
+      if (requestedTableGrants !== undefined) {
+        tokenEntry.tableGrants = requestedTableGrants;
+      }
+      if (requestedExpiresAt !== undefined) {
+        tokenEntry.expiresAt = requestedExpiresAt;
+      }
+    }
+  } catch (error) {
+    // Still before the store is written: a refused entry mints nothing.
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
   }
   authConfig.apiKeys.push(tokenEntry);
 
@@ -2338,15 +2582,35 @@ async function tokenCommand(args: string[]): Promise<void> {
   // Write config
   fs.writeFileSync(authFilePath, JSON.stringify(authConfig, null, 2) + "\n");
 
+  const entryRoles = Array.isArray(tokenEntry.roles)
+    ? (tokenEntry.roles as string[])
+    : [];
   console.log("Generated API token:");
   console.log(token);
   console.log("");
-  console.log(`Roles: ${grantedRoles.join(", ")}`);
+  if (fabricWriterRequested) {
+    console.log(`Contract: ${FABRIC_WRITER_TOKEN_KIND}`);
+  }
+  console.log(`Roles: ${entryRoles.join(", ")}`);
   if (namespaceGrants.length > 0) {
     console.log(`Namespace grants: ${namespaceGrants.join(", ")}`);
     console.log("(requests to other namespaces will be rejected with 403)");
   } else {
     console.log("Namespace grants: all namespaces (unrestricted)");
+  }
+  const printedTableGrants = tokenEntry.tableGrants as
+    | Record<string, TableGrant>
+    | undefined;
+  if (printedTableGrants !== undefined) {
+    const rendered = Object.keys(printedTableGrants)
+      .sort()
+      .map((table) => `${table}=${printedTableGrants[table]}`)
+      .join(", ");
+    console.log(`Table grants: ${rendered}`);
+    console.log("(tables outside this map are rejected with 403 table_grant)");
+  }
+  if (typeof tokenEntry.expiresAt === "string") {
+    console.log(`Expires: ${tokenEntry.expiresAt}`);
   }
   console.log("");
   console.log("Use with HTTP requests:");
