@@ -433,6 +433,44 @@ function escapeRegExp(literal: string): string {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * REST-LIKE-WILDCARD-001 — PostgREST star translation for like/ilike patterns.
+ *
+ * PostgREST clients write the wildcard as `*` (`?name=like.*wid*`) because a
+ * literal `%` is awkward to URL-encode; a pattern written by a PostgREST
+ * client used to be taken verbatim by SQL LIKE, where `*` matches nothing.
+ * Translation rules, in one place:
+ *   - `*`  → SQL `%` (the PostgREST wildcard);
+ *   - `%`  → stays `%` (back-compat: the bare SQL form keeps working);
+ *   - `_`  → stays `_` (single-character wildcard, as before);
+ *   - `\` escapes the character after it: `\*`, `\%`, `\_` and `\\` are the
+ *     literal `*`, `%`, `_` and `\`; the predicates carry `ESCAPE '\'` so
+ *     DuckDB reads the backslash exactly this way;
+ *   - a trailing lone backslash has nothing to escape: it is emitted doubled
+ *     (`\\`) so a legacy pattern degrades to a literal backslash instead of a
+ *     LIKE escape error.
+ */
+export function postgrestLikePattern(operand: string): string {
+  let pattern = "";
+  let escaping = false;
+  for (const ch of operand) {
+    if (escaping) {
+      pattern += `\\${ch}`;
+      escaping = false;
+    } else if (ch === "\\") {
+      escaping = true;
+    } else if (ch === "*") {
+      pattern += "%";
+    } else {
+      pattern += ch;
+    }
+  }
+  if (escaping) {
+    pattern += "\\\\";
+  }
+  return pattern;
+}
+
 /** SQL builder result: the predicate plus the operands it bound. */
 interface Predicate {
   sql: string;
@@ -474,9 +512,26 @@ function sqlPredicate(
     case "lte":
       return { sql: `${id} <= ${ph}`, params: bound() };
     case "like":
-      return { sql: `${text} LIKE ${ph}`, params: bound() };
-    case "ilike":
-      return { sql: `${text} ILIKE ${ph}`, params: bound() };
+    case "ilike": {
+      // REST-LIKE-WILDCARD-001: a PostgREST client writes the multi-character
+      // wildcard `*` (`?name=like.*wid*`), which SQL LIKE does not understand —
+      // taken verbatim it matched zero rows. The pattern is translated here,
+      // once, for both the REST route and the MCP `table_select` tool (they
+      // share this predicate builder), and read back with the escape character
+      // the translation emits.
+      //
+      // The operand placeholder is VARCHAR, not the column's declared type: the
+      // column expression above is already CAST(... AS VARCHAR), so a pattern is
+      // text by definition — `?qty=like.*5*` on an int64 column used to bind a
+      // `?::BIGINT` placeholder and die on the cast instead of filtering.
+      const pattern =
+        operand === "null" || operand === "" ? null : postgrestLikePattern(operand);
+      const keyword = op === "like" ? "LIKE" : "ILIKE";
+      return {
+        sql: `${text} ${keyword} ?::VARCHAR ESCAPE '\\'`,
+        params: [pattern],
+      };
+    }
     case "is": {
       const value = operand.toLowerCase();
       if (!IS_OPERANDS.has(value)) {
