@@ -280,6 +280,10 @@ Authentication credentials can be stored in `~/.duckbrain/auth.json`:
 | `apiKeys` | For `apikey` auth | Array of key/name objects |
 | `apiKeys[].namespaces` | No | Per-token namespace grants (DB-GAP-031): when present, the token may only access these namespaces (403 otherwise); absent = unrestricted. Mint scoped tokens with `duckbrain token --namespace=<ns>[,<ns>...]` (repeatable). |
 | `apiKeys[].roles` | No | Per-token role grants (SUPA-4): one or more of `admin`, `writer`, `analyst`, `uploader`; a multi-role token holds the union of its roles' grants and `admin` bypasses per-table grants. Absent = admin-equivalent (backward compatible). Mint with `duckbrain token --role=<role>` (repeatable; `--role=<r>` and `--role <r>` both accepted). |
+| `apiKeys[].keyHash` | No | The credential itself, stored only as `$sha256$<64 hex>` by every minting surface (AUTH-TOKEN-MINT-001). A legacy plaintext `key` is still accepted and is rewritten as a digest on the next load; the plaintext is never printed again. |
+| `apiKeys[].tableGrants` | No | Per-token table grants (AUTH-TOKEN-MINT-001): `{"<table>": "read" \| "write" \| "rw"}`. A `read` grant reads and is refused on writes with `403` + `"reason": "table_grant"`; a `write` grant is the mirror. The tables must be **declared** in the namespace — `duckbrain token create --table-grant=<table>=<op>` validates them at mint so a typo cannot produce a token that only fails at runtime. |
+| `apiKeys[].expiresAt` | No | ISO-8601 expiry (AUTH-TOKEN-MINT-001): once passed, every request from that token is refused with `TOKEN_EXPIRED`. Mint with `--expires-at=<iso>` or `--expires-in=<30m\|12h\|7d>`. |
+| `apiKeys[].sql` | No | Per-token raw-SQL policy `{"read": bool, "write": bool}` (AUTH-TOKEN-MINT-001). It can only NARROW what the role already allows: mint with `--sql-scope=<read\|write\|rw\|none>`. |
 
 ### Alternate Auth Store Path (`--auth-file`, DB-GAP-043)
 
@@ -300,10 +304,12 @@ refuses to start (exit non-zero). With no override, behavior is unchanged.
 The override is runtime-only and is never written back into any file
 (same philosophy as `DUCKBRAIN_CONFIG_PATH`). `duckbrain token` resolves the
 same override when minting — `--auth-file` flag > `DUCKBRAIN_AUTH_FILE` env >
-the default `~/.duckbrain/auth.json` (DOGFOOD-026). An explicit `--auth-file`
-that is missing or unparseable is a fatal error, so a minted token is never
-silently written to the production store; the env form is created on first
-mint.
+the default `~/.duckbrain/auth.json` (DOGFOOD-026). The override is only ever a
+write target when it was named explicitly, so a minted token is never silently
+written to the production store; an override that does not exist yet is created
+as an empty store on first mint (DF-0925-06), and an existing but unparseable
+one is a fatal error. The `duckbrain http` serve path is stricter: it refuses
+to start when its `--auth-file` is missing.
 
 ### Author Stamping
 

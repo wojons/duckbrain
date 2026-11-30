@@ -32,7 +32,7 @@ work for most flags).
 | `duckbrain push` | Push changes to a namespace's remote |
 | `duckbrain remote` | Configure a namespace's git remote (`add` / `remove`) |
 | `duckbrain status` | Show system status |
-| `duckbrain token` | Generate an API token for HTTP authentication |
+| `duckbrain token` | Mint, list and revoke API tokens (`create` / `list` / `revoke`) |
 | `duckbrain ssh-test` | Test SSH tunnel setup |
 | `duckbrain ssh-connect` | Connect to remote DuckBrain via SSH tunnel |
 | `duckbrain servers` | Manage server connections (`list` / `add` / `remove`) |
@@ -569,26 +569,52 @@ duckbrain servers list
 ## `duckbrain token`
 
 ```
-duckbrain token [--name=<name>] [--namespace=<ns>[,<ns>...]] [--role=<role>] [--auth-file=<path>]
+duckbrain token [create|list|revoke] [...]
+duckbrain token create --name=<name> [--namespace=<ns>[,<ns>...]] [--role=<role>]
+                       [--table-grant=<table>=<read|write|rw>]... [--expires-at=<iso>]
+                       [--expires-in=<30m|12h|7d>] [--sql-scope=<read|write|rw|none>]
+                       [--replace] [--json] [--auth-file=<path>]
+duckbrain token list   [--auth-file=<path>] [--json]
+duckbrain token revoke <name> [--auth-file=<path>]
 ```
 
-Generates an API token for `--auth=apikey` HTTP mode and writes it to
-`~/.duckbrain/auth.json` (or `--auth-file=PATH`). Grants are optional:
-`--namespace` restricts the token to listed namespaces (repeatable and/or
-comma-separated; absent = unrestricted), `--role` picks a role (`admin`,
-`writer`, `analyst`, `uploader`; absent = `admin` for backward
-compatibility), and `--name` is a human-readable label that doubles as the
-author identity. TOKEN-NAME-001: a bare `--name` without a value, or a name
-that is a reserved literal (`true`/`false`/`null`/`undefined`), is refused
-with exit code 2 rather than minting an ambiguous credential. An explicit
-`--auth-file` path that is missing or unparseable is a fatal error — the
-token is never silently written to the production store.
+Mints, lists and revokes API tokens for `--auth=apikey` HTTP mode, writing to
+`~/.duckbrain/auth.json` (or `--auth-file=PATH`). Only the SHA-256 digest is
+stored; the secret is printed exactly once, at mint time. Bare
+`duckbrain token …` is the same command as `token create`, so existing
+invocations keep working.
 
-**Safety:** creates credentials; the token value is written to the auth
-store (print carefully).
+Grants are optional and additive:
+
+| Flag | Meaning |
+|------|---------|
+| `--namespace=<ns>` | Restrict to the listed namespaces (repeatable and/or comma-separated; absent = unrestricted). |
+| `--role=<role>` | `admin`, `writer`, `analyst`, `uploader` (absent = `admin` for backward compatibility). |
+| `--table-grant=<table>=<op>` | Per-table grant, repeatable. `<op>` is `read`, `write` or `rw`. Every table must be **declared** in the namespace — a typo is fatal, so a token that would 403 at runtime is refused at mint time. |
+| `--expires-at=<iso>` / `--expires-in=<30m\|12h\|7d>` | Expiry; an expired token is refused with `TOKEN_EXPIRED`. |
+| `--sql-scope=<read\|write\|rw\|none>` | Narrows the role's raw-SQL policy. It can only restrict, never widen: a `writer` with `--sql-scope=read` has read-only SQL, `none` disables raw SQL entirely. |
+| `--replace` | Rotate an existing token of the same name. Without it a duplicate name is fatal rather than silently re-minted. |
+| `--json` | One machine-readable line (mint: `{token, tokenFile, …summary}`; list: `{tokens:[…]}`). |
+
+`--name` is a human-readable label that doubles as the author identity.
+TOKEN-NAME-001: a bare `--name` without a value, or a name that is a reserved
+literal (`true`/`false`/`null`/`undefined`), is refused with exit code 2 rather
+than minting an ambiguous credential. An explicit `--auth-file` path that is
+missing or unparseable is a fatal error — the token is never silently written
+to the production store. Secrets and digests are never printed by `list` or
+`revoke`.
+
+**Safety:** creates and rotates credentials. The same contract is available
+over HTTP (`POST|GET|DELETE /api/admin/tokens`, admin-only, audited) and as the
+`token_create` / `token_list` / `token_revoke` MCP tools — see
+[HTTP API](../api/http-api.md) and [MCP tools](../api/mcp-tools.md).
 
 ```bash
-duckbrain token --name=cron-agent --namespace=hermes-telemetry --role=writer
+# least privilege: may read cards, nothing else, and expires in 7 days
+duckbrain token create --name=taskboard-reader --namespace=taskboard \
+  --role=writer --table-grant=cards=read --expires-in=7d
+duckbrain token list
+duckbrain token revoke taskboard-reader
 ```
 
 ## `duckbrain ssh-test` / `duckbrain ssh-connect`

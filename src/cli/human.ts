@@ -54,7 +54,18 @@ import {
 } from "../ssh/client";
 import { createTunnel, listTunnels } from "../ssh/tunnel";
 import { resolveAuthStorePath } from "./http";
-import { hashApiKey } from "../auth/storeSchema";
+import { hashApiKey, writeAuthStoreFile } from "../auth/storeSchema";
+// AUTH-TOKEN-MINT-001: shared mint/list/revoke contract (also used by the HTTP
+// route and the MCP tools) — no second code path for grants or validation.
+import {
+  SQL_SCOPE_GRANTS,
+  TokenAdminError,
+  listTokensInFile,
+  revokeTokenInFile,
+  sqlPolicyFromScope,
+  summarizeEntry,
+  validateGrantTargets,
+} from "../auth/tokenAdmin";
 import {
   FABRIC_WRITER_ROLE,
   FABRIC_WRITER_TABLE_GRANT,
@@ -2311,9 +2322,16 @@ async function tokenCommand(args: string[]): Promise<void> {
   // generate + persist a token — side-effect-free help like every other command)
   if (args.includes("--help") || args.includes("-h")) {
     console.log(
-      `Usage: duckbrain token [--name=<token-name>] [--namespace=<ns>[,<ns>...]] [--auth-file=<path>]
+      `Usage: duckbrain token [create] [--name=<token-name>] [--namespace=<ns>[,<ns>...]] [--auth-file=<path>]
+       duckbrain token list   [--auth-file=<path>] [--json]
+       duckbrain token revoke <name> [--auth-file=<path>]
 
-  Generate an API token for HTTP authentication (--auth=apikey).
+  Generate (or list/revoke) an API token for HTTP authentication (--auth=apikey).
+
+  Verbs:
+    create (default)      Mint a token. Bare \`duckbrain token ...\` is the same.
+    list                  Print every token with its scope. Never prints secrets.
+    revoke <name>         Remove a token by name.
 
   Options:
     --name=<name>         Human-readable token name (also the author identity)
@@ -2322,9 +2340,16 @@ async function tokenCommand(args: string[]): Promise<void> {
     --role=<role>         Role grants — repeatable (admin, writer, analyst,
                           uploader). Absent = admin (backward compatible).
     --table-grant=<t>=<g> Per-table grant — repeatable. <g> is read, write or rw
-                          (tables outside the map are refused with 403).
+                          (tables outside the map are refused with 403). Every
+                          target must be a DECLARED table of the token's
+                          namespace(s): a typo is refused at mint.
+    --sql-scope=<scope>   SQL policy: read, write, rw or none. The role still
+                          has to carry sql.<direction>; this can only narrow it.
     --expires-at=<ISO>    Absolute expiry (ISO-8601, e.g. 2026-12-31T00:00:00Z).
     --expires-in=<dur>    Relative expiry (<number><s|m|h|d>, e.g. 30d, 12h).
+    --replace             Rotate an existing token with the same name instead of
+                          refusing the duplicate.
+    --json                Print the mint result as one JSON line (token + scope).
     --fabric-writer       Memory-fabric preset (DF-2026-29): role writer +
                           fabric_mounts/fabric_receipts/fabric_records rw.
                           Requires --namespace=<fabric-ns> and an expiry flag.
@@ -2334,9 +2359,38 @@ async function tokenCommand(args: string[]): Promise<void> {
                           is never silently written to the production store.
 
   The token is printed once and saved to the resolved auth store (default:
-  ~/.duckbrain/auth.json; override with --auth-file or DUCKBRAIN_AUTH_FILE).`,
+  ~/.duckbrain/auth.json; override with --auth-file or DUCKBRAIN_AUTH_FILE).
+  The same mint contract is served over HTTP at POST /api/admin/tokens and as
+  the MCP tools token_create / token_list / token_revoke.`,
     );
     return;
+  }
+
+  // AUTH-TOKEN-MINT-001: `token create|list|revoke`. A leading positional word
+  // selects the verb; a bare `duckbrain token ...` keeps minting (every
+  // existing caller and script keeps working). The verb is stripped so the
+  // rest of this function only ever sees mint flags.
+  //
+  // This is a `switch` on purpose: `src/surface/capabilities.ts` reads these
+  // `case` labels to prove each sub-verb is documented, so an `if`-chain would
+  // hide the verbs from the parity gate (SURFACE-PARITY-001).
+  const leadingWord = args[0] ?? "";
+  switch (leadingWord) {
+    case "list": {
+      await tokenListCommand(args.slice(1));
+      return;
+    }
+    case "revoke": {
+      await tokenRevokeCommand(args.slice(1));
+      return;
+    }
+    case "create": {
+      args = args.slice(1);
+      break;
+    }
+    default: {
+      break;
+    }
   }
   const { flags } = parseArgs(args);
   const crypto = await import("crypto");
@@ -2396,9 +2450,33 @@ async function tokenCommand(args: string[]): Promise<void> {
   const fabricWriterRequested = args.includes("--fabric-writer");
   let requestedTableGrants: Record<string, TableGrant> | undefined;
   let requestedExpiresAt: string | undefined;
+  let requestedSqlScope: string | undefined;
+  let requestedSql: ReturnType<typeof sqlPolicyFromScope> | undefined;
   try {
     requestedTableGrants = resolveTableGrantFlags(args);
     requestedExpiresAt = resolveExpiryFlag(args);
+    requestedSqlScope = scalarRawFlag(args, "--sql-scope");
+    if (requestedSqlScope !== undefined) {
+      // Name the FLAG here: the core's message is shared with HTTP/MCP, where
+      // there is no `--sql-scope`, so the CLI states its own spelling.
+      if (!SQL_SCOPE_GRANTS.includes(requestedSqlScope as never)) {
+        throw new TokenAdminError(
+          `Invalid --sql-scope '${requestedSqlScope}'. Valid scopes: ` +
+            `${SQL_SCOPE_GRANTS.join(", ")}.`,
+          "INVALID_REQUEST",
+        );
+      }
+      requestedSql = sqlPolicyFromScope(requestedSqlScope);
+    }
+    // AC1: a per-table grant is a promise about a REAL table. Validate every
+    // target against the namespace's declared tables before the secret exists,
+    // so a typo fails at mint instead of silently 403ing the demo at runtime.
+    if (requestedTableGrants !== undefined) {
+      validateGrantTargets(
+        requestedTableGrants,
+        namespaceGrants.length > 0 ? namespaceGrants : undefined,
+      );
+    }
 
     if (fabricWriterRequested) {
       // The preset IS the contract, so a caller who also passes the flags it
@@ -2552,6 +2630,23 @@ async function tokenCommand(args: string[]): Promise<void> {
   if (!authConfig.apiKeys) {
     authConfig.apiKeys = [];
   }
+
+  // AUTH-TOKEN-MINT-001: a duplicate name is two credentials answering to one
+  // identity — the exact attribution hole TOKEN-NAME-001 was about. Refuse it
+  // unless the caller explicitly asks to rotate (`--replace`).
+  const replaceRequested = args.includes("--replace");
+  const existingIndex = (authConfig.apiKeys as Array<{ name?: string }>).findIndex(
+    (entry) => entry?.name === tokenName,
+  );
+  if (existingIndex >= 0 && !replaceRequested) {
+    console.error(
+      `A token named ${JSON.stringify(tokenName)} already exists in ` +
+        `${authFilePath}. Pass --replace to rotate it, or name this one ` +
+        "differently (AUTH-TOKEN-MINT-001).",
+    );
+    process.exitCode = 1;
+    return;
+  }
   // DF-2026-29: the preset builds (and validates) the whole fabric-writer
   // contract through src/auth/fabric-token.ts; the explicit-flag path keeps the
   // historical entry shape and only adds the fields the caller actually
@@ -2585,6 +2680,9 @@ async function tokenCommand(args: string[]): Promise<void> {
       if (requestedExpiresAt !== undefined) {
         tokenEntry.expiresAt = requestedExpiresAt;
       }
+      if (requestedSql !== undefined) {
+        tokenEntry.sql = requestedSql;
+      }
     }
   } catch (error) {
     // Still before the store is written: a refused entry mints nothing.
@@ -2592,7 +2690,11 @@ async function tokenCommand(args: string[]): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  authConfig.apiKeys.push(tokenEntry);
+  if (existingIndex >= 0) {
+    authConfig.apiKeys[existingIndex] = tokenEntry;
+  } else {
+    authConfig.apiKeys.push(tokenEntry);
+  }
 
   // Ensure directory exists
   const authDir = path.dirname(authFilePath);
@@ -2600,8 +2702,34 @@ async function tokenCommand(args: string[]): Promise<void> {
     fs.mkdirSync(authDir, { recursive: true });
   }
 
-  // Write config
-  fs.writeFileSync(authFilePath, JSON.stringify(authConfig, null, 2) + "\n");
+  // Write config through the shared validated atomic write, so the CLI, the
+  // HTTP route and the MCP tools all produce a store the daemon can parse on
+  // reload (same bytes, same fsync, same schema check).
+  try {
+    writeAuthStoreFile(authFilePath, authConfig);
+  } catch (error) {
+    console.error(
+      `Could not write ${authFilePath}: ` +
+        `${error instanceof Error ? error.message : String(error)}. ` +
+        "No token was minted.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  // --json prints exactly one machine-readable line (the secret included,
+  // once) so a script can mint a least-privilege token without scraping the
+  // human-readable block below.
+  if (args.includes("--json")) {
+    console.log(
+      JSON.stringify({
+        token,
+        tokenFile: authFilePath,
+        ...summarizeEntry(tokenEntry as never),
+      }),
+    );
+    return;
+  }
 
   const entryRoles = Array.isArray(tokenEntry.roles)
     ? (tokenEntry.roles as string[])
@@ -2638,6 +2766,116 @@ async function tokenCommand(args: string[]): Promise<void> {
   console.log(`  curl -H "X-API-Key: ${token}" http://localhost:3000/health`);
   console.log("");
   console.log(`Token saved to ${authFilePath}`);
+}
+
+/**
+ * The `--auth-file` value from raw args (both `--auth-file=<path>` and
+ * `--auth-file <path>`), or undefined. Same precedence contract as the mint
+ * path: explicit flag > DUCKBRAIN_AUTH_FILE > production default.
+ */
+function rawAuthFileFlag(args: string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--auth-file") return args[i + 1];
+    if (arg.startsWith("--auth-file=")) return arg.slice("--auth-file=".length);
+  }
+  return undefined;
+}
+
+/**
+ * `duckbrain token list` — every token in the store with its scope, never a
+ * secret or a digest (AUTH-TOKEN-MINT-001).
+ */
+async function tokenListCommand(args: string[]): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(
+      "Usage: duckbrain token list [--auth-file=<path>] [--json]\n\n" +
+        "Prints every token name with its roles, namespaces, table grants, SQL\n" +
+        "scope and expiry. Secrets are never printed (only the digest is stored).",
+    );
+    return;
+  }
+  const { authFilePath } = resolveAuthStorePath(rawAuthFileFlag(args));
+  let tokens: ReturnType<typeof listTokensInFile>;
+  try {
+    tokens = listTokensInFile(authFilePath);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+    return;
+  }
+  if (args.includes("--json")) {
+    console.log(JSON.stringify({ tokenFile: authFilePath, tokens }));
+    return;
+  }
+  if (tokens.length === 0) {
+    console.log(`No tokens in ${authFilePath}.`);
+    return;
+  }
+  console.log(`${tokens.length} token(s) in ${authFilePath}:`);
+  for (const token of tokens) {
+    const parts = [`roles=${token.roles.join(",") || "-"}`];
+    parts.push(
+      token.namespaces && token.namespaces.length > 0
+        ? `namespaces=${token.namespaces.join(",")}`
+        : "namespaces=all",
+    );
+    if (token.tableGrants) {
+      const grants = Object.keys(token.tableGrants)
+        .sort()
+        .map((table) => `${table}=${token.tableGrants![table]}`)
+        .join(",");
+      parts.push(`tableGrants=${grants}`);
+    }
+    if (token.sql) {
+      const sql = Object.keys(token.sql)
+        .sort()
+        .map((key) => `${key}=${token.sql![key as keyof typeof token.sql]}`)
+        .join(",");
+      parts.push(`sql=${sql}`);
+    }
+    if (token.expiresAt) {
+      const expired = Date.parse(token.expiresAt) <= Date.now();
+      parts.push(`expiresAt=${token.expiresAt}${expired ? " (EXPIRED)" : ""}`);
+    }
+    if (token.legacy) parts.push("legacy=plaintext");
+    console.log(`  ${token.name}: ${parts.join(" ")}`);
+  }
+}
+
+/**
+ * `duckbrain token revoke <name>` — remove a token by name from the store the
+ * daemon reads, which takes effect on its next reload (AUTH-TOKEN-MINT-001).
+ */
+async function tokenRevokeCommand(args: string[]): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(
+      "Usage: duckbrain token revoke <name> [--auth-file=<path>]\n\n" +
+        "Removes the named token. A scoped daemon (or the next `duckbrain serve`)\n" +
+        "stops accepting it on its next auth-store reload — no restart required.",
+    );
+    return;
+  }
+  const name = args.find((arg) => !arg.startsWith("-") && arg !== "revoke");
+  if (!name) {
+    console.error(
+      "Usage: duckbrain token revoke <name> [--auth-file=<path>] — a name is required.",
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const { authFilePath } = resolveAuthStorePath(rawAuthFileFlag(args));
+  try {
+    const revoked = revokeTokenInFile(authFilePath, name);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify({ revoked, tokenFile: authFilePath }));
+      return;
+    }
+    console.log(`Revoked token ${revoked.name} from ${authFilePath}.`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }
 
 /**

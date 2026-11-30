@@ -33,13 +33,31 @@ Then open <http://127.0.0.1:8787>.
 ![The board, served by DuckBrain](docs/screenshot.png)
 
 `start.sh` is the whole setup. It creates a scratch state directory
-(`${TMPDIR:-/tmp}/duckbrain-taskboard` by default), writes a scratch credential
-store, declares the three tables, starts a DuckBrain daemon on **:28777** with
-`DUCKBRAIN_NAMESPACES_PATH` pointed at that scratch directory, and serves the UI
-on **:8787**. It never touches the production daemon on :3000, `~/.duckbrain`,
-or a real namespace directory.
+(`${TMPDIR:-/tmp}/duckbrain-taskboard` by default), **mints** both credentials
+instead of hand-writing them (see below), declares the three tables, starts a
+DuckBrain daemon on **:28777** with `DUCKBRAIN_NAMESPACES_PATH` pointed at that
+scratch directory, proves the read/write split against the running daemon, and
+serves the UI on **:8787**. It never touches the production daemon on :3000,
+`~/.duckbrain`, or a real namespace directory.
 
 Override with `DUCKBRAIN_PORT`, `TASKBOARD_PORT`, `TASKBOARD_STATE`.
+
+### Where the demo's tokens come from
+
+There is no hand-written `auth.json` in this demo, and no well-known demo
+secret. Both tokens are minted through supported surfaces
+(AUTH-TOKEN-MINT-001):
+
+| token | minted by | why that surface |
+| --- | --- | --- |
+| `taskboard-admin` (`admin`) | `duckbrain token create --name=taskboard-admin --role=admin --namespace=taskboard --auth-file=…` | no daemon exists yet to authenticate a mint against |
+| `taskboard-reader` (`writer` + `tableGrants {boards,columns,cards}=read`) | `POST /api/admin/tokens` on the running daemon | the admin-only HTTP surface a real deployment uses, and a live proof that a minted grant is enforced with no restart |
+
+The tables are declared *before* minting on purpose: every grant target is
+validated against the namespace's declared tables, so a typo (say
+`cards=raed`) fails the bootstrap instead of minting a token that 403s later.
+The generated secrets are written to `$TASKBOARD_STATE/demo-keys.env` (mode
+600) and printed by nothing else.
 
 What to try:
 

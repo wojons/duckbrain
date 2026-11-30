@@ -16,6 +16,8 @@ import { rememberToolDef } from "./tools/remember";
 import { forgetToolDef } from "./tools/forget";
 import { squashToolDef, compactionStatsToolDef } from "./tools/squash";
 import { tableToolDefs } from "./tools/tables";
+// AUTH-TOKEN-MINT-001: token administration tools (mint/list/revoke).
+import { tokenToolDefs } from "./tools/token";
 import { searchTool, searchToolMetadata } from "./tools/search";
 import {
   enforceNamespaceScope,
@@ -245,6 +247,20 @@ export function registerTools(): void {
     );
   }
 
+  // AUTH-TOKEN-MINT-001: token administration (admin-only; refusals are
+  // audited with the same `role` reason the REST gate uses).
+  for (const def of tokenToolDefs) {
+    server.registerTool(
+      def.name,
+      {
+        title: def.title,
+        description: def.description,
+        inputSchema: def.inputSchema,
+      },
+      wrapHandler(def.handler as (input: any) => Promise<any>),
+    );
+  }
+
   // RETR-001 keyword search had a metadata def but was never registered, so
   // the MCP surface lacked the offline keyword path entirely. Registration
   // adds the namespace/table-independent grant check the REST route performs
@@ -373,6 +389,10 @@ function registerCustomToolsOnServer(manager: CustomRuntimeManager): void {
       "delete_namespace",
       "server_status",
       "server_http_start",
+      // AUTH-TOKEN-MINT-001: a custom tool must never shadow token admin.
+      "token_create",
+      "token_list",
+      "token_revoke",
     ]),
   );
 }

@@ -16,3 +16,9 @@ export { createRealtimeRoutes, REALTIME_ROUTE_PATH } from "./realtime";
 export { createReadsRoutes } from "./reads";
 // DF-2026-28: Memory Fabric route family (/api/fabric/v1/*)
 export { createFabricRoutes, fabricVersionGuard } from "./fabric";
+// AUTH-TOKEN-MINT-001: admin-only API token management (/api/admin/tokens)
+export {
+  createAdminTokenRoutes,
+  type AdminTokenRoutesOptions,
+  type WritableTokenStore,
+} from "./adminTokens";

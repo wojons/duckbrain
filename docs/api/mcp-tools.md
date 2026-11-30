@@ -66,6 +66,27 @@ the same message and machine-readable code the REST path returns (for example
 appended to the namespace audit ledger with the same reason token
 (`table_grant`, `role`, `namespace_scope`, `sql_flag`).
 
+### Token administration (AUTH-TOKEN-MINT-001)
+
+Three tools manage API tokens from an agent session. They share one
+implementation (`src/auth/tokenAdmin.ts`) with the CLI (`duckbrain token
+create|list|revoke`) and the admin REST router, so a grant accepted by one
+surface is byte-identical to a grant accepted by the others; the mint validates
+every table grant against the namespace's DECLARED tables, so a typo is refused
+instead of minting a token that 403s later.
+
+| Tool | Shared implementation | REST equivalent |
+| --- | --- | --- |
+| `token_create` | `src/auth/tokenAdmin.ts` (`mintTokenInStore` / `buildApiKeyEntry`) | `POST /api/admin/tokens` |
+| `token_list` | `src/auth/tokenAdmin.ts` (`listTokensInFile`) | `GET /api/admin/tokens` |
+| `token_revoke` | `src/auth/tokenAdmin.ts` (`revokeTokenInFile`) | `DELETE /api/admin/tokens/:name` |
+
+All three require the `admin` role, are audited to the token ledger
+(`<namespacesPath>/.duckbrain-audit/tokens.jsonl`, which records the token NAME
+and never the secret), and `token_create` returns the secret exactly once —
+list/revoke never carry it. The `token_*` names are reserved: a custom tool
+cannot shadow them.
+
 ### `tables_declare`
 
 ```json

@@ -1735,6 +1735,41 @@ default**, and `confirm: true` required alongside `dryRun: false`. Every run
 writes one lifecycle-ledger line. `GET /api/compaction/stats` is unchanged and
 stays available to namespace-granted readers.
 
+### Token administration — `POST|GET|DELETE /api/admin/tokens` (AUTH-TOKEN-MINT-001)
+
+The only way to get a principal with a narrow `tableGrants` map used to be
+hand-editing `auth.json`; the shipped `examples/taskboard` demo did exactly
+that. These routes make minting a supported, auditable operation. All three
+require the **admin** role (`requireRole("admin")`, the same gate as
+`/api/compaction/squash`), validate the request exactly like the CLI does
+(`src/auth/tokenAdmin.ts` is the one implementation), and audit every call to
+`<namespacesPath>/.duckbrain-audit/tokens.jsonl` — which records the token's
+**name**, never its secret.
+
+| Route | Body / path | Answers |
+|-------|-------------|---------|
+| `POST /api/admin/tokens` | `{ name, namespaces?, roles?, tableGrants?, expiresAt?, expiresIn?, sql?, replace? }` | `201` with the summary **and the secret, exactly once** — it is stored only as `$sha256$…` |
+| `GET /api/admin/tokens` | — | `{ tokens: [...] }` summaries; no secret, no digest |
+| `DELETE /api/admin/tokens/:name` | path | `{ revoked: name }`, `404` when unknown |
+| `GET /api/admin/tokens/schema` | — | roles, table-grant values, sql scopes and the CLI flag synopsis |
+
+`tableGrants` values are `read`, `write` or `rw`, and every key must be a
+**declared** table of the named namespace(s): `cards=raed` is a `400`
+(`UNDECLARED_TABLE`), not a token that 403s at runtime. Omitted `namespaces`
+means unrestricted; omitted `roles` means `admin` (the CLI's back-compatible
+default). A duplicate name is `409` unless `replace: true`, which rotates in
+place. `sql` narrows — never widens — what the role already grants.
+
+A mint is live on the next request: the route writes through the daemon's
+`FileAuthStore`, which swaps the snapshot and fires the reload listeners, so no
+restart is needed. Refusals on the data plane carry the machine-readable
+`reason` the audit ledger uses — `role`, `table_grant`, `namespace_scope`,
+`sql_flag`, `sql_cap`, `expired`, `row_policy` — for example:
+
+```json
+{"error":"Forbidden: principal 'taskboard-reader' has no write grant for table 'cards'","code":"FORBIDDEN","reason":"table_grant"}
+```
+
 ### Object store — `s3` verbs (SURFACE-S3-001)
 
 `duckbrain s3 status|sync|clear|ghosts` used to be shell-only, so a remote

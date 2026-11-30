@@ -36,7 +36,7 @@ import {
 import type { AuthPrincipal, DenialAuditor } from "../auth/middleware.js";
 import { FileAuthStore, matchApiKey } from "../auth/storeSchema.js";
 import { authorizeTableAccess } from "../auth/roles.js";
-import { createDenialAuditor } from "../serialization/audit.js";
+import { createDenialAuditor, createTokenAuditor } from "../serialization/audit.js";
 import { setSerializerAuthorizationHook } from "../serialization/namespaceWriter.js";
 import { resolveNamespacesPath, ConfigFileError } from "../config/index.js";
 import {
@@ -57,6 +57,11 @@ import { createKeyRoutes } from "../http/routes/keys.js";
 import { createNamespaceRoutes } from "../http/routes/namespaces.js";
 import { createEventsRoutes } from "../http/routes/events.js";
 import { createCompactionRoutes } from "../http/routes/compaction.js";
+// AUTH-TOKEN-MINT-001: admin-only API token management (mint/list/revoke).
+import {
+  createAdminTokenRoutes,
+  type WritableTokenStore,
+} from "../http/routes/adminTokens.js";
 // SURFACE-HTTP-OPS-001: the operations half of the surface (prune, s3 status,
 // consolidate) — admin-only, dry-run by default where destructive.
 import { createOpsRoutes } from "../http/routes/ops.js";
@@ -810,6 +815,18 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
     }
   }
   authConfig.auditDenial ??= createDenialAuditor(namespacesPath);
+
+  // AUTH-TOKEN-MINT-001: the token-admin router writes through the SAME store
+  // instance authMiddleware authenticates with. When the server holds a
+  // FileAuthStore, its `.file` is the only path this route may ever write — in
+  // particular it must NEVER fall back to `resolveAuthStorePath()`'s production
+  // default, because an embedded/scratch daemon that did not open that file has
+  // no business rewriting it (DB-GAP-041: a judge incident wiped 13 production
+  // tokens that way).
+  const authFileForTokens = (): string | undefined => {
+    const store = authConfig.store as { file?: unknown } | undefined;
+    return store && typeof store.file === "string" ? store.file : undefined;
+  };
   setSerializerAuthorizationHook((request) =>
     authorizeTableAccess(request.principal, request.ns, request.table, "write"),
   );
@@ -899,6 +916,18 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   app.use("/api/namespaces", createNamespaceRoutes);
   app.use("/api/events", createEventsRoutes);
   app.use("/api/compaction", createCompactionRoutes);
+  // AUTH-TOKEN-MINT-001: admin-only token management. The store instance is
+  // the one authMiddleware authenticates with, so a mint is live immediately;
+  // every row is audited to `.duckbrain-audit/tokens.jsonl`.
+  app.use(
+    "/api/admin/tokens",
+    createAdminTokenRoutes({
+      store: authConfig.store as WritableTokenStore | undefined,
+      authFile: authFileForTokens(),
+      namespacesPath,
+      audit: createTokenAuditor(namespacesPath),
+    }),
+  );
   app.use("/api/ops", createOpsRoutes);
   // SURFACE-S3-001: object-store verbs under the namespace they touch, so the
   // namespace grant is graded on the same value the handler acts on.
