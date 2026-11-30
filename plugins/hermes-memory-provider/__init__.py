@@ -8,6 +8,7 @@ from the injected MEMORY.md and the ledger was write-only in practice
 This provider makes the ledger an automatic channel:
 
   * prefetch()      — a bounded recall pack for the upcoming turn
+  * on_turn_start() — derives the pack budget from the turn's remaining tokens
   * on_pre_compress() — the pack survives context compaction instead of being
                         discarded with the transcript
   * system_prompt_block() — one line so the model knows the ledger is live
@@ -17,9 +18,10 @@ Design rules, all deliberate:
     A dead or slow DuckBrain must never block or break a turn.
   * NO WRITES. Durable writes belong to the foreman/cron sync, not to chat
     turns; a per-turn writer is what produced 16k junk namespaces.
-  * BOUNDED. The pack is capped at PACK_BUDGET chars with a prefix guarantee,
-    mirroring the oh-my-hermes lesson that a pack which spills its cap silently
-    loses the middle records.
+  * BOUNDED. The pack uses at most 10% of the estimated remaining context,
+    clamped to BUDGET_FLOOR/BUDGET_CEILING (defaults 300/2000 chars, runtime
+    overrides DUCKBRAIN_BUDGET_FLOOR/DUCKBRAIN_BUDGET_CEILING), with a prefix
+    guarantee. A pack which spills its cap silently loses the middle records.
   * NO NEW TOOLS. The duckbrain MCP server already exposes the tool surface.
 """
 
@@ -113,7 +115,24 @@ DEFAULT_NAMESPACE = os.environ.get("DUCKBRAIN_NAMESPACE", "hermes-memory")
 HTTP_TIMEOUT = float(os.environ.get("DUCKBRAIN_TIMEOUT", "6.0"))
 PACK_BUDGET = int(os.environ.get("DUCKBRAIN_PACK_BUDGET", "1200"))
 RECORDS = int(os.environ.get("DUCKBRAIN_RECORDS", "6"))
+BUDGET_FLOOR = 300
+BUDGET_CEILING = 2000
 CACHE_TTL = float(os.environ.get("DUCKBRAIN_CACHE_TTL", "90"))
+
+
+def _budget_bounds() -> tuple:
+    """Resolve limits at call time so runtime env overrides take effect."""
+    return (
+        int(os.environ.get("DUCKBRAIN_BUDGET_FLOOR", str(BUDGET_FLOOR))),
+        int(os.environ.get("DUCKBRAIN_BUDGET_CEILING", str(BUDGET_CEILING))),
+    )
+
+
+def _budget_for_remaining_tokens(remaining_tokens: int) -> int:
+    """Use at most 10% of the estimated remaining chars, always clamped."""
+    floor, ceiling = _budget_bounds()
+    derived = remaining_tokens * 4 // 10
+    return max(floor, min(ceiling, derived))
 
 
 def _find_token() -> Optional[str]:
@@ -248,6 +267,7 @@ class DuckBrainMemoryProvider(MemoryProvider):
         self._fail_count = 0
         self._budget = PACK_BUDGET
         self._records = RECORDS
+        self._remaining_tokens: Optional[int] = None
         self._platform = ""
         self._reason = ""
 
@@ -308,6 +328,23 @@ class DuckBrainMemoryProvider(MemoryProvider):
         self._namespace = ns or DEFAULT_NAMESPACE
         log.info("duckbrain provider: namespace=%s platform=%s budget=%d session=%s",
                  self._namespace, self._platform or "?", self._budget, session_id[:12])
+
+    def on_turn_start(self, turn_number: int, message: str, **kwargs) -> None:
+        """Size this turn's pack from remaining context when the caller provides it.
+
+        Older callers omit remaining_tokens; in that case retain the lane budget
+        selected by initialize(). The env-backed limits are resolved on every
+        derivation so tests and embedders can change them after module import.
+        """
+        remaining_tokens = kwargs.get("remaining_tokens")
+        self._remaining_tokens = remaining_tokens
+        if remaining_tokens is None:
+            return
+        try:
+            tokens = int(remaining_tokens)
+        except (TypeError, ValueError, OverflowError):
+            return
+        self._budget = _budget_for_remaining_tokens(tokens)
 
     # ---- prompt ---------------------------------------------------------
     def system_prompt_block(self) -> str:
