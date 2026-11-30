@@ -21,9 +21,52 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
 | `system_prompt_block()` | one line telling the model the ledger is live and must be checked before asserting durable facts |
 | `queue_prefetch()` | background thread → `GET /api/memories?namespace=…&q=…&limit=6`, cached per query (90 s TTL) |
 | `prefetch()` | returns the cached pack, never blocks the turn |
+| `recall_status()` | counts what the **last** pack injected (from the last receipt), `None` before the first pack |
 | `on_pre_compress()` | hands the compressor a compact digest so the ledger state survives context compaction |
-| `sync_turn()` | deliberately a **no-op** — durable writes stay with the foreman/cron sync (a per-turn writer is what produced 16k junk namespaces) |
+| `sync_turn()` | deliberately a **no-op** — durable user-content writes stay with the foreman/cron sync (a per-turn writer is what produced 16k junk namespaces) |
 | `get_tool_schemas()` | empty — the duckbrain MCP server already exposes the tool surface |
+
+## Injection receipts
+
+The pack is no longer opaque. Every pack build (`queue_prefetch` → the
+background `_build_pack`) writes **exactly one receipt** to DuckBrain, so the
+operator and the next turn can answer *"which memories did you load, and why"*
+without re-running the query by hand.
+
+- **Key prefix** (documented contract):
+  `/receipts/<namespace>/<session-id>/<utc-timestamp>`
+  e.g. `/receipts/hermes-memory/smoke-20261028/2026-11-30T06:52:07Z`
+- **Record:** domain `event`, `content` = a JSON string with
+
+  | field | meaning |
+  |---|---|
+  | `session` | session id the turn belongs to |
+  | `scope` | DuckBrain namespace the pack was read from |
+  | `keys` | ledger keys actually injected (empty when nothing was) |
+  | `records` | `len(keys)` — the number `recall_status()` reports |
+  | `characters_used` | `len(pack)` — what the injection cost |
+  | `budget_remaining` | this turn's budget minus `characters_used` |
+  | `reason` | `""` when records were injected, else a cause: `no-records-returned`, `provider-down`, `no-query`, `no-token` |
+  | `query` | the (truncated) query the pack was built for |
+  | `timestamp` | UTC stamp, same value as the key suffix |
+
+- **Read back** through the existing HTTP API (no server changes):
+
+  ```bash
+  curl -s -H "x-api-key: $TOKEN" \
+    "http://127.0.0.1:3000/api/memories/key/receipts/hermes-memory/<session>/<stamp>"
+  # recent receipts for a namespace:
+  curl -s -H "x-api-key: $TOKEN" \
+    "http://127.0.0.1:3000/api/memories?namespace=<ns>&prefix=/receipts/&limit=20"
+  ```
+
+- **One per turn, never two.** The write lives in `_build_pack`, the single
+  place where a turn's outcome is known — never in `prefetch()`, because a
+  cache hit is the same turn and a second receipt would double-count it.
+- **Fail open.** The POST is bounded (`DUCKBRAIN_RECEIPT_TIMEOUT`, default 3 s,
+  capped below `DUCKBRAIN_TIMEOUT`) and every failure is counted and swallowed.
+  The receipt is also kept in memory (`_last_receipt`), so `recall_status()`
+  stays honest when the durable write could not land.
 
 ## Invariants
 
@@ -34,6 +77,9 @@ MCP tool, which in practice meant it was written by cron and read by nobody.
   spills its cap silently loses the middle records. The interactive and
   cron/scheduler starting budgets remain 1,200 and 600 chars respectively when
   `remaining_tokens` is unavailable.
+- **No user writes — one narrow exception.** `sync_turn()` stays a no-op:
+  durable user content belongs to the foreman/cron sync. The only thing a turn
+  writes is its injection receipt (observability only, one per pack build).
 - **Additive.** Hermes keeps the built-in provider active; this adds a second
   channel. `MEMORY.md` is not replaced.
 

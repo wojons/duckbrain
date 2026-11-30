@@ -53,6 +53,11 @@ def pytest_terminal_summary(terminalreporter):
     required_cases = (
         "test_on_turn_start_budget_floor",
         "test_on_turn_start_budget_ceiling",
+        # DF-2026-27: the receipt path must be visible in the gate output.
+        "test_receipt_injected",
+        "test_receipt_empty",
+        "test_receipt_provider_down",
+        "test_receipt_one_per_turn",
     )
     for report in terminalreporter.getreports("passed"):
         if any(case in report.nodeid for case in required_cases):
