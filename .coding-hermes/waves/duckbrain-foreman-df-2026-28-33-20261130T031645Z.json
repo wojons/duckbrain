@@ -4,30 +4,301 @@
   "created_at": "2026-11-30T03:16:45Z",
   "base_sha": "434848f2",
   "rows": [
-    {"row": "DF-2026-28", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-28", "branch": "wt/DF-2026-28", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-1f8e2651217de69d2153d871ec5d5c1199418bf664d725c9b73f6ead272a0ab4", "process": "proc_257786d34cd1", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"},
-    {"row": "DF-2026-29", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-29", "branch": "wt/DF-2026-29", "model": "kimi-latest", "provider": "morph", "worker_session": "local-ff0941790af65f12168f808cd958fb41a7f29ee2f105f4d7f1b1b9e6f1e777d2", "process": "proc_5079439bdc55", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"},
-    {"row": "DF-2026-30", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-30", "branch": "wt/DF-2026-30", "model": "morph-dsv41flash", "provider": "morph", "worker_session": "local-c3db9b02f56a9e8707f9aa06cfbe502e0e3e42a3b29fc97c915cbd8260335368", "process": "proc_8fe282e3a40e", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"},
-    {"row": "DF-2026-31", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-31", "branch": "wt/DF-2026-31", "model": "deepseek-flash-latest", "provider": "morph", "worker_session": "local-7ef04b5d670f1cdc0a9fce3e47610fdbfcdc785d8c7cf78333463d3457e2c9c7", "process": "proc_82ad6de4e4c5", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"},
-    {"row": "DF-2026-32", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-32", "branch": "wt/DF-2026-32", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-ac5d0511946f0f242892549c24e3c00ea6d287a600a063776673073dab7bc206", "process": "proc_7da8a3191d4b", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"},
-    {"row": "DF-2026-33", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-33", "branch": "wt/DF-2026-33", "model": "morph-kimik31", "provider": "morph", "worker_session": "local-90cbab09b175a8f40fb891290b0be2ce3903dbd43fcd8e95d7b9acc3d7046086", "process": "proc_bfa92e346dd6", "status": "failed_gateway", "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff", "seat_verified_at": "2026-11-30T03:29:10Z"}
+    {
+      "row": "DF-2026-28",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-28",
+      "branch": "wt/DF-2026-28",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "worker_session": "local-1f8e2651217de69d2153d871ec5d5c1199418bf664d725c9b73f6ead272a0ab4",
+      "process": "proc_257786d34cd1",
+      "status": "running",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": "2026-11-30T04:31Z",
+      "iter7_worker_session": "local-b4912d7a4d92310adea96dfb7b6bbaf2f9b5ce55c83158405b485d029762b1c2",
+      "iter7_process": "proc_f5e605cf3456",
+      "iter7_wrapper_pid": 4064969,
+      "seat_note": "served seat mixed: morph-kimik31 primary + heavy glm-5.3-flash@zai/synthetic fallback; foreman-verifies, no self-report trust"
+    },
+    {
+      "row": "DF-2026-29",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-29",
+      "branch": "wt/DF-2026-29",
+      "model": "kimi-latest",
+      "provider": "morph",
+      "worker_session": "local-ff0941790af65f12168f808cd958fb41a7f29ee2f105f4d7f1b1b9e6f1e777d2",
+      "process": "proc_5079439bdc55",
+      "status": "completed_worker",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": "2026-11-30T04:31Z",
+      "iter7_worker_session": "local-26afce37193bed5b4a926537c4ad8056593109f8cf98fed4658a7ab1317919c5",
+      "iter7_process": "proc_7054b7290055",
+      "seat_note": "served seat fallback glm-5.3-flash@zai majority; commit 7bc7a24c"
+    },
+    {
+      "row": "DF-2026-30",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-30",
+      "branch": "wt/DF-2026-30",
+      "model": "morph-dsv41flash",
+      "provider": "morph",
+      "worker_session": "local-c3db9b02f56a9e8707f9aa06cfbe502e0e3e42a3b29fc97c915cbd8260335368",
+      "process": "proc_8fe282e3a40e",
+      "status": "completed_worker",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": "2026-11-30T04:39Z",
+      "iter7_worker_session": "local-bd7227a791d7a20fd9558edbfea4298e2cbec6607fafe6e847cdb3006feec796",
+      "iter7_process": "proc_da5c28a35e5a",
+      "iter7_wrapper_pid": 85100,
+      "seat_note": "served seat primary morph-dsv41flash; commit 5762a7cd"
+    },
+    {
+      "row": "DF-2026-31",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-31",
+      "branch": "wt/DF-2026-31",
+      "model": "deepseek-flash-latest",
+      "provider": "morph",
+      "worker_session": "local-7ef04b5d670f1cdc0a9fce3e47610fdbfcdc785d8c7cf78333463d3457e2c9c7",
+      "process": "proc_82ad6de4e4c5",
+      "status": "running",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": "2026-11-30T04:31Z",
+      "iter7_worker_session": "local-72ee3cf814b61a399ecf5c1384c736bd0868051f53fe63afdb11a835d43e39ec",
+      "iter7_process": "proc_5c4117b50438",
+      "iter7_wrapper_pid": 85354,
+      "seat_note": "served seat primary deepseek-flash-latest"
+    },
+    {
+      "row": "DF-2026-32",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-32",
+      "branch": "wt/DF-2026-32",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "worker_session": "local-ac5d0511946f0f242892549c24e3c00ea6d287a600a063776673073dab7bc206",
+      "process": "proc_7da8a3191d4b",
+      "status": "running",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": null,
+      "iter7_process": "proc_f487d867c5dc",
+      "iter7_wrapper_pid": 257097,
+      "seat_note": "seat proof pending session_model_usage"
+    },
+    {
+      "row": "DF-2026-33",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-33",
+      "branch": "wt/DF-2026-33",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "worker_session": "local-90cbab09b175a8f40fb891290b0be2ce3903dbd43fcd8e95d7b9acc3d7046086",
+      "process": "proc_bfa92e346dd6",
+      "status": "running",
+      "note": "session ws_orphan_reaped 2026-11-30T03:34Z; worktree zero-diff",
+      "seat_verified_at": null,
+      "iter7_process": "proc_86715d02264a",
+      "iter7_wrapper_pid": 263439,
+      "seat_note": "seat proof pending session_model_usage"
+    }
   ],
   "recovery": {
-    "tick": "duckbrain-foreman-2026-11-30-iter2",
+    "tick": "duckbrain-foreman-2026-11-30-iter6",
     "attempts": [
-      {"at": "2026-11-30T03:47:45Z", "rows": ["DF-2026-28", "DF-2026-29", "DF-2026-30"], "lane": "morph (morph-kimik31/kimi-latest/morph-dsv41flash)", "outcome": "session.create refused: Gateway did not answer session.create; sessions orphan-reaped"},
-      {"at": "2026-11-30T03:52:49Z", "rows": ["DF-2026-28", "DF-2026-29", "DF-2026-30"], "lane": "morph, staggered retry", "outcome": "identical session.create refusal"},
-      {"at": "2026-11-30T03:56:44Z", "rows": ["DF-2026-28", "DF-2026-29", "DF-2026-30"], "lane": "zai-glm-default glm-5.3-flash (lane swap)", "outcome": "28 connected ~3.5min then Gateway disconnected (ws stall >10s); 29/30 session.create refused"},
-      {"at": "2026-11-30T04:05:46Z", "rows": ["DF-2026-28"], "lane": "zai-glm-default glm-5.3-flash, solo", "outcome": "session.create refused again; dispatch attempts STOPPED (failure threshold)"}
+      {
+        "at": "2026-11-30T03:47:45Z",
+        "rows": [
+          "DF-2026-28",
+          "DF-2026-29",
+          "DF-2026-30"
+        ],
+        "lane": "morph (morph-kimik31/kimi-latest/morph-dsv41flash)",
+        "outcome": "session.create refused: Gateway did not answer session.create; sessions orphan-reaped"
+      },
+      {
+        "at": "2026-11-30T03:52:49Z",
+        "rows": [
+          "DF-2026-28",
+          "DF-2026-29",
+          "DF-2026-30"
+        ],
+        "lane": "morph, staggered retry",
+        "outcome": "identical session.create refusal"
+      },
+      {
+        "at": "2026-11-30T03:56:44Z",
+        "rows": [
+          "DF-2026-28",
+          "DF-2026-29",
+          "DF-2026-30"
+        ],
+        "lane": "zai-glm-default glm-5.3-flash (lane swap)",
+        "outcome": "28 connected ~3.5min then Gateway disconnected (ws stall >10s); 29/30 session.create refused"
+      },
+      {
+        "at": "2026-11-30T04:05:46Z",
+        "rows": [
+          "DF-2026-28"
+        ],
+        "lane": "zai-glm-default glm-5.3-flash, solo",
+        "outcome": "session.create refused again; dispatch attempts STOPPED (failure threshold)"
+      }
     ],
     "root_cause": "gateway state.db lock contention: state.db 85.5GB + 369MB WAL; errors.log 'sqlite3.OperationalError: database is locked' x6; gateway ws write stalls >10s kill session.create and established worker sessions; fuser shows gateway PID 795128 sole DB holder",
-    "dispatch_blocked_owner_action": "gateway restart or state.db WAL checkpoint/vacuum — owner-gated, NOT done by this tick"
+    "dispatch_blocked_owner_action": "gateway restart or state.db WAL checkpoint/vacuum \u2014 owner-gated, NOT done by this tick",
+    "iter6_2026-11-30T04:18Z": [
+      {
+        "at": "2026-11-30T04:18:45Z",
+        "rows": [
+          "DF-2026-29"
+        ],
+        "lane": "morph kimi-latest direct CLI",
+        "process": "proc_7054b7290055",
+        "outcome": "dispatched; brief /tmp/brief-df-2026-29-r2 carries governing intent"
+      },
+      {
+        "at": "2026-11-30T04:19:10Z",
+        "rows": [
+          "DF-2026-28"
+        ],
+        "lane": "morph morph-kimik31 direct CLI rework",
+        "process": "proc_f5e605cf3456",
+        "outcome": "dispatched against adopted partial 39384c0c; independent verification 15/18 pass, tsc 0, parity 12/12; brief /tmp/brief-df-2026-28-r2 names all three failures"
+      },
+      {
+        "at": "2026-11-30T04:14Z",
+        "rows": [
+          "plan"
+        ],
+        "outcome": "fresh COS ruling CHANGES adopted: adopt dead iter5 partial, dispatch DF-2026-29, reconcile DF-2026-28 before close; governing card t_3069abb4 confirmed on duckbrain kanban board (ruling comment 4)"
+      },
+      {
+        "at": "2026-11-30T04:31Z",
+        "rows": [
+          "DF-2026-29"
+        ],
+        "lane": "iter6 SEAT MISMATCH repair: session local-26afce... served glm-5.3-flash (morph base) vs authorized kimi-latest",
+        "process": "proc_59ccb06bc3da",
+        "brief": "/tmp/brief-df-2026-29-r3",
+        "outcome": "commit 7bc7a24c preserved as salvage branch salvage/df29-seat-glmseat, wt/DF-2026-29 returned clean to 434848f2 (checkout -B, tree was clean), fresh reseat dispatch on morph-kimik31 @morph; NOT accepted as evidence"
+      },
+      {
+        "at": "2026-11-30T04:32Z",
+        "rows": [
+          "coordination"
+        ],
+        "lane": "iter6 foreman still live alongside iter7",
+        "outcome": "no further iter6 dispatches; iter6 will verify/close only its 28/29 legs and steward; iter7 owns 30/31 refill per this manifest"
+      },
+      {
+        "at": "2026-11-30T04:36Z",
+        "rows": [
+          "DF-2026-29"
+        ],
+        "lane": "iter6 reseat retry, lane swapped after one gateway session.create refusal",
+        "process": "proc_a7388d80591f",
+        "brief": "/tmp/brief-df-2026-29-r4",
+        "outcome": "morph-kimik31 reseat attempt proc_59ccb06bc3da refused session.create; single authorized-lane retry on deepseek-flash-latest @morph dispatched; no further retries"
+      }
+    ],
+    "iter7_2026-11-30T0428Z": [
+      {
+        "at": "2026-11-30T04:27Z",
+        "rows": [
+          "plan"
+        ],
+        "lane": "fresh COS Hermes --skills coding-hermes-cos,coding-hermes-writing morph-kimik31",
+        "outcome": "CHANGES adopted: steward live r2 workers (no dup 28/29), no amend under live writer (iter7 amend d292b8cb disclosed as pre-ruling defect), refill-gated slots (load<24), 33 held"
+      },
+      {
+        "at": "2026-11-30T04:28:12Z",
+        "rows": [
+          "DF-2026-30"
+        ],
+        "lane": "morph morph-dsv41flash direct CLI",
+        "process": "proc_da5c28a35e5a",
+        "wrapper_pid": 85100,
+        "brief": "/tmp/brief-df-2026-30-iter7",
+        "outcome": "dispatched; load 1m 17.97 < refill gate"
+      },
+      {
+        "at": "2026-11-30T04:28:14Z",
+        "rows": [
+          "DF-2026-31"
+        ],
+        "lane": "morph deepseek-flash-latest direct CLI",
+        "process": "proc_5c4117b50438",
+        "wrapper_pid": 85354,
+        "brief": "/tmp/brief-df-2026-31-iter7",
+        "outcome": "dispatched; load 1m 17.97 < refill gate"
+      },
+      {
+        "at": "2026-11-30T04:28Z",
+        "rows": [
+          "DF-2026-32",
+          "DF-2026-33"
+        ],
+        "lane": "held",
+        "outcome": "held for next refill slot (worker exit or load gate)"
+      },
+      {
+        "at": "2026-11-30T04:32Z",
+        "rows": [
+          "DF-2026-29"
+        ],
+        "lane": "morph kimi-latest (r2, iter6-launched, adopted)",
+        "process": "proc_7054b7290055",
+        "worker_session": "local-26afce37193bed5b4a926537c4ad8056593109f8cf98fed4658a7ab1317919c5",
+        "outcome": "EXIT=0; commit 7bc7a24c; served seat FALLBACK majority glm-5.3-flash@zai (kimi-latest only 68k/595 tokens) \u2014 disclosed, foreman re-verified"
+      },
+      {
+        "at": "2026-11-30T04:37Z",
+        "rows": [
+          "DF-2026-30"
+        ],
+        "lane": "morph morph-dsv41flash",
+        "process": "proc_da5c28a35e5a",
+        "worker_session": "local-bd7227a791d7a20fd9558edbfea4298e2cbec6607fafe6e847cdb3006feec796",
+        "outcome": "EXIT=0; commit 5762a7cd; foreman verified 27/27 tests + tsc 0; served seat primary morph-dsv41flash (minor synthetic GLM-4.7 fallback)"
+      },
+      {
+        "at": "2026-11-30T04:38:45Z",
+        "rows": [
+          "DF-2026-32"
+        ],
+        "lane": "morph morph-kimik31 direct CLI refill",
+        "process": "proc_f487d867c5dc",
+        "wrapper_pid": 257097,
+        "brief": "/tmp/brief-df-2026-32-iter7",
+        "outcome": "dispatched; slot freed by DF-2026-30 exit; load 1m 18.39"
+      },
+      {
+        "at": "2026-11-30T04:40:10Z",
+        "rows": [
+          "DF-2026-33"
+        ],
+        "lane": "morph morph-kimik31 direct CLI final refill",
+        "process": "proc_86715d02264a",
+        "wrapper_pid": 263439,
+        "brief": "/tmp/brief-df-2026-33-iter7",
+        "outcome": "dispatched; load 1m ~18-20; all six DF rows now dispatched this block"
+      }
+    ]
   },
   "shared_file_ownership": {
-    "src/http/routes/index.ts": ["DF-2026-28"],
-    "src/cli/http.ts": ["DF-2026-28", "integration"],
-    "src/surface/capabilities.ts": ["DF-2026-28", "integration"],
-    "src/http/routes/events.ts": ["DF-2026-32"],
-    "src/http/routes/realtime.ts": ["DF-2026-32"]
+    "src/http/routes/index.ts": [
+      "DF-2026-28"
+    ],
+    "src/cli/http.ts": [
+      "DF-2026-28",
+      "integration"
+    ],
+    "src/surface/capabilities.ts": [
+      "DF-2026-28",
+      "integration"
+    ],
+    "src/http/routes/events.ts": [
+      "DF-2026-32"
+    ],
+    "src/http/routes/realtime.ts": [
+      "DF-2026-32"
+    ]
   },
   "integration": {
     "required": true,
