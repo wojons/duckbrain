@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**68 capabilities** cover 56 HTTP routes, 25 MCP tools and 30 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**70 capabilities** cover 58 HTTP routes, 25 MCP tools and 30 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -56,6 +56,8 @@ test also fails when the committed block is stale.
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
 | `fabric.mounts` — Memory Fabric mounts verb: per-project-namespace fabric_mounts declared table, server-side budget deltas, idempotent per-turn envelope | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1); no CLI verb is scoped for the MVP | `POST /api/fabric/v1/mounts` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP (verb-level auth scopes do not exist yet) |
+| `fabric.records-validate` — Memory Fabric records:validate pre-flight verb: closed violation set KIND/PROJECT/SIZE/MULTI/SNAPSHOT/HASH, no persistence | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1) | `POST /api/fabric/v1/records:validate` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP |
+| `fabric.binding` — Memory Fabric binding lookup: namespace-scoped session binding with fail-closed grade and 404 when unbound | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1) | `GET /api/fabric/v1/binding` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP |
 
 ### Namespaces
 

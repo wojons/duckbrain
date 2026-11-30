@@ -78,6 +78,8 @@ import { createReceiptsRoutes } from "../http/routes/receipts.js";
 // DF-2026-28: Memory Fabric protocol family (memory-fabric-protocol-mvp.md
 // §1.1) — X-Fabric-Version-gated verbs over the declared-table substrate.
 import { createFabricRoutes } from "../http/routes/fabric.js";
+import { createFabricBindingRoutes } from "../http/routes/fabric-binding.js";
+import { createFabricRecordsValidateRoutes } from "../http/routes/fabric-records-validate.js";
 import { createReadLedgerStore } from "../http/readLedger.js";
 import { createHttpMetrics } from "../http/metrics.js";
 import { recallCounterFileFor } from "../metrics/recall.js";
@@ -957,6 +959,10 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   // wire family over the declared-table substrate. Auth-gated like sibling
   // API mounts; every request is X-Fabric-Version gated (fail-closed 400).
   app.use("/api/fabric/v1", createFabricRoutes());
+  // DF-2026-30/31: sibling verbs of the same fabric family. Each router owns
+  // its verb path and its own fail-closed version gate.
+  app.use("/api/fabric/v1", createFabricRecordsValidateRoutes());
+  app.use("/api/fabric/v1", createFabricBindingRoutes());
 
   // Legacy API stubs (redirect to new endpoints)
   app.get("/api/tree", (req: Request, res: Response) => {

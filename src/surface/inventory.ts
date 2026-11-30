@@ -174,7 +174,11 @@ export function observeHttpRoutes(
 
 function joinPath(prefix: string, routePath: string): string {
   const left = prefix === "/" ? "" : prefix.replace(/\/$/, "");
-  const right = routePath === "/" ? "" : routePath;
+  // path-to-regexp v8 requires a literal RPC colon (`records:validate`) to be
+  // escaped in the registration string. The WIRE path the capability rows and
+  // docs publish is unescaped — normalize it before comparing inventories.
+  const wireRoutePath = routePath.replace(/\\:/g, ":");
+  const right = wireRoutePath === "/" ? "" : wireRoutePath;
   const joined = `${left}${right}`;
   return joined === "" ? "/" : joined;
 }

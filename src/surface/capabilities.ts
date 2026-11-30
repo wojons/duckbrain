@@ -187,6 +187,30 @@ export const CAPABILITIES: readonly Capability[] = [
       mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP (verb-level auth scopes do not exist yet)",
     },
   },
+  {
+    // DF-2026-30: PRE-FLIGHT ONLY — validates a record against the closed
+    // violation set; write paths stay unchanged.
+    id: "fabric.records-validate",
+    summary:
+      "Memory Fabric records:validate pre-flight verb: closed violation set KIND/PROJECT/SIZE/MULTI/SNAPSHOT/HASH, no persistence",
+    http: ["POST /api/fabric/v1/records:validate"],
+    na: {
+      cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1)",
+      mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
+    },
+  },
+  {
+    // DF-2026-31: read-only binding lookup; write path is internal
+    // upsertFabricBinding(), deliberately not a public verb.
+    id: "fabric.binding",
+    summary:
+      "Memory Fabric binding lookup: namespace-scoped session binding with fail-closed grade and 404 when unbound",
+    http: ["GET /api/fabric/v1/binding"],
+    na: {
+      cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1)",
+      mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
+    },
+  },
 
   // ── namespaces ───────────────────────────────────────────────────────────
   {
