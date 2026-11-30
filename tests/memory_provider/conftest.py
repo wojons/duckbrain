@@ -75,7 +75,16 @@ def plugin():
 
 
 @pytest.fixture
-def provider(plugin, monkeypatch):
+def provider(plugin, monkeypatch, tmp_path):
+    # Isolate cwd: _resolve_project_namespace() falls back to basename(cwd),
+    # so a test running from a directory whose basename exists under
+    # ~/duckbrain/namespaces/ (e.g. /home/kara/duckbrain itself) silently
+    # gains a project tier and breaks the single-scope expectations of the
+    # DF-2026-26/27 tests (measured: 2 _http_json calls in
+    # test_receipt_provider_down, interleaved records in
+    # test_same_query_changes_only_record_count). A pytest temp dir never
+    # resolves as a project namespace.
+    monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DUCKBRAIN_BUDGET_FLOOR", raising=False)
     monkeypatch.delenv("DUCKBRAIN_BUDGET_CEILING", raising=False)
     for name in (
