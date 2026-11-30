@@ -3722,3 +3722,24 @@ tasks:
   status: complete
   created_at: '2026-11-29T18:11:51.113819+00:00'
   completed_at: '2026-11-29T18:18:49.175660+00:00'
+- id: QA-DUCKBRAIN-042
+  title: CLI recall --prefix never reaches the recall tool
+  criteria:
+  - cli recall --prefix filter plumbs keyPrefix into the recall tool; prefix filtered
+    results verified on scratch namespace; test asserts prefix reaches the tool
+  status: in_progress
+  created_at: '2026-11-30T19:34:20.883410+00:00'
+- id: INT-CI-046
+  title: CORS example-app suite ENOTEMPTY teardown race
+  criteria:
+  - 20 consecutive vitest runs of src/cli/http-cors-example-app-001.test.ts exit 0
+    with no ENOTEMPTY; assertions preserved; green CI run on carrying head
+  status: in_progress
+  created_at: '2026-11-30T19:34:21.482879+00:00'
+- id: RELEASE-2026-11-16-001
+  title: O_DIRECT durability test nondeterministic
+  criteria:
+  - durability.test.ts O_DIRECT assertion independent of ambient filesystem support
+    via probe/guard; no other test asserts fs capability unguarded
+  status: in_progress
+  created_at: '2026-11-30T19:34:22.047651+00:00'

@@ -1,0 +1,46 @@
+{
+  "scheduler_tick": "duckbrain-foreman-2026-11-30-19-29-18",
+  "block": "HARDENING LOOP (contract row HARDEN-DUCKBRAIN-001; feeders of block HARDEN-DUCKBRAIN-010)",
+  "selection_reason": "block_drive ranked HARDEN-DUCKBRAIN-010 DRIVE-first (90% done, contract row pending); per duckbrain-foreman skill item 9 the loop-driver's bounded feeders were selected from the published board instead. Main currently RED on two runs (46445693838 at cd1febb8, 46445354594 at 2cd45274) on src/storage/durability.test.ts O_DIRECT env-class flake owned by RELEASE-2026-11-16-001 and the CORS ENOTEMPTY teardown class owned by INT-CI-046 - both rows are in this wave.",
+  "base_sha": "cd1febb85c1d74e5d815ef7fa3a6bd4cb9c1b616",
+  "base_ref": "origin/main (parity 0 at tick start)",
+  "wave_budget": 12,
+  "slots": 3,
+  "slots_reason": "nproc=16 loadavg=12.31 -> max(1, min(6, 16-ceil(12.31)))=3",
+  "path": "wave-parallel",
+  "off_by_one": "localhost:8766 pre-solve consulted: classes for cli-prefix and o_direct not in corpus; PRE-VERIFIED ANSWER 1515 (node-vitest-temp-git-enotempty-cleanup-race) found and folded into the INT-CI-046 brief",
+  "rows": [
+    {
+      "task_id": "QA-DUCKBRAIN-042",
+      "worktree": "/home/kara/worktrees/duckbrain-QA-DUCKBRAIN-042",
+      "branch": "wt/QA-DUCKBRAIN-042",
+      "brief": "/tmp/brief-QA-DUCKBRAIN-042.md",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "gitreins_task": "QA-DUCKBRAIN-042",
+      "independence": "src/cli recall command + new focused test; disjoint from other rows"
+    },
+    {
+      "task_id": "INT-CI-046",
+      "worktree": "/home/kara/worktrees/duckbrain-INT-CI-046",
+      "branch": "wt/INT-CI-046",
+      "brief": "/tmp/brief-INT-CI-046.md",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "gitreins_task": "INT-CI-046",
+      "independence": "single test file src/cli/http-cors-example-app-001.test.ts; test-only; disjoint"
+    },
+    {
+      "task_id": "RELEASE-2026-11-16-001",
+      "worktree": "/home/kara/worktrees/duckbrain-RELEASE-2026-11-16-001",
+      "branch": "wt/RELEASE-2026-11-16-001",
+      "brief": "/tmp/brief-RELEASE-2026-11-16-001.md",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "gitreins_task": "RELEASE-2026-11-16-001",
+      "independence": "src/storage/durability.test.ts only; test-only; disjoint"
+    }
+  ],
+  "merge": "serial behind gates; delete-count check on each merge; go-equivalent local gates: pnpm vitest focused + pnpm tsc --noEmit + full suite on merged tree; push per merge with parity check",
+  "created_at": "2026-11-30T19:29:18Z"
+}
