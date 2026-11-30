@@ -211,6 +211,35 @@ export const CAPABILITIES: readonly Capability[] = [
       mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
     },
   },
+  {
+    // DF-2026-33: receipt ledger family — append is duplicate-safe (201 new,
+    // 200 identical replay, 409 conflicting re-append), views are the
+    // Source x Filter x Mode rollup.
+    id: "fabric.receipts",
+    summary:
+      "Memory Fabric receipt ledger: fabric_receipt/v1 append with duplicate-safe replay, Source x Filter x Mode views",
+    http: [
+      "POST /api/fabric/v1/receipts",
+      "GET /api/fabric/v1",
+      "GET /api/fabric/v1/receipts",
+      "GET /api/fabric/v1/receipts/views",
+    ],
+    na: {
+      cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1)",
+      mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
+    },
+  },
+  {
+    // DF-2026-33: retention is an operator CLI, dry-run by default.
+    id: "fabric.retention",
+    summary:
+      "Fabric receipt retention operation: dry-run plan by default, explicit --apply rolls sealed segments, Source x Filter x Mode preserved",
+    cli: { verb: "fabric-retention" },
+    na: {
+      http: "retention is an operator CLI operation, not an HTTP verb; the dry-run plan is the inspection surface",
+      mcp: "retention is an operator cron/CLI operation, not an MCP tool; the dry-run report is the inspection surface",
+    },
+  },
 
   // ── namespaces ───────────────────────────────────────────────────────────
   {

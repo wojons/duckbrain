@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**70 capabilities** cover 58 HTTP routes, 25 MCP tools and 30 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**72 capabilities** cover 62 HTTP routes, 25 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -58,6 +58,8 @@ test also fails when the committed block is stale.
 | `fabric.mounts` — Memory Fabric mounts verb: per-project-namespace fabric_mounts declared table, server-side budget deltas, idempotent per-turn envelope | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1); no CLI verb is scoped for the MVP | `POST /api/fabric/v1/mounts` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP (verb-level auth scopes do not exist yet) |
 | `fabric.records-validate` — Memory Fabric records:validate pre-flight verb: closed violation set KIND/PROJECT/SIZE/MULTI/SNAPSHOT/HASH, no persistence | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1) | `POST /api/fabric/v1/records:validate` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP |
 | `fabric.binding` — Memory Fabric binding lookup: namespace-scoped session binding with fail-closed grade and 404 when unbound | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1) | `GET /api/fabric/v1/binding` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP |
+| `fabric.receipts` — Memory Fabric receipt ledger: fabric_receipt/v1 append with duplicate-safe replay, Source x Filter x Mode views | n/a — Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1) | `POST /api/fabric/v1/receipts`, `GET /api/fabric/v1`, `GET /api/fabric/v1/receipts`, `GET /api/fabric/v1/receipts/views` | n/a — the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP |
+| `fabric.retention` — Fabric receipt retention operation: dry-run plan by default, explicit --apply rolls sealed segments, Source x Filter x Mode preserved | `fabric-retention` | n/a — retention is an operator CLI operation, not an HTTP verb; the dry-run plan is the inspection surface | n/a — retention is an operator cron/CLI operation, not an MCP tool; the dry-run report is the inspection surface |
 
 ### Namespaces
 

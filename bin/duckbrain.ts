@@ -476,6 +476,16 @@ async function main() {
         await runHumanCLI(command, commandArgs);
         break;
 
+      case "fabric-retention": {
+        // DF-2026-33: dry-run-by-default receipt retention operation.
+        const { main: runFabricRetentionCli } = await import(
+          "../src/cli/fabric-retention.js"
+        );
+        const code = await runFabricRetentionCli(commandArgs);
+        if (code !== 0) process.exit(code);
+        break;
+      }
+
       default:
         console.error(`Unknown command: ${command}`);
         console.error('Run "duckbrain help" for usage');

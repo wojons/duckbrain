@@ -151,8 +151,15 @@ export function observeHttpRoutes(
     for (const layer of stack as Array<Record<string, any>>) {
       if (layer.route) {
         const methods = Object.keys(layer.route.methods ?? {}) as string[];
+        const routePaths = Array.isArray(layer.route.path)
+          ? layer.route.path
+          : [layer.route.path];
         for (const method of methods) {
-          all.push(`${method.toUpperCase()} ${joinPath(prefix, layer.route.path)}`);
+          for (const routePath of routePaths) {
+            all.push(
+              `${method.toUpperCase()} ${joinPath(prefix, String(routePath))}`,
+            );
+          }
         }
       } else if (layer.name === "router" && layer.handle?.stack) {
         // Express 5 does not expose a nested mount's prefix. Surface it as an

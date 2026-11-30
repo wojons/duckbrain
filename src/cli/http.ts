@@ -80,6 +80,7 @@ import { createReceiptsRoutes } from "../http/routes/receipts.js";
 import { createFabricRoutes } from "../http/routes/fabric.js";
 import { createFabricBindingRoutes } from "../http/routes/fabric-binding.js";
 import { createFabricRecordsValidateRoutes } from "../http/routes/fabric-records-validate.js";
+import { createFabricReceiptRoutes } from "../http/routes/fabric-receipts.js";
 import { createReadLedgerStore } from "../http/readLedger.js";
 import { createHttpMetrics } from "../http/metrics.js";
 import { recallCounterFileFor } from "../metrics/recall.js";
@@ -963,6 +964,8 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   // its verb path and its own fail-closed version gate.
   app.use("/api/fabric/v1", createFabricRecordsValidateRoutes());
   app.use("/api/fabric/v1", createFabricBindingRoutes());
+  // DF-2026-33: fabric receipt ledger + Source x Filter x Mode views.
+  app.use("/api/fabric/v1", createFabricReceiptRoutes());
 
   // Legacy API stubs (redirect to new endpoints)
   app.get("/api/tree", (req: Request, res: Response) => {
