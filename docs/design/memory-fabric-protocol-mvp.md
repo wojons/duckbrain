@@ -119,6 +119,20 @@ into a per-(session, day) rollup table (the L1 rollup shape — controller rebui
 mounts/bindings for sessions inactive K days, then runs segment-consolidation MERGE to keep
 segment counts bounded. Dry-run default.
 
+**Receipt storage placement (measured, DF-2026-39):** receipts land in ONE GLOBAL ledger at
+the namespaces root — `<root>/.fabric-receipts/fabric-receipts.jsonl` is the active tail,
+sealed rotation segments are `<root>/.fabric-receipts/fabric-receipts.NNNN.jsonl`
+(monotonic 4-digit), and retention output lives under `<root>/.fabric-receipts/rollups/`.
+`per_namespace_ledgers = 0`: there is exactly one ledger for ALL namespaces; a receipt is
+NEVER written into the session's own namespace directory. The session's project namespace is
+recorded as the `project_ns` COLUMN on each receipt row — attribution data, not a storage
+location: it names which project namespace the receipted session belongs to and is a
+query/filter dimension over the single ledger; it does not route storage. Per-namespace
+ledgers are deliberately NOT shipped — that alternative would require an explicit owner
+decision, and none is recorded, so global placement is the design of record. ("The receipt
+lands in the session's own namespace" is therefore true only as ATTRIBUTION
+(`.receipt.project_ns`), never as physical placement.)
+
 **Existing verbs consumed unchanged:** `query` (filter views Source × Filter × Mode over
 tagged records), the changes-stream (subscribe), declared-table reads for mounts/binding. The
 mount-table schema evolves via DuckBrain's declare/evolve review — the plugin never runs DDL.
