@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**75 capabilities** cover 67 HTTP routes, 28 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**75 capabilities** cover 67 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -47,7 +47,7 @@ test also fails when the committed block is stale.
 | `memory.demote` — Move one complete L1 entry out to hermes-memory: `memory demote` (dry-run default) | `memory` | **pending** | **pending** |
 | `memory.squash` — Compact old partitions / close a namespace segment | `squash` | `POST /api/compaction/squash` | `squash` |
 | `memory.compaction_stats` — Report compaction statistics for a namespace | **pending** | `GET /api/compaction/stats` | `get_compaction_stats` |
-| `memory.consolidate` — Cross-namespace daily consolidation digest | `consolidate` | `POST /api/ops/consolidate` | **pending** |
+| `memory.consolidate` — Cross-namespace daily consolidation digest | `consolidate` | `POST /api/ops/consolidate` | `consolidate` |
 | `memory.reads` — Read ledger (which keys were actually recalled) | **pending** | `GET /api/reads` | **pending** |
 | `memory.receipts` — Per-skill/per-session retrieval receipts | **pending** | `GET /api/receipts`, `GET /api/receipts/skill/:skillRef`, `GET /api/receipts/session/:sessionRef`, `POST /api/receipts` | **pending** |
 
@@ -75,7 +75,7 @@ test also fails when the committed block is stale.
 | `namespace.broadcast` — Broadcast an event into a namespace feed | **pending** | `POST /api/events/:namespace/broadcast` | **pending** |
 | `namespace.changes` — SSE change feed with replay | **pending** | `GET /api/ns/:ns/changes` | n/a — SSE is a stream: an MCP tool call returns one response, so there is no place to deliver the feed |
 | `namespace.openapi` — Generated OpenAPI document per namespace | **pending** | `GET /api/ns/:ns/openapi.json` | **pending** |
-| `namespace.prune` — Prune stale namespace segments (`namespaces prune`, dry-run default) | `namespaces` | `POST /api/ops/namespaces/prune` | **pending** |
+| `namespace.prune` — Prune stale namespace segments (`namespaces prune`, dry-run default) | `namespaces` | `POST /api/ops/namespaces/prune` | `namespaces_prune` |
 
 ### Declared tables
 
@@ -100,12 +100,12 @@ test also fails when the committed block is stale.
 
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
-| `s3.status` — Object-store sync status (last push, object count, drift) | `s3 status` | `GET /api/ops/s3/status`, `GET /api/ns/:ns/s3` | **pending** |
-| `s3.sync` — Trigger an S3 push/pull for a namespace | `s3 sync` | `POST /api/ns/:ns/s3/sync` | **pending** |
-| `s3.query` — SQL over the object store's manifest/segments | `s3 query` | **pending** | **pending** |
-| `s3.config` — Show the resolved S3 configuration | `s3 config` | **pending** | **pending** |
-| `s3.clear` — Clear remote objects for a namespace (destructive, confirm) | `s3 clear` | `POST /api/ns/:ns/s3/clear` | **pending** |
-| `s3.ghosts` — List/remove ghost objects left by compaction | `s3 ghosts` | `GET /api/ns/:ns/s3/ghosts`, `POST /api/ns/:ns/s3/ghosts`, `POST /api/ns/:ns/s3/ghosts/clear` | **pending** |
+| `s3.status` — Object-store sync status (last push, object count, drift) | `s3 status` | `GET /api/ops/s3/status`, `GET /api/ns/:ns/s3` | `s3_status` |
+| `s3.sync` — Trigger an S3 push/pull for a namespace | `s3 sync` | `POST /api/ns/:ns/s3/sync` | `s3_sync` |
+| `s3.query` — SQL over the object store's manifest/segments | `s3 query` | **pending** | n/a — arbitrary bucket-side SQL: its scan cost and the daemon credential scope cannot be bounded by a namespace grant, so it stays a host CLI decision (docs/api/ops-surface-decisions.md); s3_status answers the operational question without the SQL surface |
+| `s3.config` — Show the resolved S3 configuration | `s3 config` | **pending** | n/a — host-local configuration view: the same resolved store (endpoint/bucket/prefix/path style) is already carried by s3_status, so an MCP tool would duplicate one host-shaped view |
+| `s3.clear` — Clear remote objects for a namespace (destructive, confirm) | `s3 clear` | `POST /api/ns/:ns/s3/clear` | n/a — the strongest destructive S3 verb is deliberately kept off the MCP surface for this row: an agent session can finish the compaction runbook with s3_ghosts (list + scoped clear) without a tool that deletes every remote object under a namespace; remote-object destruction stays an explicit HTTP/CLI operator action with its own dry-run + who/why |
+| `s3.ghosts` — List/remove ghost objects left by compaction | `s3 ghosts` | `GET /api/ns/:ns/s3/ghosts`, `POST /api/ns/:ns/s3/ghosts`, `POST /api/ns/:ns/s3/ghosts/clear` | `s3_ghosts` |
 
 ### Operations plane
 
@@ -209,7 +209,6 @@ test also fails when the committed block is stale.
 - `memory.timeline` — missing cli, mcp
 - `memory.demote` — missing http, mcp
 - `memory.compaction_stats` — missing cli
-- `memory.consolidate` — missing mcp
 - `memory.reads` — missing cli, mcp
 - `memory.receipts` — missing cli, mcp
 - `namespace.events` — missing cli, mcp
@@ -217,19 +216,14 @@ test also fails when the committed block is stale.
 - `namespace.broadcast` — missing cli, mcp
 - `namespace.changes` — missing cli
 - `namespace.openapi` — missing cli, mcp
-- `namespace.prune` — missing mcp
 - `table.read` — missing cli
 - `table.insert` — missing cli
 - `table.update` — missing cli
 - `table.delete` — missing cli
 - `table.transaction` — missing cli, mcp
 - `query.sql` — missing http
-- `s3.status` — missing mcp
-- `s3.sync` — missing mcp
-- `s3.query` — missing http, mcp
-- `s3.config` — missing http, mcp
-- `s3.clear` — missing mcp
-- `s3.ghosts` — missing mcp
+- `s3.query` — missing http
+- `s3.config` — missing http
 - `ops.health` — missing cli, mcp
 - `ops.metrics` — missing cli, mcp
 - `ops.stats` — missing cli, mcp
