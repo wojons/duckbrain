@@ -26,7 +26,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { createServer, type Server } from "http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "http";
 
 import { createHttpServer } from "../../cli/http";
 import { drainAsyncCommits } from "../../git/autocommit";
@@ -45,6 +45,10 @@ const ENV_KEYS = [
   "DUCKBRAIN_CONFIG_PATH",
   "DUCKBRAIN_NAMESPACES_PATH",
   "DUCKBRAIN_HOME_ROOT",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "AWS_ENDPOINT_URL_S3",
+  "AWS_ENDPOINT_URL",
 ] as const;
 
 const ADMIN: AuthPrincipal = {
@@ -69,6 +73,7 @@ let envSnapshot: Record<string, string | undefined>;
 let server: Server;
 let port: number;
 let rpcId = 0;
+const mockBuckets: MockS3[] = [];
 
 /* ------------------------------------------------------------ scratch env */
 
@@ -81,7 +86,7 @@ function writeConfig(extra: Record<string, unknown> = {}): void {
         namespaceMappings: Object.fromEntries(
           fs
             .readdirSync(nsRoot, { withFileTypes: true })
-            .filter((entry) => entry.isDirectory())
+            .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
             .map((entry) => [entry.name, path.join(nsRoot, entry.name)]),
         ),
         ...extra,
@@ -158,6 +163,125 @@ async function mcpTool(name: string, args: Record<string, unknown>): Promise<Mcp
   return { body: JSON.parse(text), isError: result.isError === true };
 }
 
+/* -------------------------------------------------------- minimal fake S3 */
+
+interface MockS3 {
+  endpoint: string;
+  bucket: string;
+  prefix: string;
+  objects: Map<string, Buffer>;
+  close(): Promise<void>;
+}
+
+function xmlEscape(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * A loopback S3 endpoint implementing exactly the operations `s3 sync push`
+ * and `s3 status --verify` use (ListObjectsV2, PutObject, GetObject). This is
+ * still a real sync through the production engine/SDK — only the bucket is
+ * local — so the runbook can prove uploaded counts without a cloud account.
+ */
+async function startMockS3(bucket: string, prefix: string): Promise<MockS3> {
+  const objects = new Map<string, Buffer>();
+  let etagSeq = 0;
+
+  const readBody = (req: IncomingMessage): Promise<Buffer> =>
+    new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => resolve(Buffer.concat(chunks)));
+      req.on("error", reject);
+    });
+
+  const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      const segments = url.pathname.replace(/^\/+/, "").split("/");
+      const requestedBucket = decodeURIComponent(segments.shift() ?? "");
+      const key = decodeURIComponent(segments.join("/"));
+
+      if (requestedBucket !== bucket) {
+        res.writeHead(404, { "Content-Type": "application/xml" });
+        res.end("<Error><Code>NoSuchBucket</Code></Error>");
+        return;
+      }
+
+      if (req.method === "GET" && url.searchParams.get("list-type") === "2") {
+        const listPrefix = url.searchParams.get("prefix") ?? "";
+        const keys = [...objects.keys()]
+          .filter((candidate) => candidate.startsWith(listPrefix))
+          .sort();
+        const contents = keys
+          .map((candidate) => {
+            const body = objects.get(candidate)!;
+            return `<Contents><Key>${xmlEscape(candidate)}</Key><Size>${body.length}</Size><ETag>&quot;mock-${xmlEscape(candidate)}&quot;</ETag></Contents>`;
+          })
+          .join("");
+        res.writeHead(200, { "Content-Type": "application/xml" });
+        res.end(
+          `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">` +
+            `<Name>${xmlEscape(bucket)}</Name>` +
+            `<Prefix>${xmlEscape(listPrefix)}</Prefix>` +
+            `<KeyCount>${keys.length}</KeyCount><MaxKeys>1000</MaxKeys>` +
+            `<IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`,
+        );
+        return;
+      }
+
+      if (req.method === "PUT") {
+        const body = await readBody(req);
+        objects.set(key, body);
+        etagSeq += 1;
+        res.writeHead(200, { ETag: `"mock-${etagSeq}"` });
+        res.end();
+        return;
+      }
+
+      if (req.method === "GET") {
+        const body = objects.get(key);
+        if (!body) {
+          res.writeHead(404, { "Content-Type": "application/xml" });
+          res.end("<Error><Code>NoSuchKey</Code></Error>");
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/octet-stream" });
+        res.end(body);
+        return;
+      }
+
+      if (req.method === "DELETE") {
+        objects.delete(key);
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      res.writeHead(400, { "Content-Type": "application/xml" });
+      res.end("<Error><Code>Unsupported</Code></Error>");
+    } catch (error) {
+      res.writeHead(500, { "Content-Type": "application/xml" });
+      res.end(`<Error><Code>InternalError</Code><Message>${xmlEscape(String(error))}</Message></Error>`);
+    }
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+  const address = server.address();
+  const portNumber = address && typeof address !== "string" ? address.port : 0;
+  return {
+    endpoint: `http://127.0.0.1:${portNumber}`,
+    bucket,
+    prefix,
+    objects,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
+}
+
 /* --------------------------------------------------------------- lifecycle */
 
 beforeAll(async () => {
@@ -190,6 +314,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  for (const mock of mockBuckets.splice(0)) {
+    await mock.close();
+  }
   await drainAsyncCommits();
   for (const key of ENV_KEYS) {
     const value = envSnapshot[key];
@@ -550,7 +677,26 @@ describe("MCP-OPS-S3-TOOLS-001: the compaction runbook over POST /mcp only", () 
     async () => {
       const runbook = mkns("runbook");
       seedGhost("ghost-ns");
-      writeConfig();
+      const mock = await startMockS3("runbook-bucket", "fleet");
+      mockBuckets.push(mock);
+      // The SDK's default credential chain must not probe instance metadata;
+      // the fake endpoint accepts any signature.
+      process.env.AWS_ACCESS_KEY_ID = "mock-access-key";
+      process.env.AWS_SECRET_ACCESS_KEY = "mock-secret-key";
+      delete process.env.AWS_ENDPOINT_URL_S3;
+      delete process.env.AWS_ENDPOINT_URL;
+      writeConfig({
+        s3: {
+          enabled: true,
+          bucket: mock.bucket,
+          prefix: mock.prefix,
+          endpoint: mock.endpoint,
+          region: "us-east-1",
+          pushOnCommit: false,
+          intervalSec: 300,
+          forcePathStyle: true,
+        },
+      });
 
       const steps: Array<Record<string, unknown>> = [];
       const record = (step: string, body: Record<string, any>) => {
@@ -631,21 +777,38 @@ describe("MCP-OPS-S3-TOOLS-001: the compaction runbook over POST /mcp only", () 
       });
 
       const sync = await mcpTool("s3_sync", { namespace: "runbook" });
-      expect(sync.isError).toBe(true);
-      expect(sync.body.code).toBe("S3_DISABLED");
+      expect(sync.isError).toBe(false);
+      expect(sync.body.success).toBe(true);
+      expect(sync.body.failed).toBe(0);
+      expect(sync.body.uploaded).toBeGreaterThan(0);
+      expect(mock.objects.size).toBeGreaterThan(0);
       record("sync", {
-        success: sync.body.success,
-        code: sync.body.code,
-        error: sync.body.error,
+        namespace: sync.body.namespace,
+        direction: sync.body.direction,
+        uploaded: sync.body.uploaded,
+        downloaded: sync.body.downloaded,
+        skipped: sync.body.skipped,
+        failed: sync.body.failed,
+        remoteObjects: mock.objects.size,
+        summary: sync.body.summary,
       });
 
       const status = await mcpTool("s3_status", {});
       expect(status.isError).toBe(false);
-      expect(status.body).toMatchObject({ success: true, enabled: false, total: 0 });
+      expect(status.body.success).toBe(true);
+      expect(status.body.enabled).toBe(true);
+      expect(status.body.total).toBeGreaterThanOrEqual(1);
+      const runbookRow = status.body.namespaces.find(
+        (row: any) => row.ns === "runbook",
+      );
+      expect(runbookRow).toBeDefined();
+      expect(runbookRow.objectsRecorded).toBeGreaterThan(0);
       record("status", {
         enabled: status.body.enabled,
         total: status.body.total,
         namespaces: status.body.namespaces.length,
+        runbookRecordedObjects: runbookRow.objectsRecorded,
+        countSource: runbookRow.countSource,
       });
 
       // The transcript is emitted only after every assertion above passed, so
