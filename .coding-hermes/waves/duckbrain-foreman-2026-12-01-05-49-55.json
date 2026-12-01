@@ -1,0 +1,28 @@
+{
+  "scheduler_tick_id": "duckbrain-foreman-2026-12-01-05-49-55",
+  "created_utc": "2026-12-01T05:56:40Z",
+  "block": "HARDEN-DUCKBRAIN-010",
+  "mode": "serial (slots=1: loadavg 19.05 on 16 cores; loaded box mandates 1 worker, not idle)",
+  "wave_budget": 12,
+  "selection": "resume-first: prior tick duckbrain-foreman-2026-12-01-03-03-08 named TESTQ-2026-12-01-1 as next handle in the HARDEN-DUCKBRAIN-010 loop; contract row HARDEN-DUCKBRAIN-001 stays pending by design (driver)",
+  "rows": [
+    {
+      "id": "TESTQ-2026-12-01-1",
+      "worktree": "/home/kara/worktrees/duckbrain-TESTQ-2026-12-01-1",
+      "branch": "wt/TESTQ-2026-12-01-1",
+      "base_sha": "9e1680b8",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "brief": "/tmp/dbfmtick-20261201-054955-brief-TESTQ-2026-12-01-1.txt",
+      "status": "landed complete: product e322216d, merge 5ef7829c, judge 116af008 PASS"
+    }
+  ],
+  "verified_facts": [
+    "LIVE RED proof at base 9e1680b8: env TZ=Pacific/Midway pnpm vitest run src/mcp/tools/list-keys-perf001.test.ts -> 1 failed (line 284 expect(squashResult.success).toBe(true)) / 6 passed; works any day, no month-window wait",
+    "seam: remember.ts:181 getTimeBasedPartition() = LOCAL month clock (storage bucketing); forget.ts:197-201 duplicates it; test line 279 uses UTC toISOString().slice(0,7) = the second clock",
+    "gitreins task TESTQ-2026-12-01-1 created + started pre-dispatch (in_progress)",
+    "CI health at dispatch: 3/3 recent runs success on wojons/duckbrain (latest 9e1680b8 closeout run 2026-12-01T05:29:56Z)"
+  ],
+  "gitreins_task": "TESTQ-2026-12-01-1",
+  "session": "384e1a9a-0234-4156-b965-5a53bec1a9cd"
+}
