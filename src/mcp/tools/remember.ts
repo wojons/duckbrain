@@ -177,8 +177,15 @@ interface RememberOutput {
 /**
  * Determine partition value (time-based partitioning)
  * Returns YYYY-MM format
+ *
+ * This is the SINGLE storage month clock: the one place the local-month
+ * partition string is computed. rememberTool buckets records with it;
+ * every other consumer (forget tombstones, tests squashing a partition)
+ * must import this helper instead of re-deriving the month with a second
+ * clock (a UTC-derived string empties the squash target during the
+ * local/UTC month-boundary window — TESTQ-2026-12-01-1).
  */
-function getTimeBasedPartition(): string {
+export function getTimeBasedPartition(): string {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
