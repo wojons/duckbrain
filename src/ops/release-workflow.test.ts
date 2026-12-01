@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 type WorkflowStep = {
   name?: string;
   run?: string;
-  env?: Record<string, string | undefined>;
+  env: Record<string, string | undefined>;
 };
 
 type ParsedWorkflow = {
-  on?: { push: { tags: string[] } };
+  on: { push: { tags: string[] } };
   jobs: { release: { steps: WorkflowStep[] } };
 };
 
@@ -36,7 +36,7 @@ describe("release workflow", () => {
   it("parses and wires npm publication to version tag pushes", () => {
     const workflow = readReleaseWorkflow();
     expect(workflow.on.push.tags).toContain("v*");
-    const steps = workflow.jobs.release.steps;
+    const steps = workflow.jobs.release.steps as [WorkflowStep, ...WorkflowStep[]];
     const build = steps.findIndex((step: { name?: string }) => step.name === "Build CLI for npm package");
     const publish = steps.findIndex((step: { name?: string }) => step.name === "Publish package to npm");
     expect(build).toBeGreaterThanOrEqual(0);
