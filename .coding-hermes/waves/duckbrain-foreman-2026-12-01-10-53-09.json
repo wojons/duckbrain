@@ -1,0 +1,56 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-01-10-53-09",
+  "tick_id": "duckbrain-foreman-2026-12-01-10-53-09",
+  "block": "HARDEN-DUCKBRAIN-010",
+  "block_note": "contract row HARDEN-DUCKBRAIN-001 pending by design (loop driver); this wave dispatches 2 in-block feeder rows + 1 cross-block slot fill (GAP-034, clause 17)",
+  "created_utc": "2026-12-01T11:22:00Z",
+  "base_branch": "main",
+  "base_sha": "eb9d7421",
+  "origin_main_at_manifest": "b481c7ec",
+  "slots": 3,
+  "slots_derivation": "max(1, min(6, 16 - ceil(12.19))) = 3; WAVE_BUDGET 12 not binding",
+  "model": "glm-5.3-flash",
+  "provider": "opencode-go-2",
+  "workers": [
+    {
+      "row": "MCP-OPS-S3-TOOLS-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-MCP-OPS-S3-TOOLS-001",
+      "branch": "wt/MCP-OPS-S3-TOOLS-001",
+      "base_sha": "eb9d7421",
+      "brief": "/tmp/brief-MCP-OPS-S3-TOOLS-001.txt",
+      "scope": "src/mcp/** (+ minimal src/http exports if unavoidable)",
+      "status": "pending-dispatch"
+    },
+    {
+      "row": "QUERY-HTTP-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-QUERY-HTTP-001",
+      "branch": "wt/QUERY-HTTP-001",
+      "base_sha": "eb9d7421",
+      "brief": "/tmp/brief-QUERY-HTTP-001.txt",
+      "scope": "src/http/** + src/auth/middleware.ts + capabilities.ts + docs (decision path only if blocked)",
+      "status": "pending-dispatch"
+    },
+    {
+      "row": "GAP-034",
+      "priority": "P3",
+      "block": "GAP (cross-block slot fill per foreman clause 17)",
+      "worktree": "/home/kara/worktrees/duckbrain-GAP-034",
+      "branch": "wt/GAP-034",
+      "base_sha": "eb9d7421",
+      "brief": "/tmp/brief-GAP-034.txt",
+      "scope": "package.json + pnpm-lock.yaml + package-lock.json (dev deps minor/patch only)",
+      "status": "pending-dispatch"
+    }
+  ],
+  "independence": "no depends_on edges between the three rows (verified from canonical rows); disjoint file sets: src/mcp vs src/http+auth vs lockfiles",
+  "excluded": {
+    "JUDGE-TIER2-001": "defer_reason owner-decision (gitreins-repo change + owner-gated pipx upgrade) — not dispatchable despite block_drive ready=1",
+    "REST-FILTERED-WRITES-001": "rides the src/http tables write seam with QUERY-HTTP-001 — held for next tick to keep seams disjoint",
+    "CLI-TABLES-VERBS-001": "capabilities.ts + parity seam collides with QUERY-HTTP-001 — held",
+    "HARDEN-DUCKBRAIN-001": "contract row, pending by design (loop driver)"
+  },
+  "merge_plan": "serial merges in dispatch order MCP -> QUERY -> GAP (dep refresh last), full gates re-run per merge on merged tree, then push + parity check",
+  "status": "composing"
+}
