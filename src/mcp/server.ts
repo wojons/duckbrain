@@ -18,6 +18,10 @@ import { squashToolDef, compactionStatsToolDef } from "./tools/squash";
 import { tableToolDefs } from "./tools/tables";
 // AUTH-TOKEN-MINT-001: token administration tools (mint/list/revoke).
 import { tokenToolDefs } from "./tools/token";
+// MCP-OPS-S3-TOOLS-001: the S3 durability + operations plane (status, sync,
+// ghost list/clear, namespace prune, consolidate) over the same cores the
+// HTTP routes call.
+import { operationsToolDefs } from "./tools/ops";
 import { searchTool, searchToolMetadata } from "./tools/search";
 import {
   enforceNamespaceScope,
@@ -261,6 +265,23 @@ export function registerTools(): void {
     );
   }
 
+  // MCP-OPS-S3-TOOLS-001: S3 durability and operations verbs. Like the token
+  // block above, every handler is a thin adapter over the core the HTTP route
+  // calls (squash is hardened in place; these close the rest of the compaction
+  // runbook). Registration is what makes the surface reachable — the handlers
+  // themselves carry the namespace-grant + role + dry-run/confirm gates.
+  for (const def of operationsToolDefs) {
+    server.registerTool(
+      def.name,
+      {
+        title: def.title,
+        description: def.description,
+        inputSchema: def.inputSchema,
+      },
+      wrapHandler(def.handler as (input: any) => Promise<any>),
+    );
+  }
+
   // RETR-001 keyword search had a metadata def but was never registered, so
   // the MCP surface lacked the offline keyword path entirely. Registration
   // adds the namespace/table-independent grant check the REST route performs
@@ -393,6 +414,12 @@ function registerCustomToolsOnServer(manager: CustomRuntimeManager): void {
       "token_create",
       "token_list",
       "token_revoke",
+      // MCP-OPS-S3-TOOLS-001: nor a maintenance/S3 verb.
+      "s3_status",
+      "s3_sync",
+      "s3_ghosts",
+      "namespaces_prune",
+      "consolidate",
     ]),
   );
 }

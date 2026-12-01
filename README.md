@@ -434,9 +434,14 @@ DuckBrain exposes these MCP tools (available over stdio and MCP-over-HTTP at `PO
 - **`forget`** — Mark a memory as tombstoned
 - **`squash`** — Compact old memory partitions (JSONL → Parquet, remove tombstones)
 - **`get_compaction_stats`** — Report repository compaction health
+- **`s3_status`** / **`s3_sync`** / **`s3_ghosts`** — S3 durability: report sync state, push/pull a namespace, list or clear ghost sync state (admin; ghost clear is dry-run by default)
+- **`namespaces_prune`** — Prune dead namespace registry mappings (dry-run by default; real prune needs `dryRun:false` + `confirm:true`)
+- **`consolidate`** — Read-only cross-namespace daily consolidation digest
 - **`create_namespace`** / **`list_namespaces`** / **`switch_namespace`** / **`delete_namespace`** — Namespace management (each namespace is its own git repo)
 - **`server_status`** — Check whether the HTTP server is listening (TCP port and/or Unix socket), report PID and MCP-over-HTTP endpoints
 - **`server_http_start`** — Trigger the HTTP server to start as a detached background process (port, socket, permissions, auth, rate-limit)
+
+The strongest destructive S3 verb (`s3 clear`, which deletes every remote object under a namespace) is deliberately **not** an MCP tool; it stays an explicit HTTP/CLI operator action with its own dry-run and who/why. `s3 query`/`s3 config` also stay off MCP for their documented cost/credential and host-locality reasons. See [MCP Tools Reference](docs/api/mcp-tools.md#operations-and-s3-tools-mcp-ops-s3-tools-001).
 
 ## HTTP API
 

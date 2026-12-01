@@ -30,6 +30,11 @@ DuckBrain exposes Model Context Protocol (MCP) tools that AI agents can use to s
 | [`table_delete`](#table_delete)                 | Delete the row matched by its primary key (tombstone change record)                                              |
 | [`search`](#search)                             | Offline keyword (full-text) search over memories — the `duckbrain search` core                                   |
 | [`query`](#query)                               | Run one read-only SELECT over a namespace's `memories` view — the `duckbrain query` core                         |
+| [`s3_status`](#s3_status)                       | Object-store sync status (recorded counts, drift, optional bounded verify) — admin                                |
+| [`s3_sync`](#s3_sync)                           | Push/pull one namespace through the shared S3 engine — namespace grant + admin/writer                            |
+| [`s3_ghosts`](#s3_ghosts)                       | List ghost sync state, or clear this namespace's ghost manifest/mapping (dry-run default, confirm)               |
+| [`namespaces_prune`](#namespaces_prune)         | Prune dead namespace registry mappings (dry-run default, confirm, admin)                                        |
+| [`consolidate`](#consolidate)                   | Read-only cross-namespace daily consolidation digest (admin)                                                    |
 
 > **Profiles are visibility presets, not security boundaries.** Selecting
 > profiles changes `tools/list` advertising only — every `tools/call` remains
@@ -138,6 +143,97 @@ rebuild`); unlike `recall`, it never silently falls back to semantic ranking.
 `{ "namespace": "…", "sql": "SELECT count(*) AS n FROM memories" }` — read-only:
 mutating statements are rejected (`code: "READ_ONLY_QUERY"`) and results are
 capped at 1000 rows. Refusals by policy are audited as `op: "sql.read"`.
+
+## Operations and S3 tools (MCP-OPS-S3-TOOLS-001)
+
+The HTTP operations/S3 plane was reachable to a remote agent, but the MCP tool
+list stopped at `squash`, so an MCP-only agent could START the compaction
+runbook and not finish it. These five tools close that gap as **thin adapters
+over the same cores the HTTP routes call** — not a second implementation:
+
+| Tool | Shared implementation | HTTP equivalent |
+| --- | --- | --- |
+| `s3_status` | `src/s3/cli.ts` (`collectS3StatusReport`) | `GET /api/ops/s3/status` |
+| `s3_sync` | `src/s3/sync.ts` (`syncNamespace`) | `POST /api/ns/:ns/s3/sync` |
+| `s3_ghosts` | `src/namespaces/lifecycle.ts` (`findGhostSyncState` / `sweepGhostSyncState`) | `GET/POST /api/ns/:ns/s3/ghosts`, `POST /api/ns/:ns/s3/ghosts/clear` |
+| `namespaces_prune` | `src/namespaces/prune.ts` (`planNamespacePrune` / `applyNamespacePrune`) | `POST /api/ops/namespaces/prune` |
+| `consolidate` | `src/cli/consolidate.ts` (`collectNamespaceDeltas` / `buildDigestText`) | `POST /api/ops/consolidate` |
+
+**Authorization and safety.** The namespace grant is graded first
+(`enforceNamespaceScope`) on the namespace the call would touch. Admin-only
+steps (`s3_status`, `namespaces_prune`, `consolidate`, and the `s3_ghosts`
+clear action) then grade `admin`; `s3_sync` grades `admin|writer`, exactly like
+its HTTP route. A refusal is the same machine-readable payload REST returns
+(`code: "FORBIDDEN"`, `reason: "role"`, or `code: "NAMESPACE_SCOPE"`,
+`reason: "namespace_scope"`). Destructive verbs are safe by default:
+`namespaces_prune` and `s3_ghosts action:"clear"` perform zero writes unless
+the caller sends `dryRun:false` **and** `confirm:true` (the clear/list default
+is a preview). Every run appends one `surface:"mcp"` lifecycle line with the
+principal and outcome.
+
+### `s3_status`
+
+```json
+{ "namespace": "my-app", "verify": false }
+```
+
+Omit `namespace` for the fleet-wide report. The default reads the recorded
+state and lists no bucket objects; `verify:true` compares a bounded sample
+(`sample`, default 1000, hard budget 5000) and an over-budget request is
+refused with the same `--allow-many-objects` escape hatch the route names.
+Admin only.
+
+### `s3_sync`
+
+```json
+{ "namespace": "my-app", "direction": "push" }
+```
+
+Runs the same engine, per-root lock and deadline watchdog as
+`POST /api/ns/:ns/s3/sync`. Refusal codes match the route: `S3_DISABLED`,
+`SYNC_IN_PROGRESS`, `NAMESPACE_NOT_FOUND`, `SYNC_FAILED`. Namespace grant plus
+`admin` or `writer`.
+
+### `s3_ghosts`
+
+```json
+{ "namespace": "my-app", "action": "list" }
+{ "namespace": "my-app", "action": "clear", "dryRun": false, "confirm": true, "reason": "post-compaction cleanup" }
+```
+
+`action:"list"` (the default) returns this namespace's ghost manifest/mapping
+plus the full root-level plan. `action:"clear"` is DRY-RUN BY DEFAULT: omitting
+`dryRun:false` returns `wouldPrune` and changes nothing. A real clear requires
+`dryRun:false` + `confirm:true`, is admin-only, and the core receives
+`only:[namespace]` so a sweep can never widen past the caller's namespace.
+
+### `namespaces_prune`
+
+```json
+{ "dryRun": true, "residueOnly": false }
+{ "dryRun": false, "confirm": true }
+```
+
+Removes registry mappings whose directory no longer exists. A bare call is a
+preview (byte-identical config), a real run needs `confirm:true`, and rows
+refused by the path-safety guard are reported and kept. Admin only.
+
+### `consolidate`
+
+```json
+{ "date": "2026-11-04" }
+```
+
+Read-only analysis: per-namespace delta/dedup counts plus the digest text,
+defaulting to yesterday (UTC). `--write-digest` remains a host CLI decision, so
+this tool never writes a memory. Admin only.
+
+**Deliberately not on MCP.** `s3 clear` (remote-object destruction),
+`s3 query` (arbitrary bucket-side SQL whose cost/credential scope a namespace
+grant cannot bound) and `s3 config` (host-local view already carried by
+`s3_status`) stay off the MCP surface; the reasons are recorded in
+`src/surface/capabilities.ts` (`na.mcp`) and pinned by
+`src/mcp/tools/ops-s3-tools-mcp-ops-s3-tools-001.test.ts`.
 
 ## Tool Details
 

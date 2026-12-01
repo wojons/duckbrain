@@ -15,6 +15,26 @@ Two outcomes are allowed per verb: **exposed** (a route with the same
 implementation the CLI calls) or **CLI-only** (with the security or safety
 reason written down). Silence is not an option.
 
+## MCP surface (MCP-OPS-S3-TOOLS-001)
+
+The same cores are also reachable as MCP tools, so an agent connected only over
+MCP can finish the compaction runbook without a shell or a second transport:
+
+| Tool | Same HTTP core | Gate |
+|------|----------------|------|
+| `s3_status` | `collectS3StatusReport` (`GET /api/ops/s3/status`) | admin |
+| `s3_sync` | `syncNamespace` (`POST /api/ns/:ns/s3/sync`) | namespace grant + admin/writer |
+| `s3_ghosts` | `findGhostSyncState` / `sweepGhostSyncState` (`/api/ns/:ns/s3/ghosts[/clear]`) | grant to list; admin + confirm to clear |
+| `namespaces_prune` | `planNamespacePrune` / `applyNamespacePrune` | admin; dry-run default + confirm |
+| `consolidate` | `collectNamespaceDeltas` / `buildDigestText` | admin; read-only |
+
+Deliberately **not** MCP tools: `s3 clear` (remote-object destruction remains an
+explicit HTTP/CLI operator action with its own dry-run + who/why),
+`s3 query` (arbitrary bucket-side SQL whose cost and credential scope a
+namespace grant cannot bound) and `s3 config` (the host-local view is already in
+`s3_status`). Their `na.mcp` reasons live in `src/surface/capabilities.ts` and
+are pinned by the MCP ops test.
+
 ## Exposed
 
 | Verb | Route | Notes |

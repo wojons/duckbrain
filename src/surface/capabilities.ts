@@ -157,6 +157,7 @@ export const CAPABILITIES: readonly Capability[] = [
     summary: "Cross-namespace daily consolidation digest",
     cli: { verb: "consolidate" },
     http: ["POST /api/ops/consolidate"],
+    mcp: ["consolidate"],
   },
   {
     id: "memory.reads",
@@ -318,6 +319,7 @@ export const CAPABILITIES: readonly Capability[] = [
     summary: "Prune stale namespace segments (`namespaces prune`, dry-run default)",
     cli: { verb: "namespaces" },
     http: ["POST /api/ops/namespaces/prune"],
+    mcp: ["namespaces_prune"],
   },
 
   // ── declared tables (SUPA wave) ──────────────────────────────────────────
@@ -392,27 +394,37 @@ export const CAPABILITIES: readonly Capability[] = [
     id: "s3.status",
     // SURFACE-S3-001: the per-namespace form (object count, drift, last push)
     // joins the fleet-wide report the ops surface already served.
+    // MCP-OPS-S3-TOOLS-001: the report is reachable over MCP as s3_status.
     summary: "Object-store sync status (last push, object count, drift)",
     cli: { verb: "s3", sub: "status", dispatcher: S3_DISPATCHER },
     http: ["GET /api/ops/s3/status", "GET /api/ns/:ns/s3"],
+    mcp: ["s3_status"],
   },
   {
     id: "s3.sync",
     // SURFACE-S3-001: sync is reachable over HTTP now — same engine, same
     // lock (a concurrent trigger is 409, not a queue), deadline-bounded.
+    // MCP-OPS-S3-TOOLS-001: s3_sync is the same trigger from an agent session.
     summary: "Trigger an S3 push/pull for a namespace",
     cli: { verb: "s3", sub: "sync", dispatcher: S3_DISPATCHER },
     http: ["POST /api/ns/:ns/s3/sync"],
+    mcp: ["s3_sync"],
   },
   {
     id: "s3.query",
     summary: "SQL over the object store's manifest/segments",
     cli: { verb: "s3", sub: "query", dispatcher: S3_DISPATCHER },
+    na: {
+      mcp: "arbitrary bucket-side SQL: its scan cost and the daemon credential scope cannot be bounded by a namespace grant, so it stays a host CLI decision (docs/api/ops-surface-decisions.md); s3_status answers the operational question without the SQL surface",
+    },
   },
   {
     id: "s3.config",
     summary: "Show the resolved S3 configuration",
     cli: { verb: "s3", sub: "config", dispatcher: S3_DISPATCHER },
+    na: {
+      mcp: "host-local configuration view: the same resolved store (endpoint/bucket/prefix/path style) is already carried by s3_status, so an MCP tool would duplicate one host-shaped view",
+    },
   },
   {
     id: "s3.clear",
@@ -421,12 +433,17 @@ export const CAPABILITIES: readonly Capability[] = [
     summary: "Clear remote objects for a namespace (destructive, confirm)",
     cli: { verb: "s3", sub: "clear", dispatcher: S3_DISPATCHER },
     http: ["POST /api/ns/:ns/s3/clear"],
+    na: {
+      mcp: "the strongest destructive S3 verb is deliberately kept off the MCP surface for this row: an agent session can finish the compaction runbook with s3_ghosts (list + scoped clear) without a tool that deletes every remote object under a namespace; remote-object destruction stays an explicit HTTP/CLI operator action with its own dry-run + who/why",
+    },
   },
   {
     id: "s3.ghosts",
     // SURFACE-S3-001: the compaction runbook's cleanup step (list + scoped
     // sweep) now has a route, so an agent can finish the runbook without a
     // shell.
+    // MCP-OPS-S3-TOOLS-001: s3_ghosts is both halves (list default, clear with
+    // dry-run by default + confirm).
     summary: "List/remove ghost objects left by compaction",
     cli: { verb: "s3", sub: "ghosts", dispatcher: S3_DISPATCHER },
     http: [
@@ -434,6 +451,7 @@ export const CAPABILITIES: readonly Capability[] = [
       "POST /api/ns/:ns/s3/ghosts",
       "POST /api/ns/:ns/s3/ghosts/clear",
     ],
+    mcp: ["s3_ghosts"],
   },
 
   // ── observability / ops plane ────────────────────────────────────────────
