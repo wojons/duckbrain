@@ -631,6 +631,68 @@ describe("DF-2026-37 — POST /binding writes through the registry, least-privil
 });
 
 // ---------------------------------------------------------------------------
+// 3c. DF-2026-38 — fail-closed identity: no explicit project+grade, no write
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-38 — POST /binding refuses identity-less rows (fail-closed)", () => {
+  it("the MFH-006 probe body answers 422 BINDING_IDENTITY_REQUIRED", async () => {
+    const app = createApp();
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: { key: "probe" },
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+    expect(res.body.error).toContain("project");
+    expect(res.body.error).toContain("grade");
+    // The identity gate runs BEFORE field validation, so this is not a
+    // session_id VALIDATION_ERROR.
+    expect(res.body.code).not.toBe("VALIDATION_ERROR");
+  });
+
+  it("missing grade alone, or missing project alone, is the same named refusal", async () => {
+    const app = createApp();
+    const noGrade = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-id-no-grade", grade: undefined }),
+    });
+    expect(noGrade.status).toBe(422);
+    expect(noGrade.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+
+    const noProject = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-id-no-project", project: undefined }),
+    });
+    expect(noProject.status).toBe(422);
+    expect(noProject.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+
+    const blankProject = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-id-blank-project", project: "  " }),
+    });
+    expect(blankProject.status).toBe(422);
+    expect(blankProject.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+  });
+
+  it("an explicit project + grade unknown (the fail-closed grade) is admitted", async () => {
+    const app = createApp();
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-id-unknown",
+        chat_id: "c-id-unknown",
+        thread_id: "t-id-unknown",
+        grade: "unknown",
+      }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.outcome).toBe("inserted");
+    expect(res.body.grade).toBe("unknown");
+    expect(res.body.project).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 4. fail-closed protocol version gate
 // ---------------------------------------------------------------------------
 
