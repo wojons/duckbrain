@@ -1,0 +1,48 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-01-03-03-08",
+  "session_id": "bb5349b4-c094-405e-9613-bf3dc16294b5",
+  "block": {
+    "id": "HARDEN-DUCKBRAIN-010",
+    "contract_row": "HARDEN-DUCKBRAIN-001",
+    "kind": "hardening-loop fire (feeder: dispatch next independently actionable row; contract row stays pending)",
+    "selected_row": "TESTQ-2026-11-29-1",
+    "selection_reason": "block_drive top DRIVE is HARDEN-DUCKBRAIN-010 (9/10 done, only the P0 loop-contract row ready); the contract row is a loop driver, not an implementation — feeder picks one bounded, repo-owned subgoal row. TESTQ-2026-11-29-1: fresh-system red from undeclared python3/PyYAML in src/ops/release-workflow.test.ts, premise re-verified at 3ca5ea3d, acceptance is deterministic (no timing-sensitive work on a loaded box). Serial fallback because slots=1."
+  },
+  "base_sha": "3ca5ea3d10a21eea21e3a0c5940566e53afe4e4a",
+  "wave_budget": 12,
+  "slots": 1,
+  "slots_reason": "loadavg 36.26 on 16 cores -> max(1, min(6, 16-ceil(36.26))) = 1; SERIAL path mandated by loaded box (never idle)",
+  "mode": "serial",
+  "created_at": "2026-12-01T03:03Z",
+  "status": "complete",
+  "finished_at": "2026-12-01T05:20Z",
+  "workers": [
+    {
+      "row": "TESTQ-2026-11-29-1",
+      "worktree": "/home/kara/worktrees/duckbrain-TESTQ-2026-11-29-1",
+      "branch": "wt/TESTQ-2026-11-29-1",
+      "brief": "/home/kara/.hermes/cache/scratch/dbfmtick-20261201-030308/brief-TESTQ-2026-11-29-1-safe.md",
+      "model": "glm-5.3-flash",
+      "provider": "opencode-go-2",
+      "base_sha": "3ca5ea3d10a21eea21e3a0c5940566e53afe4e4a",
+      "state": "landed",
+      "worker_commit": "a27d0f3abbe882d8a8dc7cfa949950cf2e004232",
+      "foreman_fixup_commits": [
+        "1b10534ad81f6f76bd560b6fecdb6aee33de6b32 (pnpm tsc --noEmit strict fixups, type/helper region only)",
+        "7c0e8e8f0f663ca110ea37a30ccc6bf51e1b95fc (package-lock.json stepped for the yaml devDependency; HARDEN-DUCKBRAIN-004 lockstep + SUP-CI-20261020-DB sync gates were red on the 2-of-3 lock surfaces)"
+      ],
+      "merge_commits": ["f22d67f2bcd07b0b1095fbe900bc1a5fa6e29c8b", "f9cb2c75a9d847c2d46c25faf6259ad75a1c949f"],
+      "head_at_closeout_base": "f9cb2c75a9d847c2d46c25faf6259ad75a1c949f",
+      "verify": {
+        "focused": "1 file / 1 test green, both with and without a python3 stub on PATH (worker + foreman independently)",
+        "tsc_noEmit": "0 errors on merged tree",
+        "lockstep_sync": "17/17 green after package-lock step",
+        "full_suite": "2781/2782 passed at merged tree; single residual failure = pre-existing UTC/local month-boundary bug in list-keys-perf001.test.ts (filed TESTQ-2026-12-01-1, reproduces red at untouched baseline 3ca5ea3d, hosted CI green same sha)"
+      },
+      "dispatch_note": "9 dispatch attempts: hermes chat -q $(cat) and --query-file both failed session.create; -z with the brief failed on payload size/content through the harness eval; success = hermes chat --query-file (attempt 10) once the gateway's transient refusal window eased"
+    }
+  ],
+  "serial_reason_recorded": "loadavg 36.26/16 cores -> slots=1; block offered only the P0 loop-contract ready row, feeder dispatched one subgoal",
+  "canonical_residue_preserved": "27 untracked docs/design/memfab-handbook/ build artifacts (newest 2026-11-29 03:33, no live opener) — untouched, excluded from every commit",
+  "stale_marker_removed": ".git/ORIG_HEAD = 4f2dbd493594c90c06957cddb41d6d2d3174d4d1 (published ancestor; merge d30f6644 completed and pushed; see ownership receipt /home/kara/.hermes/cache/scratch/dbfmtick-20261201-030308/ownership-receipt.json)"
+}
