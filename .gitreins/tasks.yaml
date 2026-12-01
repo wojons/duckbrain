@@ -3843,5 +3843,6 @@ tasks:
     lock surface package-lock.json stepped in the same commit; pnpm tsc --noEmit 0
     errors, lockstep gate src/ops/release-workflow.test.ts green, full vitest suite
     exit 0; no major bumps, no runtime dep changes
-  status: in_progress
+  status: complete
   created_at: '2026-12-01T11:26:20.243619+00:00'
+  completed_at: '2026-12-01T12:39:40.627146+00:00'

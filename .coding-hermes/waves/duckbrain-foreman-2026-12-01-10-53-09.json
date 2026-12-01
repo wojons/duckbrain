@@ -2,55 +2,58 @@
   "wave_id": "duckbrain-foreman-2026-12-01-10-53-09",
   "tick_id": "duckbrain-foreman-2026-12-01-10-53-09",
   "block": "HARDEN-DUCKBRAIN-010",
-  "block_note": "contract row HARDEN-DUCKBRAIN-001 pending by design (loop driver); this wave dispatches 2 in-block feeder rows + 1 cross-block slot fill (GAP-034, clause 17)",
+  "block_note": "contract row HARDEN-DUCKBRAIN-001 pending by design (loop driver); 2 in-block feeders dispatched/attempted + 1 cross-block slot fill (GAP-034, clause 17)",
   "created_utc": "2026-12-01T11:22:00Z",
+  "finalized_utc": "2026-12-01T12:30:00Z",
   "base_branch": "main",
-  "base_sha": "eb9d7421",
-  "origin_main_at_manifest": "b481c7ec",
+  "base_sha_at_manifest": "eb9d7421",
+  "main_after_tick_commits": "1b13ce5e (plus board/registry closeout commits)",
   "slots": 3,
   "slots_derivation": "max(1, min(6, 16 - ceil(12.19))) = 3; WAVE_BUDGET 12 not binding",
   "model": "glm-5.3-flash",
-  "provider": "opencode-go-2",
+  "provider_requested": "opencode-go-2",
+  "provider_served": "zai-glm-default (dominant) + morph-kimik31 blip — opencode-go-2 does not serve glm-5.3-flash; provider silently fell back, model stayed authorized",
   "workers": [
+    {
+      "row": "GAP-034",
+      "priority": "P3",
+      "mode": "foreman-direct (dispatch path concretely blocked at tick start; mechanical lockfile row)",
+      "worktree": "/home/kara/worktrees/duckbrain-GAP-034",
+      "branch": "wt/GAP-034",
+      "product_commit": "4f90dabf",
+      "merge_commit": "f71fdd23",
+      "status": "landed-merged-pushed",
+      "gates": "pnpm tsc --noEmit 0 errors; lockstep file green; full vitest 323/323 files 2782/2782 tests exit 0 (clean merged-tree run); hosted CI green on merge (run 11:45:31Z)",
+      "judge": "run ff9ae5ea (cd23eeee): tier2 COMPLETE + 4/4 criteria PASS (judge re-ran full suite 2x fresh green); tier1 tests-arm exec failure 'nice=nice -n 10' wall 0.0s = runner-environment defect; re-judge in flight"
+    },
     {
       "row": "MCP-OPS-S3-TOOLS-001",
       "priority": "P1",
       "worktree": "/home/kara/worktrees/duckbrain-MCP-OPS-S3-TOOLS-001",
       "branch": "wt/MCP-OPS-S3-TOOLS-001",
-      "base_sha": "eb9d7421",
+      "base_sha": "f71fdd23",
       "brief": "/tmp/brief-MCP-OPS-S3-TOOLS-001.txt",
-      "scope": "src/mcp/** (+ minimal src/http exports if unavoidable)",
-      "status": "pending-dispatch"
+      "pointer": "/tmp/ptr-MCP-OPS-S3-TOOLS-001.txt",
+      "status": "dispatch-blocked",
+      "evidence": "worker session local-b16ed00bae7975d69c0e73459534ff8024de2208ba8fd6113aa7297ffe7037ff ran 33 API calls (8097 out) then was severed by gateway disconnect; zero writes in worktree; session.resume refused (gateway wedge). Row returned to pending with foreman_note."
     },
     {
       "row": "QUERY-HTTP-001",
       "priority": "P1",
       "worktree": "/home/kara/worktrees/duckbrain-QUERY-HTTP-001",
       "branch": "wt/QUERY-HTTP-001",
-      "base_sha": "eb9d7421",
+      "base_sha": "f71fdd23",
       "brief": "/tmp/brief-QUERY-HTTP-001.txt",
-      "scope": "src/http/** + src/auth/middleware.ts + capabilities.ts + docs (decision path only if blocked)",
-      "status": "pending-dispatch"
-    },
-    {
-      "row": "GAP-034",
-      "priority": "P3",
-      "block": "GAP (cross-block slot fill per foreman clause 17)",
-      "worktree": "/home/kara/worktrees/duckbrain-GAP-034",
-      "branch": "wt/GAP-034",
-      "base_sha": "eb9d7421",
-      "brief": "/tmp/brief-GAP-034.txt",
-      "scope": "package.json + pnpm-lock.yaml + package-lock.json (dev deps minor/patch only)",
-      "status": "pending-dispatch"
+      "pointer": "/tmp/ptr-QUERY-HTTP-001.txt",
+      "status": "dispatch-blocked",
+      "evidence": "4 dispatch attempts across -q / --query-file full brief / --query-file 202-byte pointer: all died at gateway session.create. Row returned to pending with foreman_note."
     }
   ],
-  "independence": "no depends_on edges between the three rows (verified from canonical rows); disjoint file sets: src/mcp vs src/http+auth vs lockfiles",
-  "excluded": {
-    "JUDGE-TIER2-001": "defer_reason owner-decision (gitreins-repo change + owner-gated pipx upgrade) — not dispatchable despite block_drive ready=1",
-    "REST-FILTERED-WRITES-001": "rides the src/http tables write seam with QUERY-HTTP-001 — held for next tick to keep seams disjoint",
-    "CLI-TABLES-VERBS-001": "capabilities.ts + parity seam collides with QUERY-HTTP-001 — held",
-    "HARDEN-DUCKBRAIN-001": "contract row, pending by design (loop driver)"
+  "resume_plan": "next tick: worktrees already exist at f71fdd23 with node_modules installed; dispatch MCP-OPS-S3-TOOLS-001 and QUERY-HTTP-001 via the pointer-brief form when gateway session.create answers; briefs carry verified red arms and acceptance criteria",
+  "held_back": {
+    "JUDGE-TIER2-001": "defer_reason owner-decision (gitreins-repo change + owner-gated pipx upgrade)",
+    "REST-FILTERED-WRITES-001": "shares src/http tables seam with QUERY-HTTP-001 — dispatch after it lands",
+    "CLI-TABLES-VERBS-001": "capabilities.ts/parity seam collision with QUERY-HTTP-001 — dispatch after it lands"
   },
-  "merge_plan": "serial merges in dispatch order MCP -> QUERY -> GAP (dep refresh last), full gates re-run per merge on merged tree, then push + parity check",
-  "status": "composing"
+  "status": "finalized"
 }
