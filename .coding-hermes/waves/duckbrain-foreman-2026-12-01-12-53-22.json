@@ -1,0 +1,58 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-01-12-53-22",
+  "wave_id": "duckbrain-foreman-2026-12-01-12-53-22",
+  "block": "HARDEN-DUCKBRAIN-010",
+  "block_note": "Resume of last tick's block (event 8892 next-action): re-dispatch the two P1 rows that were gateway-dispatch-blocked. GAP-034 had already landed (f71fdd23) in the prior tick.",
+  "created_utc": "2026-12-01T13:38:01Z",
+  "finalized_utc": "2026-12-01T14:35:00Z",
+  "base_branch": "main",
+  "base_sha_at_manifest": "84e90e41619d26454451adfec21a6ee66c174a50",
+  "slots": 6,
+  "slots_derivation": "max(1, min(6, 16 - ceil(9.98))) = 6; WAVE_BUDGET 12 not binding; wave sized 2 by ready independent rows in block",
+  "status": "finalized",
+  "model": "glm-5.3-flash",
+  "provider_requested": "ollama-cloud",
+  "provider_served": "none:no-worker-session-created (3 dispatch attempts per row died at gateway session.create; verification ran foreman-direct under the default foreman seat)",
+  "workers": [
+    {
+      "row": "MCP-OPS-S3-TOOLS-001",
+      "title": "MCP surface has no S3 and no ops tools",
+      "mode": "verification recovery, foreman-direct (branch already carried 874712b2 feat + 0e0ec03a test)",
+      "worktree": "/home/kara/worktrees/duckbrain-MCP-OPS-S3-TOOLS-001",
+      "branch": "wt/MCP-OPS-S3-TOOLS-001",
+      "base_sha": "0e0ec03a (branch tip; base f71fdd23)",
+      "brief": "/tmp/brief-dbfm-20261201-125322-MCP-OPS-S3-TOOLS-001.txt",
+      "status": "landed",
+      "merge_commit": "e57e3406a51311ee546bfaa618d5c7117cd94748",
+      "judge_run_id": "f6f93a0d",
+      "judge_verdict_printed": "133a86c3",
+      "task_complete_verdict_printed": "617f0a38",
+      "gates": "npx tsc --noEmit exit 0; npx vitest run src/mcp 25 files/223 tests; merged tree pnpm tsc + pnpm test:run 324 files/2792 tests; test-counts.json synced (324/2792, --check matches)",
+      "ci": "hosted CI success on e57e3406 (run 46663771213)"
+    },
+    {
+      "row": "QUERY-HTTP-001",
+      "title": "query exists on MCP and CLI but has no HTTP route; raw-SQL grant middleware exported, never mounted",
+      "mode": "fresh implementation",
+      "worktree": "/home/kara/worktrees/duckbrain-QUERY-HTTP-001",
+      "branch": "wt/QUERY-HTTP-001",
+      "base_sha": "f71fdd23acf7957fa634ccae6efd31cbe566f6b8",
+      "brief": "/tmp/brief-dbfm-20261201-125322-QUERY-HTTP-001.txt",
+      "status": "dispatch_blocked",
+      "attempts": [
+        "hermes chat --query-file (proc_aeae79b704c1): 'Gateway did not answer session.create'",
+        "hermes -z pointer (proc_429887025b91): 'Gateway connection failed; no local fallback'",
+        "hermes chat --query-file retry (proc_1bbce81c888e): 'Gateway did not answer session.create'"
+      ],
+      "note": "worktree clean at f71fdd23, deps installed; row reverted to pending with full blocker note for next tick"
+    }
+  ],
+  "held_back": {
+    "REST-FILTERED-WRITES-001": "src/http tables seam shared with QUERY-HTTP-001 — dispatch after it lands",
+    "CLI-TABLES-VERBS-001": "capabilities.ts/parity seam collision with QUERY-HTTP-001 — dispatch after it lands",
+    "HARDEN-DUCKBRAIN-001": "contract row pending by design (loop driver)",
+    "JUDGE-TIER2-001": "defer_reason owner-decision (gitreins-repo change + owner-gated pipx upgrade)"
+  },
+  "resume_plan": "dispatch QUERY-HTTP-001 from wt/QUERY-HTTP-001 (brief staged), then REST-FILTERED-WRITES-001 and CLI-TABLES-VERBS-001 from the same block feeder set",
+  "main_after_tick_commits": ["e57e3406a51311ee546bfaa618d5c7117cd94748"]
+}
