@@ -1,0 +1,54 @@
+{
+  "generated_utc": "2026-12-01T10:22:00Z",
+  "producer": "scripts/restore-proof.sh (manual ops-tick run, tick duckbrain-ops-2026-12-01-10-01-40, NOT yet scheduled)",
+  "source_root": "/home/kara/duckbrain/namespaces",
+  "cli_surface": "node bin/duckbrain.js (shipped; dist/ 31377s older than src/ — STALE BUILD banner present during the run)",
+  "runs": [
+    {
+      "mode": "clean",
+      "prefix": "restore-proof/20261201T101725Z",
+      "namespaces": ["hermes", "chat-archive"],
+      "files": 655,
+      "bytes": 178951004,
+      "push_s": 39,
+      "pull_s": 39,
+      "wall_clock_s": 39,
+      "engine_exit": 0,
+      "script_exit": 0,
+      "result": "PASS",
+      "verified": "per-file sha256: 655/655 identical; namespace list PASS; scratch daemon known-key read HTTP 200 (2562 bytes)",
+      "rto_measured": {"namespace": "chat-archive", "files": 623, "bytes": 163087809, "pull_s": 31.2},
+      "cleanup": {"deleted": 657, "remaining": 0}
+    },
+    {
+      "mode": "negative-control",
+      "fault": "corrupt-one",
+      "prefix": "restore-proof/20261201T101907Z",
+      "namespaces": ["hermes"],
+      "files": 32,
+      "bytes": 15863195,
+      "push_s": 6,
+      "pull_s": 6,
+      "wall_clock_s": 6,
+      "engine_exit": 1,
+      "script_exit": 1,
+      "faulted_object": "restore-proof/20261201T101907Z/hermes/event/2026-11/current.jsonl",
+      "engine_caught": true,
+      "engine_attribution": "FAILED (integrity): ledger-sha256 sha256 0a69a9d... != ledger fd09f644... — corrupt bytes NOT written",
+      "result": "NEGATIVE CONTROL PASS (exit 1 is the expected outcome of a --fault run)",
+      "cleanup": {"deleted": 33, "remaining": 0}
+    }
+  ],
+  "projection_not_measured": [
+    {"namespace": "scheduler", "files": 259367, "bytes": 2818508091, "projected_s": 12994},
+    {"namespace": "pokemon-global", "files": 49683, "bytes": 97406261, "projected_s": 2489},
+    {"namespace": "fleet-quality", "files": 29091, "bytes": 242987767, "projected_s": 1457}
+  ],
+  "row_facts_at_tick": {
+    "restore_proof_timer": "ABSENT (42 user timers + 22 system timers censused; no restore-proof/restore drill unit)",
+    "scheduled_runs": 0,
+    "prior_manual_proofs": ["docs/evidence/backup-restore-proof-2026-11-05.md", "docs/evidence/s3-pull-completeness-2026-11-06.md"],
+    "prior_proof_age_days": 25,
+    "namespace_count_s3_status": 338
+  }
+}
