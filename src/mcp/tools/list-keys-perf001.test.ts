@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "fs";
 import path from "path";
 import { listKeysTool } from "./list_keys";
-import { rememberTool } from "./remember";
+import { rememberTool, getTimeBasedPartition } from "./remember";
 import { forgetTool } from "./forget";
 import { squashTool } from "./squash";
 import {
@@ -276,7 +276,7 @@ describe("PERF-001: REAL-tool invalidation (AC#2)", () => {
     // MCP-SQUASH-GATE-001: a real run needs confirm:true alongside dryRun:false.
     const squashResult = await squashTool({
       namespace: NS,
-      partition: "concept/" + new Date().toISOString().slice(0, 7),
+      partition: "concept/" + getTimeBasedPartition(),
       dryRun: false,
       confirm: true,
       aggressive: false,

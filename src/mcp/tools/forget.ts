@@ -9,6 +9,7 @@ import { z } from "zod";
 import { getDuckDBConnection } from "../../duckdb/connection";
 import { queryMemories, tombstoneMemory } from "../../duckdb/queries";
 import { getPartitionsForDomain } from "../../storage/manifest";
+import { getTimeBasedPartition } from "./remember";
 import {
   resolveNamespaceName,
   resolveNamespacePath,
@@ -191,18 +192,11 @@ export async function forgetTool(
 
 /**
  * Get partition path for a memory based on its key and domain
- * Uses time-based partitioning - matches what rememberTool uses
+ * Uses the shared storage month clock exported by rememberTool's module
+ * (single clock — never re-derive the partition here).
  */
 function getPartitionPathForMemory(_key: string, domain: string): string {
-  // Extract year-month from current time (must match rememberTool logic)
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const partitionValue = `${year}-${month}`;
-
-  // Use time-based partitioning only (no key-based sub-partitions)
-  // This matches the logic in rememberTool
-  return path.join(domain, partitionValue);
+  return path.join(domain, getTimeBasedPartition());
 }
 
 /**
