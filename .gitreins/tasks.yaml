@@ -3866,3 +3866,23 @@ tasks:
   status: complete
   created_at: '2026-12-01T13:38:55.843391+00:00'
   completed_at: '2026-12-01T14:20:19.328913+00:00'
+- id: DF-2026-37
+  title: FABRIC BINDING WRITE VERB + PRESET GRANT
+  criteria:
+  - 'PROOF: env CI=1 pnpm vitest run src/http/routes/fabric-binding.test.ts exits
+    0 with 69 or more passing tests including the DF-2026-37 write-verb describe (insert
+    201 with GET read-back equality, update replay 200 with monotonic turn). FAILIF:
+    that vitest command exits non-zero, or the former line-443 read-only assertion
+    has no write verb present in the working tree.'
+  - 'PROOF: in src/auth/fabric-token.ts the FABRIC_WRITER_TABLES list and fabricWriterTableGrants()
+    both include fabric_binding with rw, and env CI=1 pnpm vitest run src/auth/fabric-token.test.ts
+    exits 0. FAILIF: the fabric-writer preset map lacks fabric_binding rw, or that
+    token test suite exits non-zero.'
+  - 'PROOF: a principal whose tableGrants lack fabric_binding answers 403 code FORBIDDEN
+    naming fabric_binding on POST /api/fabric/v1/binding, proven by the grant-absent
+    test in src/http/routes/fabric-binding.test.ts, while env CI=1 pnpm vitest run
+    src/http/routes/fabric-records.test.ts exits 0 and pnpm tsc --noEmit exits 0 (legacy
+    fence intact). FAILIF: a grant-absent POST returns 2xx, or the records fence or
+    tsc exits non-zero.'
+  status: in_progress
+  created_at: '2026-12-01T23:44:22.825683+00:00'
