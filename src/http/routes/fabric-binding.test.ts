@@ -59,14 +59,24 @@ import {
 import { appendRowsToTable } from "../../duckdb/table-store";
 import { invalidateNamespaceSchema } from "../../serialization/schemaRegistry";
 import { ApiError } from "../middleware/errorHandler";
+import type { AuthPrincipal } from "../../auth/middleware";
 
 // ---------------------------------------------------------------------------
 // real express stack, mounted the way integration will mount it
 // ---------------------------------------------------------------------------
 
 function createApp(): express.Express {
+  return createAuthedApp(undefined);
+}
+
+/** DF-2026-37 — the same stack with a real principal injected via req.user. */
+function createAuthedApp(principal: AuthPrincipal | undefined): express.Express {
   const app = express();
   app.use(express.json());
+  app.use((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+    (req as express.Request & { user?: unknown }).user = principal;
+    next();
+  });
   app.use(FABRIC_API_PREFIX, createFabricBindingRoutes());
   // House flat-envelope error handler (the shape src/http/middleware's own
   // errorHandler emits for ApiError).
@@ -439,17 +449,184 @@ describe("DF-2026-31 — unbound sessions are fail-closed", () => {
     // The plugin's mapping: 404 ⇒ None ⇒ unscoped turn (no grade at all).
     expect(joinTurn("agent-never-bound", null)).toBeNull();
   });
+});
 
-  it("has no write verb on the binding route (read-only row scope)", async () => {
+// ---------------------------------------------------------------------------
+// 3b. DF-2026-37 — the write verb: POST /binding through the registry,
+//     least-privilege enforced by the fabric_binding write grant
+// ---------------------------------------------------------------------------
+
+/** The full fabric-writer grant map, DF-2026-37 preset shape. */
+const FULL_FABRIC_GRANTS: Record<string, "rw" | "read"> = {
+  fabric_mounts: "rw",
+  fabric_receipts: "rw",
+  fabric_records: "rw",
+  fabric_binding: "rw",
+};
+
+function writerPrincipal(
+  overrides: Partial<AuthPrincipal> = {},
+): AuthPrincipal {
+  return {
+    name: "fabric-binding-writer",
+    authenticated: true,
+    tokenType: "apikey",
+    roles: ["writer"],
+    namespaces: [FABRIC_BINDING_NAMESPACE],
+    tableGrants: { ...FULL_FABRIC_GRANTS },
+    ...overrides,
+  } as AuthPrincipal;
+}
+
+function validBindingBody(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    session_id: "agent-post-1",
+    chat_id: "c-post-1",
+    thread_id: "t-post-1",
+    project: "proj-post",
+    mode: "foreman",
+    grade: "declared",
+    last_receipt_turn: "0",
+    last_activity_at: "2026-12-01T00:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("DF-2026-37 — POST /binding writes through the registry, least-privilege", () => {
+  it("inserts a valid row: 201, and a following GET reads back the same fields", async () => {
     const app = createApp();
-    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
-      const res = await httpRequest(app, method, bindingUrl("agent-20261129"), {
-        headers: V1,
-        body: { session_id: "agent-20261129", grade: "verified" },
-      });
-      expect(res.status).toBe(404);
-      expect(res.body.code).toBe("ROUTE_NOT_FOUND");
-    }
+    const body = validBindingBody();
+    const post = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body,
+    });
+    expect(post.status).toBe(201);
+    expect(post.body.outcome).toBe("inserted");
+    expect(post.body.session_id).toBe("agent-post-1");
+    expect(post.body.grade).toBe("declared");
+
+    const get = await httpRequest(app, "GET", bindingUrl("agent-post-1"), {
+      headers: V1,
+    });
+    expect(get.status).toBe(200);
+    // Read-back equality: every protocol column the GET serves matches the
+    // POST response modulo the two write-only envelope fields.
+    const { outcome: _o, previous_last_receipt_turn: _p, ...postedRow } = post.body;
+    expect(get.body).toEqual(postedRow);
+  });
+
+  it("replays as an update: 200, outcome updated, monotonic turn", async () => {
+    const app = createApp();
+    await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-post-2", chat_id: "c-post-2", thread_id: "t-post-2" }),
+    });
+    const replay = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-post-2",
+        chat_id: "c-post-2",
+        thread_id: "t-post-2",
+        last_receipt_turn: "3",
+      }),
+    });
+    expect(replay.status).toBe(200);
+    expect(replay.body.outcome).toBe("updated");
+    expect(replay.body.previous_last_receipt_turn).toBe("0");
+    expect(replay.body.last_receipt_turn).toBe("3");
+  });
+
+  it("a scoped writer carrying the fabric_binding rw grant writes 2xx", async () => {
+    const app = createAuthedApp(writerPrincipal());
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-post-authed", chat_id: "c-post-authed", thread_id: "t-post-authed" }),
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.outcome).toBe("inserted");
+    expect(res.body.grade).toBe("declared");
+  });
+
+  it("a writer WITHOUT the fabric_binding write grant is 403 FORBIDDEN naming fabric_binding", async () => {
+    const app = createAuthedApp(
+      writerPrincipal({
+        name: "no-binding-grant",
+        tableGrants: {
+          fabric_mounts: "rw",
+          fabric_receipts: "rw",
+          fabric_records: "rw",
+        },
+      }),
+    );
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-post-denied" }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+    expect(res.body.error).toContain("fabric_binding");
+    // Nothing persisted: the grant refusal happens before the registry runs.
+    // (The check reads through an auth-off app — the denied principal has no
+    // fabric_binding read grant either, so a 404 here is the unbound answer.)
+    const get = await httpRequest(createApp(), "GET", bindingUrl("agent-post-denied"), {
+      headers: V1,
+    });
+    expect(get.status).toBe(404);
+  });
+
+  it("a non-object JSON body is flat 400 FABRIC_BODY_INVALID", async () => {
+    const app = createApp();
+    // An array is valid JSON that express.json() passes through (strict mode
+    // rejects scalar JSON before the router), so it is the non-object case
+    // this router itself must answer.
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: ["agent-x"],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("FABRIC_BODY_INVALID");
+  });
+
+  it("registry refusals surface flat: 422 SCHEMA, 409 BINDING_CONFLICT", async () => {
+    const app = createApp();
+
+    // Rule 4: a declared grade without a complete session identity is a
+    // schema refusal (422 SCHEMA).
+    const schema = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-post-schema",
+        chat_id: null,
+        thread_id: null,
+      }),
+    });
+    expect(schema.status).toBe(422);
+    expect(schema.body.code).toBe("SCHEMA");
+
+    // Rule 2: one identity, one session — a second session claiming the same
+    // (chat_id, thread_id) is a 409 BINDING_CONFLICT. The identity is unique
+    // to this describe (the registry-level suite binds its own c-shared pair).
+    const first = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-post-id-a",
+        chat_id: "c-post-shared",
+        thread_id: "t-post-shared",
+      }),
+    });
+    expect(first.status).toBe(201);
+    const second = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-post-id-b",
+        chat_id: "c-post-shared",
+        thread_id: "t-post-shared",
+      }),
+    });
+    expect(second.status).toBe(409);
+    expect(second.body.code).toBe("BINDING_CONFLICT");
   });
 });
 

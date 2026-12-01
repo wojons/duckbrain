@@ -28,9 +28,15 @@
  *     the same shape every other route gets.
  *
  * Scope:
- *   READ ONLY. There is deliberately no write verb here — the plugin's writer
- *   path is `upsertFabricBinding()` in src/fabric/binding-registry.ts, and a
- *   public write route is not part of this row.
+ *   GET reads one binding row; POST (DF-2026-37) writes one through the
+ *   registry's `upsertFabricBinding()` under least-privilege enforcement: the
+ *   caller needs the namespace grant AND a `fabric_binding` WRITE table grant
+ *   (the fabric-writer preset carries it; a token without it is refused 403
+ *   `FORBIDDEN` by the shared helper, naming `fabric_binding`). A non-object
+ *   body is 400 `FABRIC_BODY_INVALID`; registry refusals surface flat with
+ *   their own codes (`422 SCHEMA`, `409 BINDING_CONFLICT`). A 2xx POST answers
+ *   the STORED row read back through the same normalizer GET uses, plus
+ *   `outcome` and `previous_last_receipt_turn` — 201 inserted, 200 updated.
  *
  * Mounting (integration owns app wiring):
  *   app.use(FABRIC_API_PREFIX, createFabricBindingRoutes())
@@ -51,6 +57,7 @@ import {
   readFabricBinding,
   requireSessionId,
   resolveBindingNamespace,
+  upsertFabricBinding,
 } from "../../fabric/binding-registry";
 
 /** Route family prefix (protocol §1: all fabric routes live under it). */
@@ -181,6 +188,12 @@ export function createFabricBindingRoutes(): Router {
       () => FABRIC_BINDING_TABLE,
       "read",
     )(req, res, next);
+  const tableWriteGrant = (req: Request, res: Response, next: NextFunction) =>
+    requireTableGrant(
+      () => scopedNamespace(req, res),
+      () => FABRIC_BINDING_TABLE,
+      "write",
+    )(req, res, next);
 
   // 4. The verb.
   const handler = asyncHandler(async (req: Request, res: Response) => {
@@ -230,6 +243,60 @@ export function createFabricBindingRoutes(): Router {
     namespaceGrant,
     tableReadGrant,
     handler,
+  );
+
+  // DF-2026-37 — the write half. Same gate ordering as the read: version +
+  // scope first (client errors before auth decisions), then the namespace
+  // grant, then the fabric_binding WRITE table grant, then the handler.
+  router.post(
+    "/binding",
+    versionAndScopeGate,
+    namespaceGrant,
+    tableWriteGrant,
+    asyncHandler(async (req: Request, res: Response) => {
+      if (
+        req.body === undefined ||
+        req.body === null ||
+        typeof req.body !== "object" ||
+        Array.isArray(req.body)
+      ) {
+        flatError(
+          res,
+          400,
+          "FABRIC_BODY_INVALID",
+          "Binding body must be a JSON object: the binding row (session_id required; project, grade, chat_id, thread_id, mode, ... optional) selected by ?project_ns=",
+        );
+        return;
+      }
+
+      // requireSessionId throws a flat 400 VALIDATION_ERROR ApiError, and
+      // upsertFabricBinding throws the registry's own ApiErrors (422 SCHEMA /
+      // 409 BINDING_CONFLICT) — asyncHandler forwards both to the house flat
+      // envelope unchanged, exactly like the records sibling.
+      const sessionId = requireSessionId(req.body.session_id);
+      const namespace = scopedNamespace(req, res);
+      const result = await upsertFabricBinding(req.body, { namespace });
+
+      // Answer the STORED row through the same normalizer the GET serves, so
+      // the POST body and a following GET read back identical fields. A
+      // read-your-write miss is a 500, never a guessed row.
+      const stored = await readFabricBinding(sessionId, { namespace });
+      if (stored === null) {
+        flatError(
+          res,
+          500,
+          "INTERNAL_ERROR",
+          `binding for session '${sessionId}' was written but could not be read back (read-your-write violated)`,
+        );
+        return;
+      }
+
+      res.status(result.outcome === "inserted" ? 201 : 200).json({
+        ...bindingResponse(namespace, stored),
+        outcome: result.outcome,
+        previous_last_receipt_turn: result.previous_last_receipt_turn,
+      });
+    }),
   );
 
   return router;

@@ -40,11 +40,15 @@ export const FABRIC_RECEIPTS_TABLE = "fabric_receipts";
 /** The fabric records write table grant name — DF-2026-36. */
 export const FABRIC_RECORDS_TABLE = "fabric_records";
 
+/** The fabric binding table write grant name — DF-2026-37. */
+export const FABRIC_BINDING_TABLE = "fabric_binding";
+
 /** Every table a fabric writer must be able to read and write. */
 export const FABRIC_WRITER_TABLES = [
   FABRIC_MOUNTS_TABLE,
   FABRIC_RECEIPTS_TABLE,
   FABRIC_RECORDS_TABLE,
+  FABRIC_BINDING_TABLE,
 ] as const;
 
 export type FabricWriterTable = (typeof FABRIC_WRITER_TABLES)[number];
@@ -61,6 +65,7 @@ export function fabricWriterTableGrants(): Record<
     [FABRIC_MOUNTS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
     [FABRIC_RECEIPTS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
     [FABRIC_RECORDS_TABLE]: FABRIC_WRITER_TABLE_GRANT,
+    [FABRIC_BINDING_TABLE]: FABRIC_WRITER_TABLE_GRANT,
   };
 }
 
@@ -78,6 +83,7 @@ export interface FabricWriterTokenEntry {
     fabric_mounts: TableGrant;
     fabric_receipts: TableGrant;
     fabric_records: TableGrant;
+    fabric_binding: TableGrant;
   };
   expiresAt: string;
 }
