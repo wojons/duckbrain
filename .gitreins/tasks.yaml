@@ -3835,3 +3835,13 @@ tasks:
   status: complete
   created_at: '2026-12-01T06:06:18.920245+00:00'
   completed_at: '2026-12-01T07:01:28.723374+00:00'
+- id: GAP-034
+  title: 'Dep refresh: 25 Node dev deps outdated per check-deps 2026-12-01 (minor/patch
+    range)'
+  criteria:
+  - pnpm update reviewed and landed in one commit; dev-deps minor/patch only, third
+    lock surface package-lock.json stepped in the same commit; pnpm tsc --noEmit 0
+    errors, lockstep gate src/ops/release-workflow.test.ts green, full vitest suite
+    exit 0; no major bumps, no runtime dep changes
+  status: in_progress
+  created_at: '2026-12-01T11:26:20.243619+00:00'
