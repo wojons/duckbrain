@@ -1,0 +1,23 @@
+{
+  "tick": "duckbrain-foreman-2026-12-02-19-15-57",
+  "mode": "serial",
+  "slots": 1,
+  "slots_reason": "loadavg 23.30/23.41/22.09 on 16 cores -> 16 - ceil(23.30) = -8 -> floor 1 (loaded box = one worker, not idle)",
+  "block": "CLI-TABLES-VERBS-001",
+  "block_rank": 6,
+  "block_completion_before": "0/1 (0%)",
+  "selection_reason": "top-ranked ready block (HARDEN-DUCKBRAIN, 9/10) has only the loop-contract row ready; its gate (c) requires zero open non-owner-gated P0/P1 rows, so the highest-value advancement is closing a dispatchable P1. CLI-TABLES-VERBS-001 is P1, self-contained, and closes its whole singleton block.",
+  "rows": [
+    {
+      "id": "CLI-TABLES-VERBS-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-CLI-TABLES-VERBS-001",
+      "branch": "wt/CLI-TABLES-VERBS-001",
+      "base": "origin/main",
+      "base_sha": "19e228bb",
+      "brief": "/tmp/brief-CLI-TABLES-VERBS-001.md",
+      "model": "morph-kimik31",
+      "provider": "morph"
+    }
+  ]
+}

@@ -3975,3 +3975,24 @@ tasks:
   status: complete
   created_at: '2026-12-02T18:02:44.563596+00:00'
   completed_at: '2026-12-02T18:53:54.060510+00:00'
+- id: CLI-TABLES-VERBS-001
+  title: 'CLI tables verb: implement list/select/insert/update/delete as thin adapters
+    over src/tables/operations.ts + table-registry.ts, switch dispatch, declare cli
+    sub-verbs in src/surface/capabilities.ts so parity grades both directions'
+  criteria:
+  - 'PROOF 1: src/cli/tables.ts exports a switch-based dispatch covering list, select,
+    insert, update, delete in addition to declare/alter/audit-keys, and each case
+    delegates to the existing table operations module (no duplicated write path).
+    PROOF 2: src/surface/capabilities.ts declares cli:{verb:''tables'',sub:<name>,dispatcher:{...}}
+    for every tables capability that the generated doc claims on the CLI, and ''npx
+    tsx scripts/gen-surface-matrix.ts'' regenerates the doc without a pending/UNCLAIMED
+    entry for those verbs. PROOF 3: ''tables list'' output equals the declaration
+    set returned by GET /api/ns/:ns/tables for the same namespace in a scratch daemon
+    run. PROOF 4: full suite green via ''npx vitest run'' with the new parity cases
+    included, and the falsifier is demonstrated: deleting one dispatch case label
+    in the worktree makes src/surface/parity.test.ts fail naming that sub-verb. FAILIF:
+    any tables sub-verb is added to the CLI without a corresponding capabilities.ts
+    cli declaration, or the doc still renders a CLI claim over a non-existent sub-verb.'
+  status: complete
+  created_at: '2026-12-02T19:39:02.656895+00:00'
+  completed_at: '2026-12-02T20:41:29.089808+00:00'
