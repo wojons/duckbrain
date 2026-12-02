@@ -3904,8 +3904,9 @@ tasks:
     \ with env CI=1 pnpm vitest run src/http/routes/fabric-binding.test.ts exiting\
     \ 0 (SERVER-GAP S2 closed). FAILIF: source is dropped on write or read, a legacy\
     \ declaration refuses the write, or the binding suite exits non-zero."
-  status: in_progress
+  status: complete
   created_at: '2026-12-02T00:51:16.991827+00:00'
+  completed_at: '2026-12-02T07:45:21.139914+00:00'
 - id: HORIZON-DECISIONS-001
   title: 'ADR: three absences are written decisions (encryption at rest, admin UI,
     horizontal scale)'
