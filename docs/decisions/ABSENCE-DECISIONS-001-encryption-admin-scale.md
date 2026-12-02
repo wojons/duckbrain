@@ -44,11 +44,19 @@ plane as **Non-goal**.
 (`src/git/autocommit.ts:181-183`). Operators who need tenant isolation beyond
 that run separate DuckBrain instances on separate volumes/hosts.
 
-**Measurable falsifier.** Write a known canary string into a namespace, then
-`git -C namespaces/<ns> show HEAD:_memories/<yyyy-mm>/current.jsonl | grep <canary>`.
-Today it prints the canary in plaintext, which confirms this decision. The
-decision is superseded the day that probe stops finding plaintext for data
-DuckBrain itself wrote — then encryption at rest exists and the matrix must
+**Measurable falsifier.** Write a known canary string into a namespace, then read
+it back at the committed ref. Partitions are `<domain>/<YYYY-MM>/current.jsonl`
+(`getPartitionPath`, `src/storage/jsonl.ts:47-58`; a live example is
+`namespaces/9router/event/2026-08/current.jsonl`), so the probe is:
+
+```bash
+git -C namespaces/<ns> show HEAD:<domain>/<YYYY-MM>/current.jsonl | grep <canary>
+```
+
+Run on 2026-12-01 against a namespace committed by the current code, this prints
+the canary in plaintext (exit 0), which confirms this decision. The decision is
+superseded the day that probe exits 1 with no match, or prints ciphertext, for
+data DuckBrain itself wrote — then encryption at rest exists and the matrix must
 list it.
 
 ## 2. Admin UI — not built
