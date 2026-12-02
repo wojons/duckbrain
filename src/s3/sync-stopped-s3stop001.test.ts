@@ -188,7 +188,8 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
     expect(state.failedUploads).toBe(1);
     // The clean time is the LAST CLEAN pass, not "some push happened".
     expect(state.lastPushAt).toBe(first);
-    expect(state.lastPushAttemptAt).not.toBe(first);
+    // INT-CI-039: consecutive attempts can share the same millisecond.
+    expect(Date.parse(state.lastPushAttemptAt!)).toBeGreaterThanOrEqual(Date.parse(first!));
   });
 
   it("measures age and names the local files the clean push does not cover", async () => {
