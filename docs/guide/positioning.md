@@ -109,6 +109,10 @@ relabeled only if all three hold. A merged-but-unreleased task may read
 “implemented on `<branch>`; release evidence pending” only when the branch/commit
 and green test evidence are linked.
 
+**Written absence decisions.** The positioning limits above are backed by [ABSENCE-DECISIONS-001](../decisions/ABSENCE-DECISIONS-001-encryption-admin-scale.md):
+no encryption at rest, no admin UI, and no horizontal scale are refusals with a
+named adopter alternative and a measurable falsifier each — not pending backlog.
+
 ## Git history, refs, and what “rollback” means here
 
 > Each namespace can have its own git history; DuckBrain resolves an as-of input
