@@ -45,6 +45,10 @@ import {
 } from "../../tables/operations";
 import { declareTable, TableDeclareError } from "../../tables/declare";
 import {
+  FABRIC_BINDING_TABLE,
+  requireBindingIdentity,
+} from "../../fabric/binding-registry";
+import {
   addColumn,
   retypeColumn,
   type DdlResult,
@@ -480,6 +484,11 @@ export async function tableInsertTool(
   const denied = authorizeTableVerb(context, namespace, args.table, "write");
   if (denied) return denied;
   try {
+    // DF-2026-38 — the /mcp transport is another admission surface for the
+    // binding family: the same explicit project+grade identity is required.
+    if (args.table === FABRIC_BINDING_TABLE) {
+      for (const row of args.rows) requireBindingIdentity(row);
+    }
     const { inserted, durability } = await insertTableRows(
       namespace,
       args.table,

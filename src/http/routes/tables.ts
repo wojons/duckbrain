@@ -151,6 +151,25 @@ import {
   lookupIdempotentResult,
   recordIdempotentResult,
 } from "../../tables/idempotency";
+import {
+  FABRIC_BINDING_TABLE,
+  requireBindingIdentity,
+} from "../../fabric/binding-registry";
+
+/**
+ * DF-2026-38 — the fail-closed binding identity gate for the GENERIC
+ * declared-table write paths. The fabric_binding family is writable here too
+ * (the MFH-006 probe staged a project-less row through
+ * PUT /api/ns/:ns/tables/fabric_binding/:pk), so every ADMISSION verb on that
+ * table applies the same rule the fabric verb applies. Mutations of an
+ * existing row (PATCH) and deletes stay ungated: the rule governs the
+ * ADMISSION of a binding row, not later edits.
+ */
+function assertFabricBindingAdmission(table: string, row: unknown): void {
+  if (table !== FABRIC_BINDING_TABLE) return;
+  if (typeof row !== "object" || row === null || Array.isArray(row)) return;
+  requireBindingIdentity(row as Record<string, unknown>);
+}
 
 /** Express 5 types named params as string | string[] (GAP-002 pattern). */
 function param(req: Request, name: string): string {
@@ -1693,6 +1712,16 @@ function createTableRoutes(): Router {
           return;
         }
       }
+      // DF-2026-38 — transaction insert/upsert actions that target the
+      // binding family carry the same explicit identity as the single-row
+      // verbs; a project-less action row is refused before anything applies.
+      if (Array.isArray(body?.actions)) {
+        for (const action of body.actions as Array<Record<string, unknown>>) {
+          if (action?.table !== FABRIC_BINDING_TABLE) continue;
+          if (action.op !== "insert" && action.op !== "upsert") continue;
+          assertFabricBindingAdmission(FABRIC_BINDING_TABLE, action.row);
+        }
+      }
       const outcome = await runTableTransaction(
         ns,
         body?.actions,
@@ -1769,6 +1798,8 @@ function createTableRoutes(): Router {
       }
       const rawPk = param(req, "pk");
       const pkFilter = rawPk.startsWith("eq.") ? rawPk : `eq.${rawPk}`;
+      // DF-2026-38 — no project-less binding rows through this path either.
+      assertFabricBindingAdmission(tableName, body);
       const result = await upsertTableRow(
         ns,
         tableName,
@@ -1940,6 +1971,10 @@ function createTableRoutes(): Router {
       const tableName = param(req, "table");
       resolveTableDeclaration(ns, tableName);
       const rawRows = parseInsertRows(req);
+      // DF-2026-38 — every inserted binding row carries the explicit identity.
+      if (tableName === FABRIC_BINDING_TABLE) {
+        for (const row of rawRows) assertFabricBindingAdmission(tableName, row);
+      }
       // REST-PK-UNIQUENESS-001 AC2: honour an `Idempotency-Key` on the insert.
       // An identical replay returns the STORED FIRST result (no second row,
       // no error); the same key with a different body is a 409

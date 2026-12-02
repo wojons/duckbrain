@@ -424,6 +424,35 @@ async function currentBindingRows(
   return rows;
 }
 
+/**
+ * DF-2026-38 — the fail-closed binding identity admission rule.
+ *
+ * A fabric binding row must carry an EXPLICIT non-blank `project` AND `grade`
+ * (the plugin derives both from lane tags and refuses unscoped grades; the
+ * daemon mirrors that gate on EVERY HTTP surface that admits a binding row —
+ * the fabric verb AND the generic declared-table write paths, so the
+ * project-less row the MFH-006 probe staged through
+ * `PUT /api/ns/:ns/tables/fabric_binding/:pk` is refused too). `grade
+ * "unknown"` is a legal explicit value (the fail-closed grade); omitting the
+ * field is not.
+ */
+export function requireBindingIdentity(body: Record<string, unknown>): void {
+  const project = body.project;
+  const grade = body.grade;
+  if (
+    typeof project !== "string" ||
+    project.trim() === "" ||
+    typeof grade !== "string" ||
+    grade.trim() === ""
+  ) {
+    throw new ApiError(
+      "binding rows require an explicit non-blank 'project' and 'grade' (fail-closed identity: the plugin refuses unscoped grades and the daemon mirrors it on every write surface); grade \"unknown\" is a legal explicit value, omitting it is not",
+      422,
+      "BINDING_IDENTITY_REQUIRED",
+    );
+  }
+}
+
 /** A binding write, as the plugin's identity join produces it. */
 export interface FabricBindingUpsert {
   session_id: string;

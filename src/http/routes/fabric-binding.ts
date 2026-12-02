@@ -38,6 +38,16 @@
  *   the STORED row read back through the same normalizer GET uses, plus
  *   `outcome` and `previous_last_receipt_turn` — 201 inserted, 200 updated.
  *
+ *   DF-2026-38 — fail-closed identity: the POST also requires an EXPLICIT
+ *   non-blank `project` AND `grade` in the body (the plugin derives both from
+ *   lane tags and refuses unscoped grades; the wire now mirrors that). An
+ *   identity-less body is answered 422 `BINDING_IDENTITY_REQUIRED` BEFORE
+ *   session_id validation, so the refusal names the missing identity rather
+ *   than a field error. `grade:"unknown"` is a legal explicit value (the
+ *   fail-closed grade); omitting it is not. Residual (documented, unchanged
+ *   by this row): the generic declared-table PUT can still store a
+ *   project-less row — that shared machinery is out of this row's scope.
+ *
  * Mounting (integration owns app wiring):
  *   app.use(FABRIC_API_PREFIX, createFabricBindingRoutes())
  * The router itself answers `/binding`; `FABRIC_BINDING_ROUTE_PATH` is the
@@ -55,9 +65,11 @@ import { requireNamespaceGrant, requireTableGrant } from "../../auth/middleware"
 import {
   FABRIC_BINDING_TABLE,
   readFabricBinding,
+  requireBindingIdentity,
   requireSessionId,
   resolveBindingNamespace,
   upsertFabricBinding,
+  type FabricBindingUpsert,
 } from "../../fabric/binding-registry";
 
 /** Route family prefix (protocol §1: all fabric routes live under it). */
@@ -269,13 +281,39 @@ export function createFabricBindingRoutes(): Router {
         return;
       }
 
+      // DF-2026-38 — fail-closed identity, BEFORE session_id validation: a
+      // body without an explicit non-blank project AND grade is refused with
+      // the named code (mirroring the plugin's fail-closed tag grading), so
+      // the identity-less probe quotes BINDING_IDENTITY_REQUIRED, not a
+      // field-level VALIDATION_ERROR. The SAME rule is applied to the generic
+      // declared-table write paths (see tables.ts), so the defect cannot be
+      // re-staged through PUT /api/ns/:ns/tables/fabric_binding/:pk.
+      const body = req.body as Record<string, unknown>;
+      try {
+        requireBindingIdentity(body);
+      } catch (error) {
+        if (error instanceof ApiError) {
+          flatApiError(res, error);
+          return;
+        }
+        throw error;
+      }
+
       // requireSessionId throws a flat 400 VALIDATION_ERROR ApiError, and
       // upsertFabricBinding throws the registry's own ApiErrors (422 SCHEMA /
       // 409 BINDING_CONFLICT) — asyncHandler forwards both to the house flat
       // envelope unchanged, exactly like the records sibling.
-      const sessionId = requireSessionId(req.body.session_id);
+      const sessionId = requireSessionId(body.session_id);
       const namespace = scopedNamespace(req, res);
-      const result = await upsertFabricBinding(req.body, { namespace });
+      // The registry re-validates every field it acts on (session_id shape,
+      // grade enum, turn canonicalization); the double cast only satisfies
+      // the compile-time shape after session_id was just validated.
+      const result = await upsertFabricBinding(
+        body as unknown as FabricBindingUpsert,
+        {
+          namespace,
+        },
+      );
 
       // Answer the STORED row through the same normalizer the GET serves, so
       // the POST body and a following GET read back identical fields. A
