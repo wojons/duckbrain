@@ -72,6 +72,10 @@ import {
   createTableRoutes,
   createNamespaceOpenApiRoutes,
 } from "../http/routes/tables.js";
+// QUERY-HTTP-001: read-only SQL over the SAME core the MCP `query` tool and
+// `duckbrain query` call — mounted with the raw-SQL grant that used to be
+// exported and never enforced on any HTTP surface.
+import { createQueryRoutes } from "../http/routes/query.js";
 import {
   createRealtimeRoutes,
   REALTIME_ROUTE_PATH,
@@ -940,6 +944,10 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   // routes; the openapi.json instance's "/" route serves the registry doc.
   app.use("/api/ns/:ns/tables", createTableRoutes());
   app.use("/api/ns/:ns/openapi.json", createNamespaceOpenApiRoutes());
+  // QUERY-HTTP-001: POST /api/ns/:ns/query — read-only SELECT with the raw-SQL
+  // grant (requireNamespaceGrant + requireRawSqlGrant) mounted, same policy
+  // and row cap as MCP. The :ns param is graded by both gates (mergeParams).
+  app.use("/api/ns/:ns/query", createQueryRoutes(namespacesPath));
 
   // DB-SUPA-5: committed append-log change feed (SSE). Mounted after the auth
   // middleware so every subscription carries a SUPA-4 principal, and before

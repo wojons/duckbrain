@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**75 capabilities** cover 68 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**75 capabilities** cover 69 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -94,7 +94,7 @@ test also fails when the committed block is stale.
 
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
-| `query.sql` — Read-only SQL over a namespace (template or ad-hoc SELECT) | `query` | **pending** | `query` |
+| `query.sql` — Read-only SQL over a namespace (template or ad-hoc SELECT) | `query` | `POST /api/ns/:ns/query` | `query` |
 
 ### S3 durability plane
 
@@ -221,7 +221,6 @@ test also fails when the committed block is stale.
 - `table.update` — missing cli
 - `table.delete` — missing cli
 - `table.transaction` — missing cli, mcp
-- `query.sql` — missing http
 - `s3.query` — missing http
 - `s3.config` — missing http
 - `ops.health` — missing cli, mcp

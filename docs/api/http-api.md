@@ -1459,6 +1459,53 @@ curl http://localhost:3000/api/ns/my-ns/openapi.json
 
 ---
 
+### Read-only SQL — `POST /api/ns/:ns/query` (QUERY-HTTP-001)
+
+Runs one **read-only** `SELECT` over the namespace's `memories` view — the
+same `src/duckdb/query-surface.ts` core the MCP `query` tool and
+`duckbrain query` call, so the statement allow-list, the numeric-`LIMIT`
+enforcement and the row cap are identical on both transports. Before this
+route the raw-SQL grant check existed but was never mounted on any HTTP
+surface; it is now the route's authorization gate.
+
+**Authorization** — two checks, in order:
+
+1. `requireNamespaceGrant` — the token must cover `<ns>` (else `403`, reason
+   `namespace_scope`).
+2. `requireRawSqlGrant(ns, "read")` — the token must hold the `sql.read`
+   grant **and** have raw SQL enabled (`sql.read: true` on the token, or an
+   `admin`/`analyst` role). A refusal is `403` with a typed `code` and
+   `reason` (`role` or `sql_flag`) and is audited in the namespace's audit
+   ledger as `op: sql.read`, `table: "query"` — the same denial row the MCP
+   tool writes.
+
+**Request**
+
+```bash
+curl -X POST http://localhost:3000/api/ns/my-ns/query \
+  -H "X-API-Key: $DUCKBRAIN_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"sql": "SELECT key, timestamp FROM memories WHERE key LIKE '\''/projects/%'\''", "limit": 100}'
+```
+
+| Field | Type | Notes |
+|---|---|---|
+| `sql` | string (required) | One read-only `SELECT`. Mutating keywords, multiple statements and namespace-escaping table functions are refused. |
+| `limit` | integer (optional) | Row cap; clamped to `QUERY_MAX_ROWS` (1000), the same maximum MCP enforces. |
+
+**Response** — the MCP tool's shape: `{ namespace, columns, rows, count, truncated }`.
+
+**Error summary**
+
+| Status | Code | Cause |
+|---|---|---|
+| `400` | `VALIDATION_ERROR` | Missing/blank `sql`, or a `limit` that is not a positive integer |
+| `400` | `READ_ONLY_QUERY` | The statement is outside the read-only policy (MCP's code, never a 500 and never an empty row set) |
+| `403` | `FORBIDDEN` | No namespace grant (`reason: namespace_scope`), no `sql.read` grant (`reason: role`), or raw SQL not enabled on the token (`reason: sql_flag`) |
+| `404` | `NOT_FOUND` | No such namespace |
+
+---
+
 ### Realtime Change Feed (SUPA-5)
 
 `GET /api/ns/:ns/changes`

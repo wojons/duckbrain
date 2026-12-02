@@ -390,6 +390,10 @@ export const CAPABILITIES: readonly Capability[] = [
     id: "query.sql",
     summary: "Read-only SQL over a namespace (template or ad-hoc SELECT)",
     cli: { verb: "query" },
+    // QUERY-HTTP-001: the same runReadOnlyQuery() core is now reachable over
+    // REST, guarded by requireNamespaceGrant + requireRawSqlGrant(read) — the
+    // raw-SQL grant that used to be exported and never mounted.
+    http: ["POST /api/ns/:ns/query"],
     mcp: ["query"],
   },
 

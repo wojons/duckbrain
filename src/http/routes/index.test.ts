@@ -54,6 +54,8 @@ describe("Routes barrel exports (index.ts)", () => {
       "fabricVersionGuard",
       // AUTH-TOKEN-MINT-001: admin-only token administration (additive export)
       "createAdminTokenRoutes",
+      // QUERY-HTTP-001: read-only SQL over REST with the raw-SQL grant mounted
+      "createQueryRoutes",
     ];
     const actualExports = Object.keys(routeIndex).filter(
       (k) => k !== "default",
