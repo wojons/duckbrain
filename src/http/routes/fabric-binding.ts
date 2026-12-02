@@ -65,6 +65,7 @@ import { requireNamespaceGrant, requireTableGrant } from "../../auth/middleware"
 import {
   FABRIC_BINDING_TABLE,
   readFabricBinding,
+  requireBindingIdentity,
   requireSessionId,
   resolveBindingNamespace,
   upsertFabricBinding,
@@ -284,23 +285,18 @@ export function createFabricBindingRoutes(): Router {
       // body without an explicit non-blank project AND grade is refused with
       // the named code (mirroring the plugin's fail-closed tag grading), so
       // the identity-less probe quotes BINDING_IDENTITY_REQUIRED, not a
-      // field-level VALIDATION_ERROR.
+      // field-level VALIDATION_ERROR. The SAME rule is applied to the generic
+      // declared-table write paths (see tables.ts), so the defect cannot be
+      // re-staged through PUT /api/ns/:ns/tables/fabric_binding/:pk.
       const body = req.body as Record<string, unknown>;
-      const identityProject = body.project;
-      const identityGrade = body.grade;
-      if (
-        typeof identityProject !== "string" ||
-        identityProject.trim() === "" ||
-        typeof identityGrade !== "string" ||
-        identityGrade.trim() === ""
-      ) {
-        flatError(
-          res,
-          422,
-          "BINDING_IDENTITY_REQUIRED",
-          "binding rows require an explicit non-blank 'project' and 'grade' (fail-closed identity: the plugin refuses unscoped grades and the wire mirrors it); grade \"unknown\" is a legal explicit value, omitting it is not",
-        );
-        return;
+      try {
+        requireBindingIdentity(body);
+      } catch (error) {
+        if (error instanceof ApiError) {
+          flatApiError(res, error);
+          return;
+        }
+        throw error;
       }
 
       // requireSessionId throws a flat 400 VALIDATION_ERROR ApiError, and

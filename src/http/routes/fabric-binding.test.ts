@@ -34,12 +34,8 @@ import os from "os";
 import path from "path";
 import { createServer, type Server } from "http";
 
-import {
-  createFabricBindingRoutes,
-  FABRIC_API_PREFIX,
-  FABRIC_BINDING_ROUTE_PATH,
-  FABRIC_PROTOCOL_MAJOR,
-} from "./fabric-binding";
+import { createFabricBindingRoutes, FABRIC_API_PREFIX, FABRIC_BINDING_ROUTE_PATH, FABRIC_PROTOCOL_MAJOR } from "./fabric-binding";
+import { createTableRoutes } from "./tables";
 import {
   FABRIC_BINDING_COLUMNS,
   FABRIC_BINDING_NAMESPACE,
@@ -689,6 +685,134 @@ describe("DF-2026-38 — POST /binding refuses identity-less rows (fail-closed)"
     expect(res.body.outcome).toBe("inserted");
     expect(res.body.grade).toBe("unknown");
     expect(res.body.project).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3c-bis. DF-2026-38 — the GENERIC declared-table write paths admit binding
+// rows too, so they apply the same identity gate (judge finding 4de9b756:
+// the MFH-006 probe staged a project-less row through the generic PUT).
+// ---------------------------------------------------------------------------
+
+/** Daemon-ish stack: the fabric router AND the generic tables router. */
+function createDaemonishApp(): express.Express {
+  const app = express();
+  app.use(express.json());
+  app.use((_req: Request, _res: Response, next: NextFunction) => next());
+  app.use(FABRIC_API_PREFIX, createFabricBindingRoutes());
+  app.use("/api/ns/:ns/tables", createTableRoutes());
+  app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof ApiError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
+    res.status(500).json({ error: "Internal server error", code: "INTERNAL_ERROR" });
+  });
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      error: `Route ${req.method} ${req.path} not found`,
+      code: "ROUTE_NOT_FOUND",
+    });
+  });
+  return app;
+}
+
+describe("DF-2026-38 — generic declared-table write paths refuse project-less binding rows", () => {
+  it("the MFH-006 probe shape (PUT /api/ns/:ns/tables/fabric_binding/:pk) is 422 BINDING_IDENTITY_REQUIRED", async () => {
+    await ensureFabricBindingTable(FABRIC_BINDING_NAMESPACE);
+    const app = createDaemonishApp();
+
+    // The exact bypass shape: a complete-enough row with NO project/grade.
+    const denied = await httpRequest(
+      app,
+      "PUT",
+      "/api/ns/fabric/tables/fabric_binding/eq.agent-bypass-1",
+      {
+        headers: V1,
+        body: {
+          session_id: "agent-bypass-1",
+          grade: "unknown",
+          last_receipt_turn: "0",
+        },
+      },
+    );
+    expect(denied.status).toBe(422);
+    expect(denied.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+    // Nothing admitted: the row is still unreadable through the fabric verb.
+    const read = await httpRequest(app, "GET", bindingUrl("agent-bypass-1"), {
+      headers: V1,
+    });
+    expect(read.status).toBe(404);
+
+    // The same write WITH identity is admitted.
+    const admitted = await httpRequest(
+      app,
+      "PUT",
+      "/api/ns/fabric/tables/fabric_binding/eq.agent-bypass-1",
+      {
+        headers: V1,
+        body: {
+          session_id: "agent-bypass-1",
+          chat_id: "c-bypass-1",
+          thread_id: "t-bypass-1",
+          project: "proj-bypass",
+          mode: "foreman",
+          grade: "declared",
+          last_receipt_turn: "0",
+          last_activity_at: "2026-12-02T00:00:00Z",
+        },
+      },
+    );
+    expect(admitted.status).toBe(201);
+    expect(admitted.body.row.project).toBe("proj-bypass");
+  });
+
+  it("the insert (POST /:table) and transaction paths refuse project-less rows too", async () => {
+    await ensureFabricBindingTable(FABRIC_BINDING_NAMESPACE);
+    const app = createDaemonishApp();
+
+    const insertDenied = await httpRequest(
+      app,
+      "POST",
+      "/api/ns/fabric/tables/fabric_binding",
+      {
+        headers: V1,
+        body: [
+          {
+            session_id: "agent-bypass-2",
+            grade: "unknown",
+            last_receipt_turn: "0",
+          },
+        ],
+      },
+    );
+    expect(insertDenied.status).toBe(422);
+    expect(insertDenied.body.code).toBe("BINDING_IDENTITY_REQUIRED");
+
+    const txnDenied = await httpRequest(
+      app,
+      "POST",
+      "/api/ns/fabric/tables/_transaction",
+      {
+        headers: V1,
+        body: {
+          actions: [
+            {
+              op: "insert",
+              table: "fabric_binding",
+              row: {
+                session_id: "agent-bypass-3",
+                grade: "unknown",
+                last_receipt_turn: "0",
+              },
+            },
+          ],
+        },
+      },
+    );
+    expect(txnDenied.status).toBe(422);
+    expect(txnDenied.body.code).toBe("BINDING_IDENTITY_REQUIRED");
   });
 });
 
