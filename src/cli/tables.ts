@@ -39,6 +39,57 @@ import { auditNamespaceTableKeys } from "../tables/audit.js";
 import { addColumn, retypeColumn, type BackfillPolicy } from "../serialization/ddl.js";
 import { ApiError } from "../http/middleware/errorHandler.js";
 import { DECLARED_TYPES, type DeclaredColumnType } from "../serialization/schemaTypes.js";
+import { listNamespaceTables, selectTableRows, insertTableRows, updateTableRows, deleteTableRows, filterParams, resolveTableDeclaration } from "../tables/operations.js";
+
+export const TABLES_DISPATCHER = { file: "src/cli/tables.ts", fn: "runTablesCli" } as const;
+
+async function runDataVerb(sub: string, argv: string[]): Promise<number> {
+  const args = argv.filter((arg) => arg !== "--json");
+  const [ns, table, ...rest] = args;
+  if (!ns || (sub !== "list" && !table)) fail(`Usage: duckbrain tables ${sub} <namespace>${sub === "list" ? "" : " <table>"}`);
+  const parseJson = (value: string | undefined): unknown => {
+    if (!value) fail("A JSON value is required");
+    try { return JSON.parse(value); } catch { return fail("Invalid JSON value"); }
+  };
+  try {
+    let result: unknown;
+    if (sub === "list") {
+      if (table) fail("tables list accepts only a namespace");
+      result = listNamespaceTables(ns);
+    } else if (sub === "select") {
+      const query: Record<string, string> = {};
+      for (const item of rest) {
+        const pos = item.indexOf("=");
+        if (pos < 1) fail(`Invalid filter: ${item}`);
+        query[item.slice(0, pos)] = item.slice(pos + 1);
+      }
+      const declaration = resolveTableDeclaration(ns, table!);
+      result = (await selectTableRows(ns, table!, { filters: filterParams(query, declaration) })).rows;
+    } else if (sub === "insert") {
+      if (rest.length !== 1) fail("tables insert requires one JSON row or array");
+      const value = parseJson(rest[0]);
+      result = await insertTableRows(ns, table!, (Array.isArray(value) ? value : [value]) as Record<string, unknown>[]);
+    } else {
+      const expected = sub === "update" ? 2 : 1;
+      if (rest.length !== expected) fail(`tables ${sub} requires a primary key filter${sub === "update" ? " and JSON values" : ""}`);
+      const raw = rest[0]!;
+      const separator = raw.indexOf("=");
+      if (separator !== -1) {
+        const declaration = resolveTableDeclaration(ns, table!);
+        const name = raw.slice(0, separator);
+        if (name !== "pk" && name !== declaration.primary) fail(`Expected primary key filter for '${declaration.primary}'`);
+      }
+      const pk = separator !== -1 ? raw.slice(separator + 1) : raw;
+      if (sub === "update") result = await updateTableRows(ns, table!, pk, parseJson(rest[1]) as Record<string, unknown>);
+      else result = await deleteTableRows(ns, table!, pk);
+    }
+    console.log(JSON.stringify(result));
+    return 0;
+  } catch (error) {
+    if (error instanceof ApiError) { console.error(`Error: ${error.message}`); return 1; }
+    throw error;
+  }
+}
 
 /** Example JSON value per CLI type, for the printed curl POST example. */
 const EXAMPLE_VALUE: Record<string, string> = {
@@ -123,7 +174,14 @@ function fail(message: string): never {
 
 function printHelp(): void {
   console.log(
-    `${TABLES_DECLARE_USAGE}\n\n${TABLES_ALTER_USAGE}\n\n${TABLES_AUDIT_KEYS_USAGE}`,
+    `Data commands (JSON output; --json accepted):
+  duckbrain tables list <namespace>
+  duckbrain tables select <namespace> <table> [column=eq.value ...]
+  duckbrain tables insert <namespace> <table> '<row-or-array-json>'
+  duckbrain tables update <namespace> <table> pk=eq.value '<patch-json>'
+  duckbrain tables delete <namespace> <table> pk=eq.value
+
+${TABLES_DECLARE_USAGE}\n\n${TABLES_ALTER_USAGE}\n\n${TABLES_AUDIT_KEYS_USAGE}`,
   );
 }
 
@@ -492,14 +550,21 @@ export async function runTablesCli(argv: string[]): Promise<number> {
     printHelp();
     return 0;
   }
-  if (sub === "audit-keys") {
+  switch (sub) {
+  case "list":
+  case "select":
+  case "insert":
+  case "update":
+  case "delete":
+    return runDataVerb(sub, rest);
+  case "audit-keys": {
     const args = parseAuditKeysArgs(rest);
     if (args === null) return 0;
     const audit = auditNamespaceTableKeys(args.namespace);
     printAuditKeys(audit);
     return audit.duplicateKeys === 0 ? 0 : 1;
   }
-  if (sub === "alter") {
+  case "alter": {
     // DDL-EVOLVE-001: the evolution surface. Usage failures throw
     // TablesCliError (the bin prints them); a DDL refusal is a state-on-disk
     // message printed here with the historical `Error: ` prefix and exit 1.
@@ -518,11 +583,7 @@ export async function runTablesCli(argv: string[]): Promise<number> {
       throw error;
     }
   }
-  if (sub !== "declare")
-    fail(
-      `Unknown tables subcommand: '${sub}' (expected: declare, alter or audit-keys; run "duckbrain tables --help")`,
-    );
-
+  case "declare": {
   const args = parseDeclareArgs(rest);
   if (args === null) return 0;
 
@@ -563,4 +624,8 @@ export async function runTablesCli(argv: string[]): Promise<number> {
   );
   printNextSteps(result.ns, nsDir, result.table, true, example);
   return 0;
+  }
+  default:
+    return fail(`Unknown tables subcommand: '${sub}' (expected: list, select, insert, update, delete, declare, alter or audit-keys; run "duckbrain tables --help")`);
+  }
 }

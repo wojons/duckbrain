@@ -72,6 +72,7 @@ export const OPTIONAL_HTTP_ROUTES: Readonly<Record<string, string>> = Object.fre
 
 const S3_DISPATCHER = { file: "src/s3/cli.ts", fn: "s3Command" } as const;
 const TOKEN_DISPATCHER = { file: "src/cli/human.ts", fn: "tokenCommand" } as const;
+const TABLES_DISPATCHER = { file: "src/cli/tables.ts", fn: "runTablesCli" } as const;
 
 export const CAPABILITIES: readonly Capability[] = [
   // ── memory records ───────────────────────────────────────────────────────
@@ -330,25 +331,28 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "table.list",
     summary: "List declared tables and their schemas",
-    cli: { verb: "tables" },
+    cli: { verb: "tables", sub: "list", dispatcher: TABLES_DISPATCHER },
     http: ["GET /api/ns/:ns/tables"],
     mcp: ["table_list"],
   },
   {
     id: "table.read",
     summary: "Read rows from a declared table",
+    cli: { verb: "tables", sub: "select", dispatcher: TABLES_DISPATCHER },
     http: ["GET /api/ns/:ns/tables/:table"],
     mcp: ["table_select"],
   },
   {
     id: "table.insert",
     summary: "Insert rows into a declared table",
+    cli: { verb: "tables", sub: "insert", dispatcher: TABLES_DISPATCHER },
     http: ["POST /api/ns/:ns/tables/:table"],
     mcp: ["table_insert"],
   },
   {
     id: "table.update",
     summary: "Update rows by primary key (PATCH and PUT/:pk forms)",
+    cli: { verb: "tables", sub: "update", dispatcher: TABLES_DISPATCHER },
     http: [
       "PATCH /api/ns/:ns/tables/:table",
       "PUT /api/ns/:ns/tables/:table/:pk",
@@ -358,13 +362,14 @@ export const CAPABILITIES: readonly Capability[] = [
   {
     id: "table.delete",
     summary: "Delete rows from a declared table",
+    cli: { verb: "tables", sub: "delete", dispatcher: TABLES_DISPATCHER },
     http: ["DELETE /api/ns/:ns/tables/:table"],
     mcp: ["table_delete"],
   },
   {
     id: "table.declare",
     summary: "Declare a table (`tables declare`: schema + adoption of matching files)",
-    cli: { verb: "tables" },
+    cli: { verb: "tables", sub: "declare", dispatcher: TABLES_DISPATCHER },
     http: ["POST /api/ns/:ns/tables/:table/declare"],
     mcp: ["tables_declare"],
   },
@@ -375,13 +380,20 @@ export const CAPABILITIES: readonly Capability[] = [
     // EVOLUTION_REQUIRED instead of silently reshaping live rows.
     id: "table.alter",
     summary: "Evolve a declared table (addColumn / retypeColumn; force-rescript refused)",
-    cli: { verb: "tables" },
+    cli: { verb: "tables", sub: "alter", dispatcher: TABLES_DISPATCHER },
     http: ["POST /api/ns/:ns/tables/:table/alter"],
     mcp: ["tables_alter"],
   },
   {
+    id: "table.audit-keys",
+    summary: "Audit declared table primary keys",
+    cli: { verb: "tables", sub: "audit-keys", dispatcher: TABLES_DISPATCHER },
+    na: { http: "Host-local diagnostic", mcp: "Host-local diagnostic" },
+  },
+  {
     id: "table.transaction",
     summary: "Atomic multi-statement transaction envelope",
+    na: { cli: "Transaction envelopes are exposed through the HTTP API, not the host CLI." },
     http: ["POST /api/ns/:ns/tables/_transaction"],
   },
 

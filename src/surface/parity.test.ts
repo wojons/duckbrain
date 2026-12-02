@@ -104,6 +104,31 @@ describe("SURFACE-PARITY-001: the matrix and the code agree in both directions",
     expect(report.ok).toBe(true);
   });
 
+  it("binds each table data capability to its actual dispatcher case", () => {
+    const dispatcher = { file: "src/cli/tables.ts", fn: "runTablesCli" };
+    const expected = [
+      ["table.list", "list"],
+      ["table.read", "select"],
+      ["table.insert", "insert"],
+      ["table.update", "update"],
+      ["table.delete", "delete"],
+    ] as const;
+    const cases = readCliSubcommands(dispatcher.file, dispatcher.fn);
+    for (const [id, sub] of expected) {
+      expect(CAPABILITIES.find((cap) => cap.id === id)?.cli).toEqual({
+        verb: "tables", sub, dispatcher,
+      });
+      expect(cases).toContain(sub);
+      const missing = cases.filter((item) => item !== sub);
+      const report = compareSurface(inventory, {
+        subcommands: { ...inventory.cli.subcommands, [`${dispatcher.file}#${dispatcher.fn}`]: missing },
+      });
+      expect(describeIssues(report).join("\n")).toContain(
+        `MISSING [cli-sub] ${dispatcher.file}#${dispatcher.fn} ${sub}`,
+      );
+    }
+  });
+
   it("every capability is implemented on at least one surface", () => {
     const orphaned = CAPABILITIES.filter(
       (cap) =>

@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**75 capabilities** cover 69 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**76 capabilities** cover 69 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -81,14 +81,15 @@ test also fails when the committed block is stale.
 
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
-| `table.list` — List declared tables and their schemas | `tables` | `GET /api/ns/:ns/tables` | `table_list` |
-| `table.read` — Read rows from a declared table | **pending** | `GET /api/ns/:ns/tables/:table` | `table_select` |
-| `table.insert` — Insert rows into a declared table | **pending** | `POST /api/ns/:ns/tables/:table` | `table_insert` |
-| `table.update` — Update rows by primary key (PATCH and PUT/:pk forms) | **pending** | `PATCH /api/ns/:ns/tables/:table`, `PUT /api/ns/:ns/tables/:table/:pk` | `table_update` |
-| `table.delete` — Delete rows from a declared table | **pending** | `DELETE /api/ns/:ns/tables/:table` | `table_delete` |
-| `table.declare` — Declare a table (`tables declare`: schema + adoption of matching files) | `tables` | `POST /api/ns/:ns/tables/:table/declare` | `tables_declare` |
-| `table.alter` — Evolve a declared table (addColumn / retypeColumn; force-rescript refused) | `tables` | `POST /api/ns/:ns/tables/:table/alter` | `tables_alter` |
-| `table.transaction` — Atomic multi-statement transaction envelope | **pending** | `POST /api/ns/:ns/tables/_transaction` | **pending** |
+| `table.list` — List declared tables and their schemas | `tables list` | `GET /api/ns/:ns/tables` | `table_list` |
+| `table.read` — Read rows from a declared table | `tables select` | `GET /api/ns/:ns/tables/:table` | `table_select` |
+| `table.insert` — Insert rows into a declared table | `tables insert` | `POST /api/ns/:ns/tables/:table` | `table_insert` |
+| `table.update` — Update rows by primary key (PATCH and PUT/:pk forms) | `tables update` | `PATCH /api/ns/:ns/tables/:table`, `PUT /api/ns/:ns/tables/:table/:pk` | `table_update` |
+| `table.delete` — Delete rows from a declared table | `tables delete` | `DELETE /api/ns/:ns/tables/:table` | `table_delete` |
+| `table.declare` — Declare a table (`tables declare`: schema + adoption of matching files) | `tables declare` | `POST /api/ns/:ns/tables/:table/declare` | `tables_declare` |
+| `table.alter` — Evolve a declared table (addColumn / retypeColumn; force-rescript refused) | `tables alter` | `POST /api/ns/:ns/tables/:table/alter` | `tables_alter` |
+| `table.audit-keys` — Audit declared table primary keys | `tables audit-keys` | n/a — Host-local diagnostic | n/a — Host-local diagnostic |
+| `table.transaction` — Atomic multi-statement transaction envelope | n/a — Transaction envelopes are exposed through the HTTP API, not the host CLI. | `POST /api/ns/:ns/tables/_transaction` | **pending** |
 
 ### Query
 
@@ -216,11 +217,7 @@ test also fails when the committed block is stale.
 - `namespace.broadcast` — missing cli, mcp
 - `namespace.changes` — missing cli
 - `namespace.openapi` — missing cli, mcp
-- `table.read` — missing cli
-- `table.insert` — missing cli
-- `table.update` — missing cli
-- `table.delete` — missing cli
-- `table.transaction` — missing cli, mcp
+- `table.transaction` — missing mcp
 - `s3.query` — missing http
 - `s3.config` — missing http
 - `ops.health` — missing cli, mcp
