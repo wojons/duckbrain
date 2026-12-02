@@ -1,0 +1,51 @@
+{
+  "wave_id": "driver-fabric-2026-12-01-w1",
+  "driver": "DRIVER-fabric (DF-2026-37..40 gap rip), recreated 2026-12-01",
+  "session": "driver-fabric-2026-12-01",
+  "created_utc": "2026-12-01T23:30:00Z",
+  "match": ["DF-2026-37", "DF-2026-38", "DF-2026-39", "DF-2026-40"],
+  "rows_no_new_filing": true,
+  "wave_1": [
+    {
+      "row": "DF-2026-37",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-37",
+      "branch": "wt/DF-2026-37",
+      "base_sha": "9365a54c",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "brief": "/tmp/df37-brief-driverfabric.txt",
+      "dispatch_wrapper": "/tmp/df37-dispatch-driverfabric.sh",
+      "scope": "src/auth/fabric-token.ts (+test), src/http/routes/fabric-binding.ts (+test)"
+    },
+    {
+      "row": "DF-2026-39",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-39",
+      "branch": "wt/DF-2026-39",
+      "base_sha": "9365a54c",
+      "model": "kimi-latest",
+      "provider": "morph",
+      "brief": "/tmp/df39-brief-driverfabric.txt",
+      "dispatch_wrapper": "/tmp/df39-dispatch-driverfabric.sh",
+      "scope": "docs/design/memory-fabric-protocol-mvp.md (receipts section only)"
+    }
+  ],
+  "planned_wave_2": {
+    "DF-2026-38": {
+      "after": "DF-2026-37 merged",
+      "why_serial": "same file seam as 37 (fabric-binding route + test); depends_on DF-2026-37",
+      "model": "morph-dsv41flash",
+      "provider": "morph"
+    }
+  },
+  "planned_wave_3": {
+    "DF-2026-40": {
+      "after": "DF-2026-38 merged",
+      "why_serial": "binding schema (source column) + route + test overlap 38; protocol doc overlaps 39",
+      "model": "deepseek-flash-latest",
+      "provider": "morph"
+    }
+  },
+  "deploy_constraint": "daemon restart owner-gated; rows 37/38/40 expected to park at landed-deploy-pending for their live :3000 probe legs; row 39 closable without deploy",
+  "battery": "~/.hermes/cache/scratch/mfh-battery.py was pruned; rebuilt as /home/kara/.hermes/cache/scratch/mfh-battery-driverfabric.py before closeout",
+  "status": "dispatched"
+}
