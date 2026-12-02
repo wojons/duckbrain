@@ -1,51 +1,64 @@
 {
-  "wave_id": "driver-fabric-2026-12-01-w1",
+  "wave_id": "driver-fabric-2026-12-01",
   "driver": "DRIVER-fabric (DF-2026-37..40 gap rip), recreated 2026-12-01",
   "session": "driver-fabric-2026-12-01",
-  "created_utc": "2026-12-01T23:30:00Z",
   "match": ["DF-2026-37", "DF-2026-38", "DF-2026-39", "DF-2026-40"],
-  "rows_no_new_filing": true,
-  "wave_1": [
+  "rows_filed_by_this_loop": 0,
+  "dispatch_mode": "FOREMAN-DIRECT (disclosed) for all four rows",
+  "dispatch_attempts": {
+    "df37_wrapper": "6 attempts 2026-12-01T23:20-23:30Z, every hermes chat --query-file refused at gateway session.create ('Gateway did not answer session.create'); tiny hermes -z probe refused 'Gateway connection failed; no local fallback'; wedge root cause in agent.log: state.db in-process writer mutex held by routing:SQLiteRoutingRepository.replace_routing_entries (held 22.5s+) starving ws session.create responses. Third consecutive duckbrain tick with this class.",
+    "df39_wrapper": "6 attempts, same wedge, same window",
+    "recovery": "foreman-direct in isolated worktrees per clause (dispatch path concretely blocked); judges ran independently via gitreins CLI (LLM lane separate from the Hermes gateway), deepseek-flash DIRECT after the 9router kimi lane 503'd"
+  },
+  "rows": [
     {
       "row": "DF-2026-37",
       "worktree": "/home/kara/worktrees/duckbrain-DF-2026-37",
       "branch": "wt/DF-2026-37",
-      "base_sha": "9365a54c",
-      "model": "morph-kimik31",
-      "provider": "morph",
-      "brief": "/tmp/df37-brief-driverfabric.txt",
-      "dispatch_wrapper": "/tmp/df37-dispatch-driverfabric.sh",
-      "scope": "src/auth/fabric-token.ts (+test), src/http/routes/fabric-binding.ts (+test)"
+      "product_commits": ["131669c0", "d25e0a3f"],
+      "graded_tip": "d25e0a3f",
+      "merge": "68e5067f",
+      "judge": {"run": "b722ba4a", "passed": true, "pass_class": "judged"},
+      "judge_arc": "0783c0ae FAIL (real: stale surface register/parity red) -> surface fix -> PASS",
+      "board_status": "in_progress / landed-deploy-pending",
+      "close_condition": "deploy rebuild+restart; POST /api/fabric/v1/binding 2xx + GET read-back equality"
+    },
+    {
+      "row": "DF-2026-38",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-38",
+      "branch": "wt/DF-2026-38",
+      "product_commits": ["c8135b92", "039e9be5"],
+      "graded_tip": "039e9be5",
+      "judge": {"run": "d62b456f", "passed": true, "pass_class": "judged"},
+      "judge_arc": "1c069c3e FAIL (real: generic declared-table PUT bypass) -> fixup (all admission surfaces gated) -> PASS",
+      "board_status": "in_progress / landed-deploy-pending",
+      "close_condition": "deploy; {\"key\":\"probe\"} -> 422 BINDING_IDENTITY_REQUIRED; identity-present -> 2xx"
     },
     {
       "row": "DF-2026-39",
       "worktree": "/home/kara/worktrees/duckbrain-DF-2026-39",
       "branch": "wt/DF-2026-39",
-      "base_sha": "9365a54c",
-      "model": "kimi-latest",
-      "provider": "morph",
-      "brief": "/tmp/df39-brief-driverfabric.txt",
-      "dispatch_wrapper": "/tmp/df39-dispatch-driverfabric.sh",
-      "scope": "docs/design/memory-fabric-protocol-mvp.md (receipts section only)"
+      "product_commits": ["03178381"],
+      "merge": "645c81fb",
+      "judge": {"run": "af4fddb6", "passed": true, "pass_class": "degraded (evaluator 503 class; tier1 full suite 324 files/2791 passed fresh)"},
+      "board_status": "complete",
+      "follow_through": "plugin GAP-2 wording correction executed: memory-fabric-plugin docs/evidence/MFH-003/live-isolation.md GAP-2 addendum (e989cac) + sibling lane closed MFH-007"
+    },
+    {
+      "row": "DF-2026-40",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-40",
+      "branch": "wt/DF-2026-40",
+      "product_commits": ["f674396d"],
+      "graded_tip": "pending judge",
+      "board_status": "in_progress / judge running at write time",
+      "close_condition": "deploy; records POST 2xx on preset token alone; binding source round-trip live"
     }
   ],
-  "planned_wave_2": {
-    "DF-2026-38": {
-      "after": "DF-2026-37 merged",
-      "why_serial": "same file seam as 37 (fabric-binding route + test); depends_on DF-2026-37",
-      "model": "morph-dsv41flash",
-      "provider": "morph"
-    }
+  "battery": {
+    "script": "/home/kara/.hermes/cache/scratch/mfh-battery-driverfabric.py",
+    "rebuilt": "original mfh-battery.py pruned from scratch; rebuilt 2026-12-01 from MFH-003/MFH-004 leg shapes",
+    "premerge": "/home/kara/.hermes/cache/scratch/mfhbat-baseline-premerge.json (GREEN)",
+    "postmerge": "/home/kara/.hermes/cache/scratch/mfhbat-postmerge-driverfabric.json (GREEN; P-legs record deploy-pending states)"
   },
-  "planned_wave_3": {
-    "DF-2026-40": {
-      "after": "DF-2026-38 merged",
-      "why_serial": "binding schema (source column) + route + test overlap 38; protocol doc overlaps 39",
-      "model": "deepseek-flash-latest",
-      "provider": "morph"
-    }
-  },
-  "deploy_constraint": "daemon restart owner-gated; rows 37/38/40 expected to park at landed-deploy-pending for their live :3000 probe legs; row 39 closable without deploy",
-  "battery": "~/.hermes/cache/scratch/mfh-battery.py was pruned; rebuilt as /home/kara/.hermes/cache/scratch/mfh-battery-driverfabric.py before closeout",
-  "status": "dispatched"
+  "off_by_one": "sub_f8ea3e (dispatch-wedge + lane-failover + surface-parity recipe), discover not_found for fabric classes"
 }
