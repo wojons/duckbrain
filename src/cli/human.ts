@@ -2351,7 +2351,8 @@ async function tokenCommand(args: string[]): Promise<void> {
                           refusing the duplicate.
     --json                Print the mint result as one JSON line (token + scope).
     --fabric-writer       Memory-fabric preset (DF-2026-29): role writer +
-                          fabric_mounts/fabric_receipts/fabric_records rw.
+                          fabric_mounts/fabric_receipts/fabric_records/
+                          fabric_binding rw.
                           Requires --namespace=<fabric-ns> and an expiry flag.
     --auth-file=<path>    Write the token to PATH instead of the default store
                           (env: DUCKBRAIN_AUTH_FILE). An explicit path that is

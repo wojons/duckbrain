@@ -216,12 +216,16 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   },
   {
-    // DF-2026-31: read-only binding lookup; write path is internal
-    // upsertFabricBinding(), deliberately not a public verb.
+    // DF-2026-31 read half; DF-2026-37 write verb (least-privilege behind the
+    // fabric_binding write grant); DF-2026-38 fail-closed identity on the
+    // write leg (explicit project+grade required).
     id: "fabric.binding",
     summary:
-      "Memory Fabric binding lookup: namespace-scoped session binding with fail-closed grade and 404 when unbound",
-    http: ["GET /api/fabric/v1/binding"],
+      "Memory Fabric binding lookup and write: namespace-scoped session binding with fail-closed grade and 404 when unbound; POST upserts through the registry under least-privilege (fabric_binding write grant) with a fail-closed project+grade identity",
+    http: [
+      "GET /api/fabric/v1/binding",
+      "POST /api/fabric/v1/binding",
+    ],
     na: {
       cli: "Memory Fabric verbs are wire verbs the plugin calls over HTTP (memory-fabric-protocol-mvp.md §1)",
       mcp: "the plugin consumes /api/fabric/v1 over HTTP; MCP fabric tools are post-MVP",
