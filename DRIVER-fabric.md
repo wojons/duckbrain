@@ -37,3 +37,29 @@ DF-2026-37, DF-2026-38, DF-2026-40 are LANDED-BUT-UNCLOSED: their worktree branc
 ancestors of main (rev-list count 0). Do NOT re-implement. For each: judge at the merged
 tip (worktree or canonical), then close per close order (boardctl update --evidence-run-id
 <bare-hex> --commit-hash <graded tip> -> gitreins task complete). DF-2026-35 stays blocked.
+
+## CLOSE-OUT (2026-12-02, DRIVER-fabric terminal)
+ALL FOUR MATCH ROWS TERMINAL — loop complete, do not re-close.
+- DF-2026-37: judged PASS b722ba4a @d25e0a3f; gitreins stamped (tier1-only cebea4d0,
+  tier2 cf59ded6 degraded on kimi 9router 503 — disclosed on row). Close commit 36dcd6a5.
+- DF-2026-38: judged PASS d62b456f @039e9be5; two tier2 COMPLETE runs (3124ad09, ad3a36f9);
+  tier1 tests leg red x2 on the unrelated load-rigid src/git/autocommit-supapair.test.ts
+  commit-count assertion (census.commits 2 < 3 under load ~17; file passes 3/3 standalone;
+  same-src suite green in 37's tier1 + hosted CI green at 27cb488a) — residual coverage
+  disclosed on row, not re-armed. Sibling driver session also stamped it (c8311134 PASS
+  degraded @039e9be5 in wt/DF-2026-38); canonical close 1d4d7a94.
+- DF-2026-39: closed 2026-12-01 (judged af4fddb6, degraded-disclosed).
+- DF-2026-40: judged PASS 0a2f088e @c1515b92; gitreins complete executed by the concurrent
+  driver session in wt/DF-2026-40 (1018f4ef PASS degraded @c1515b92, tier1 full suite
+  GREEN 2806/2806); canonical tasks.yaml patched back + verdict dir copied; close 9d96da45.
+- PUSHED: origin/main = 9d96da45 (parity 0/0). mfh-battery GREEN vs deployed build
+  (mfhbat-close-driverfabric-20261202.json, 07:10Z; battery script itself was scratch-pruned
+  — CoS deploy pass recreates it).
+- OPEN FOLLOW-UPS (not this loop's rows): (1) owner-gated daemon rebuild+restart releases the
+  live binding/records legs + closes RELEASE-2026-12-01-001 (CoS batch); re-probe per the
+  CLOSE notes on rows 37/38/40, then re-run the battery with --expect-records ok
+  --expect-binding-read ok. (2) autocommit-supapair burst test reds under fleet load
+  (full-suite-only, deterministic-ish at load; standalone green) — INT-CI-047 sibling class;
+  a lane with row-filing rights should file it. (3) DF-2026-35 stays blocked on upstream
+  hermes-agent. (4) Two concurrent driver sessions worked this close (stewardship, no
+  double-dispatch damage); state.db cwd seat for the sibling unproven — disclosed.
