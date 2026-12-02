@@ -3853,8 +3853,9 @@ tasks:
     over the same core MCP uses (same statement policy, row cap, audit row); 403 typed
     code for a token without sql.read and 200 with rows for a granted one; capabilities.ts
     query.sql updated and docs regenerated; both-direction tests green.
-  status: in_progress
+  status: complete
   created_at: '2026-12-01T13:38:54.607164+00:00'
+  completed_at: '2026-12-02T16:53:20.706810+00:00'
 - id: MCP-OPS-S3-TOOLS-001
   title: Register S3 and ops tools on the MCP surface
   criteria:
