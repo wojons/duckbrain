@@ -53,6 +53,7 @@ import {
 import {
   FABRIC_RECORD_ID_MAX,
   FABRIC_RECORDS_KEY_PREFIX,
+  fabricRecordStorePrincipal,
 } from "../../fabric/record-store";
 import { createFabricRecordsRoutes } from "./fabric-records";
 import { createMemoryRoutes } from "./memories";
@@ -762,5 +763,42 @@ describe("DF-2026-36 legacy safety: POST /api/memories is byte-identical", () =>
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// DF-2026-40 — the inner memories append runs under a derived principal
+// carrying ONLY the memories write (SERVER-GAP S4): the fabric-writer preset
+// has no memories grant, and the daemon write queue re-authorizes every
+// enqueue, so the store must widen that one grant for its internal write.
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-40 — records store derived principal (SERVER-GAP S4)", () => {
+  it("adds only the memories write, keeps identity and scope, never mutates", () => {
+    const caller: AuthPrincipal = {
+      name: "fabric-writer-preset",
+      authenticated: true,
+      tokenType: "apikey",
+      roles: ["writer"],
+      namespaces: ["proj-acme-records"],
+      tableGrants: {
+        fabric_mounts: "rw",
+        fabric_receipts: "rw",
+        fabric_records: "rw",
+        fabric_binding: "rw",
+      },
+    };
+    const derived = fabricRecordStorePrincipal(caller);
+    // The one widened grant.
+    expect(derived.tableGrants?.memories).toBe("write");
+    // Everything else preserved.
+    expect(derived.name).toBe(caller.name);
+    expect(derived.namespaces).toEqual(caller.namespaces);
+    expect(derived.tableGrants?.fabric_records).toBe("rw");
+    // The caller's own map is untouched: least privilege stays the identity.
+    expect(caller.tableGrants?.memories).toBeUndefined();
+    // A principal without any tableGrants still derives a memories write only.
+    const bare = fabricRecordStorePrincipal({ ...caller, tableGrants: undefined });
+    expect(bare.tableGrants).toEqual({ memories: "write" });
   });
 });

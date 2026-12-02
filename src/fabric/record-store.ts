@@ -148,6 +148,31 @@ function resolveRecordId(record: Record<string, unknown>, contentHash: string): 
 }
 
 /**
+ * The principal the records store hands the inner memories append.
+ *
+ * The REST route already enforced the fabric_records WRITE grant on this
+ * namespace — that IS the verb's authorization seam. The inner memories
+ * append is service-internal work done on the caller's behalf, but the
+ * daemon's write queue re-authorizes EVERY enqueue against the principal
+ * (src/cli/http.ts write path), so without this derivation the
+ * least-privilege fabric-writer preset (which carries fabric_mounts /
+ * fabric_receipts / fabric_records / fabric_binding rw and deliberately NO
+ * memories grant — SERVER-GAP S4) could never record anything.
+ *
+ * The derived principal widens ONLY the memories write, keeps the caller's
+ * identity and namespace scope (author stamping + audit stay truthful), does
+ * not mutate its input, and is never returned to a caller.
+ */
+export function fabricRecordStorePrincipal(
+  principal: AuthPrincipal,
+): AuthPrincipal {
+  return {
+    ...principal,
+    tableGrants: { ...(principal.tableGrants ?? {}), memories: "write" },
+  };
+}
+
+/**
  * Persist one already-VALIDATED fabric record and receipt it.
  *
  * The route runs `validateFabricRecordWrite` FIRST (mandatory gate) and only
@@ -239,7 +264,7 @@ export async function writeFabricRecord(
       namespace: projectNs,
       ...(principal ? { author: principalAuthorEmail(principal) } : {}),
     },
-    principal ? { principal } : {},
+    principal ? { principal: fabricRecordStorePrincipal(principal) } : {},
   );
 
   if (!result.success || !result.id) {
