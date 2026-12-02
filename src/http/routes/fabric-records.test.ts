@@ -57,6 +57,9 @@ import {
 } from "../../fabric/record-store";
 import { createFabricRecordsRoutes } from "./fabric-records";
 import { createMemoryRoutes } from "./memories";
+// INT-CI-097: drain off-event-loop commits before removing the scratch root.
+import { drainAsyncCommits } from "../../git/autocommit";
+import { removeTempDirSafely } from "../../testing/race-safe-daemon";
 import {
   readFabricReceiptRows,
   resetFabricReceiptStoresForTests,
@@ -218,7 +221,7 @@ beforeAll(() => {
   resetTableIdempotencyStoresForTests();
 });
 
-afterAll(() => {
+afterAll(async () => {
   if (oldNamespacesPath === undefined) {
     delete process.env.DUCKBRAIN_NAMESPACES_PATH;
   } else {
@@ -226,7 +229,12 @@ afterAll(() => {
   }
   resetFabricReceiptStoresForTests();
   resetTableIdempotencyStoresForTests();
-  fs.rmSync(scratchDir, { recursive: true, force: true });
+  // INT-CI-097: fabric writes commit off the event loop, so an rmdir of the
+  // scratch root can race a still-running `.git` write and die with
+  // ENOTEMPTY on a run that passed every assertion. Drain the commits first
+  // (the same reason http-auth.test.ts's afterEach drains), then remove.
+  await drainAsyncCommits();
+  removeTempDirSafely(scratchDir);
 });
 
 describe("DF-2026-36 guarded fabric write: valid record → 2xx + receipt", () => {
