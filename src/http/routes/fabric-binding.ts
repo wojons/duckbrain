@@ -148,6 +148,7 @@ function bindingResponse(
     task_id: binding.task_id,
     mode: binding.mode,
     grade: binding.grade,
+    source: binding.source,
     last_receipt_turn: binding.last_receipt_turn,
     last_activity_at: binding.last_activity_at,
     integrity: result.integrity,

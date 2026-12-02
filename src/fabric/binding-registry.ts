@@ -83,6 +83,13 @@ export const FABRIC_BINDING_COLUMNS = [
   { name: "task_id", type: "varchar" },
   { name: "mode", type: "varchar" },
   { name: "grade", type: "varchar" },
+  /**
+   * Provenance of the binding write — the plugin seam emits
+   * `source="scheduler-lane-wake"` (MFH-008/S2). Added by DF-2026-40 as a
+   * NULLABLE column; existing 11-column declarations are evolved in place by
+   * `ensureFabricBindingTable` (addColumn, null backfill).
+   */
+  { name: "source", type: "varchar" },
   { name: "last_receipt_turn", type: "bigint" },
   { name: "last_activity_at", type: "timestamp" },
 ] as const;
@@ -112,6 +119,8 @@ export interface FabricBindingRow {
   task_id: string | null;
   mode: string | null;
   grade: FabricBindingGrade;
+  /** Provenance of the write (`scheduler-lane-wake`, ...); null when absent. */
+  source: string | null;
   /** Canonical base-10 int64 string, or null when the stored value is unusable. */
   last_receipt_turn: string | null;
   /** Canonical UTC instant (`...Z`), or null when the stored value is unusable. */
@@ -232,17 +241,41 @@ export function requireSessionId(raw: unknown): string {
  */
 export async function ensureFabricBindingTable(
   namespace: string = FABRIC_BINDING_NAMESPACE,
-): Promise<{ namespace: string; table: string; created: boolean; path: string }> {
+): Promise<{
+  namespace: string;
+  table: string;
+  created: boolean;
+  migrated: boolean;
+  path: string;
+}> {
   const ns = resolveBindingNamespace(namespace);
   const nsDir = namespaceDir(ns);
   fs.mkdirSync(nsDir, { recursive: true });
   const declarationPath = path.join(nsDir, SCHEMA_FILE_NAME);
   try {
-    getTable(ns, FABRIC_BINDING_TABLE);
+    const existing = getTable(ns, FABRIC_BINDING_TABLE);
+    // DF-2026-40 — the `source` column was added after the first family
+    // shipped. A pre-existing declaration is EVOLVED in place (nullable
+    // addColumn, null backfill) instead of being force-redeclared (which the
+    // declare core refuses 409 EVOLUTION_REQUIRED for a populated table).
+    let migrated = false;
+    if (!existing.columns.some((column) => column.name === "source")) {
+      const { addColumn } = await import("../serialization/ddl.js");
+      // addColumn takes the CANONICAL declared type (string), not the CLI
+      // alias (varchar) declareTable maps onto it.
+      await addColumn(ns, {
+        table: FABRIC_BINDING_TABLE,
+        column: { name: "source", type: "string", nullable: true },
+        policy: "null",
+      });
+      invalidateTableRegistry(ns);
+      migrated = true;
+    }
     return {
       namespace: ns,
       table: FABRIC_BINDING_TABLE,
       created: false,
+      migrated,
       path: declarationPath,
     };
   } catch (error) {
@@ -261,6 +294,7 @@ export async function ensureFabricBindingTable(
     namespace: ns,
     table: FABRIC_BINDING_TABLE,
     created: true,
+    migrated: false,
     path: declared.path,
   };
 }
@@ -372,6 +406,7 @@ function normalizeStoredBinding(
       // Fail closed: a single integrity problem means the row's own grade
       // claim cannot be trusted, so it is served as `unknown`.
       grade: issues.length === 0 ? grade : "unknown",
+      source: nullableText(raw.source),
       last_receipt_turn: turn,
       last_activity_at: activity,
     },
@@ -464,6 +499,8 @@ export interface FabricBindingUpsert {
   task_id?: string | null;
   mode?: string | null;
   grade?: FabricBindingGrade;
+  /** Provenance of the write (`scheduler-lane-wake`, ...). DF-2026-40. */
+  source?: string | null;
   /** Canonical base-10 int64 string (an integer number is accepted). */
   last_receipt_turn?: string | number | bigint;
   /** ISO instant; canonicalized to UTC. */
@@ -522,6 +559,7 @@ export async function upsertFabricBinding(
     "project",
     "task_id",
     "mode",
+    "source",
   ] as const;
   for (const field of textFields) {
     const value = input[field];

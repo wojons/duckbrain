@@ -54,6 +54,7 @@ import {
 } from "../../schema/table-registry";
 import { appendRowsToTable } from "../../duckdb/table-store";
 import { invalidateNamespaceSchema } from "../../serialization/schemaRegistry";
+import { declareTable } from "../../tables/declare";
 import { ApiError } from "../middleware/errorHandler";
 import type { AuthPrincipal } from "../../auth/middleware";
 
@@ -817,6 +818,93 @@ describe("DF-2026-38 — generic declared-table write paths refuse project-less 
 });
 
 // ---------------------------------------------------------------------------
+// 3d. DF-2026-40 — source provenance column, and the in-place evolution of a
+//     pre-existing 11-column declaration
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-40 — binding source provenance round-trips", () => {
+  it("POST accepts source and GET serves it back (write + read round-trip)", async () => {
+    const app = createApp();
+    const post = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-src-1",
+        chat_id: "c-src-1",
+        thread_id: "t-src-1",
+        source: "scheduler-lane-wake",
+      }),
+    });
+    expect(post.status).toBe(201);
+    expect(post.body.source).toBe("scheduler-lane-wake");
+
+    const get = await httpRequest(app, "GET", bindingUrl("agent-src-1"), {
+      headers: V1,
+    });
+    expect(get.status).toBe(200);
+    expect(get.body.source).toBe("scheduler-lane-wake");
+  });
+
+  it("absent source serves null, never a guessed value", async () => {
+    const app = createApp();
+    const post = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-src-none",
+        chat_id: "c-src-none",
+        thread_id: "t-src-none",
+      }),
+    });
+    expect(post.status).toBe(201);
+    expect(post.body.source).toBeNull();
+  });
+
+  it("evolves a pre-existing 11-column declaration in place and persists source", async () => {
+    const ns = "fabric-mig-df40";
+    // Simulate the pre-DF-2026-40 declaration exactly (no source column).
+    const legacyColumns = FABRIC_BINDING_COLUMNS.filter(
+      (column) => column.name !== "source",
+    ).map((column) => ({ ...column }));
+    await declareTable({
+      ns,
+      table: FABRIC_BINDING_TABLE,
+      columns: legacyColumns,
+      primary: FABRIC_BINDING_PRIMARY,
+    });
+    invalidateTableRegistry(ns);
+    expect(
+      getTable(ns, FABRIC_BINDING_TABLE).columns.some(
+        (column) => column.name === "source",
+      ),
+    ).toBe(false);
+
+    // The upsert's ensureFabricBindingTable must evolve the declaration
+    // (addColumn, null backfill) and persist the value.
+    const result = await upsertFabricBinding(
+      {
+        session_id: "agent-src-legacy",
+        chat_id: "c-src-legacy",
+        thread_id: "t-src-legacy",
+        grade: "declared",
+        project: "proj-src",
+        source: "scheduler-lane-wake",
+        last_receipt_turn: "0",
+        last_activity_at: "2026-12-01T00:00:00Z",
+      },
+      { namespace: ns },
+    );
+    expect(result.binding.source).toBe("scheduler-lane-wake");
+    expect(
+      getTable(ns, FABRIC_BINDING_TABLE).columns.some(
+        (column) => column.name === "source",
+      ),
+    ).toBe(true);
+
+    const read = await readFabricBinding("agent-src-legacy", { namespace: ns });
+    expect(read?.binding.source).toBe("scheduler-lane-wake");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 4. fail-closed protocol version gate
 // ---------------------------------------------------------------------------
 
@@ -1466,6 +1554,7 @@ describe("DF-2026-31 — wire shape", () => {
         "profile",
         "project",
         "session_id",
+        "source",
         "task_id",
         "thread_id",
       ].sort(),
