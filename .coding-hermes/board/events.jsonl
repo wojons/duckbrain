@@ -1730,3 +1730,4 @@
 {"event_type":"task_updated","task_id":"DF-2026-39","actor":"foreman","tick_number":null,"id":8899,"timestamp":"2026-12-01T23:19:39Z","detail":"{\"status\":\"in_progress\"}"}
 {"event_type":"task_updated","task_id":"DF-2026-38","actor":"foreman","tick_number":null,"id":8900,"timestamp":"2026-12-01T23:49:51Z","detail":"{\"status\":\"in_progress\"}"}
 {"event_type":"task_completed","task_id":"DF-2026-39","actor":"foreman","tick_number":null,"id":8901,"timestamp":"2026-12-01T23:56:08Z","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"af4fddb6\"}"}
+{"event_type":"task_updated","task_id":"DF-2026-37","actor":"foreman","tick_number":null,"id":8902,"timestamp":"2026-12-02T00:26:59Z","detail":"{\"status\":\"in_progress\"}"}
