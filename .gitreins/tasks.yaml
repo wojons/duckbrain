@@ -3886,3 +3886,22 @@ tasks:
     tsc exits non-zero.'
   status: in_progress
   created_at: '2026-12-01T23:44:22.825683+00:00'
+- id: DF-2026-40
+  title: 'FABRIC WIRE SURFACE GAPS: RECORDS GRANT SEAM + BINDING SOURCE COLUMN'
+  criteria:
+  - "PROOF: a fabric-writer preset principal (fabric_mounts/receipts/records/binding\
+    \ rw, NO memories grant) derives a store principal carrying the memories write\
+    \ via fabricRecordStorePrincipal(), proven by the DF-2026-40 unit test in src/http/routes/fabric-records.test.ts,\
+    \ and env CI=1 pnpm vitest run src/http/routes/fabric-records.test.ts exits 0\
+    \ (preset token alone can record \u2014 SERVER-GAP S4 closed). FAILIF: the derivation\
+    \ adds any grant beyond memories write, mutates the caller map, or the records\
+    \ suite exits non-zero."
+  - "PROOF: binding rows persist and serve the source provenance (source=scheduler-lane-wake)\
+    \ through POST and GET, absent source serves null, and a pre-existing 11-column\
+    \ fabric_binding declaration is evolved in place via addColumn so the write succeeds\
+    \ \u2014 all proven by the DF-2026-40 describe in src/http/routes/fabric-binding.test.ts\
+    \ with env CI=1 pnpm vitest run src/http/routes/fabric-binding.test.ts exiting\
+    \ 0 (SERVER-GAP S2 closed). FAILIF: source is dropped on write or read, a legacy\
+    \ declaration refuses the write, or the binding suite exits non-zero."
+  status: in_progress
+  created_at: '2026-12-02T00:51:16.991827+00:00'
