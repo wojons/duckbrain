@@ -3905,3 +3905,42 @@ tasks:
     \ declaration refuses the write, or the binding suite exits non-zero."
   status: in_progress
   created_at: '2026-12-02T00:51:16.991827+00:00'
+- id: HORIZON-DECISIONS-001
+  title: 'ADR: three absences are written decisions (encryption at rest, admin UI,
+    horizontal scale)'
+  criteria:
+  - 'PROOF: docs/decisions/ has an ADR covering encryption at rest, admin UI and horizontal
+    scale, each stating what is not done, why, the adopter alternative and a measurable
+    falsifier that runs against the committed layout. PROOF: the line matching ''positioning''
+    in docs/guide/positioning.md carries a relative link to that ADR. PROOF: the ADR
+    limits match the capability matrix. FAILIF: any decision lacks one of the four
+    elements. FAILIF: the ADR or cross-link is absent from the committed tree.'
+  status: in_progress
+  created_at: '2026-12-02T00:59:33.202559+00:00'
+- id: DF-2026-38
+  title: FABRIC FAIL-CLOSED BINDING IDENTITY
+  criteria:
+  - 'PROOF: a POST /api/fabric/v1/binding with body {"key":"probe"} answers 4xx with
+    code BINDING_IDENTITY_REQUIRED (the MFH-006 probe shape), and env CI=1 pnpm vitest
+    run src/http/routes/fabric-binding.test.ts exits 0 with the DF-2026-38 describe
+    covering missing-project, missing-grade and blank-project refusals. FAILIF: the
+    identity-less probe answers 2xx, or it answers a non-named validation code instead
+    of BINDING_IDENTITY_REQUIRED, or the binding suite exits non-zero.'
+  - 'PROOF: an identical POST with project AND grade populated returns 2xx (201 inserted),
+    including the explicit fail-closed grade "unknown", proven in the same suite''s
+    admitted-identity test. FAILIF: a fully-identified POST is refused, or the suite
+    exits non-zero.'
+  status: in_progress
+  created_at: '2026-12-02T00:28:19.212055+00:00'
+- id: DF-2026-39
+  title: FABRIC RECEIPT PLACEMENT DOC
+  criteria:
+  - 'PROOF: git grep -n project_ns -- docs/design/memory-fabric-protocol-mvp.md exits
+    0 and the receipts section names the single global ledger placement (.fabric-receipts/fabric-receipts.jsonl
+    plus sealed fabric-receipts.NNNN.jsonl segments), the per_namespace_ledgers=0
+    fact, and the project_ns column as attribution-only semantics. FAILIF: the grep
+    exits non-zero, or the doc names no physical placement, or it claims receipts
+    land in per-namespace ledgers.'
+  status: complete
+  created_at: '2026-12-01T23:44:37.005794+00:00'
+  completed_at: '2026-12-01T23:56:27.529597+00:00'

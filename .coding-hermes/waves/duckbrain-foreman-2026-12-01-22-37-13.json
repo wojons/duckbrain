@@ -1,0 +1,50 @@
+{
+  "tick": "duckbrain-foreman-2026-12-01-22-37-13",
+  "created_at": "2026-12-01T22:37:13Z",
+  "finished_at": "2026-12-01T19:35:00-05:00",
+  "mode": "serial",
+  "serial_reason": "one block per tick; the resumed block (HARDEN-DUCKBRAIN-010, last tick's target) now has NO dispatchable row (its only pending row is the HARDEN-DUCKBRAIN-001 loop-driver contract, pending by design). Every other DRIVE block on the board is a singleton (1 ready row), so no block has >=2 mutually independent ready rows. slots=6 (16 cores - ceil(load 9.44)); WAVE_BUDGET 12 not binding.",
+  "slots": 6,
+  "slots_derivation": "max(1, min(6, 16 - ceil(9.44))) = 6",
+  "wave_budget": 12,
+  "block": "QUERY-HTTP-001",
+  "resumed_from_block": "HARDEN-DUCKBRAIN-010",
+  "base_ref": "origin/main",
+  "base_sha": "9365a54c31d7a5d53c14767d8333183aaf43a156",
+  "landed_on_base": "d0558b30c2784aff3053c5a16516308d1b557eaa",
+  "continuation_checkout": "/home/kara/worktrees/duckbrain-fm-20261201-2237",
+  "canonical_checkout_state": "BLOCKED-CANONICAL-WRITES (service-owned: duckbrain-http.service pid 1737933 cwd in checkout, fd probe: zero descriptors under the checkout; plus 28 unowned untracked paths: memfab-handbook artifacts 11-28/11-29 + DRIVER-fabric.md 17:30). Published-ref work only; canonical checkout untouched this tick.",
+  "workers": [
+    {
+      "row": "QUERY-HTTP-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-QUERY-HTTP-001",
+      "branch": "wt/QUERY-HTTP-001",
+      "brief": "/tmp/brief-dbfm-20261201-2237-QUERY-HTTP-001.txt",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "dispatch_channel": "hermes chat --query-file (x2) then hermes -z pointer (x1)",
+      "dispatch_result": "BLOCKED 3/3 attempts, cap reached: 'Gateway did not answer session.create' at 144s and 915s; 'Gateway connection failed; no local fallback' at 241s",
+      "root_cause": "DISPATCH-GATEWAY-001 (P1) - gateway saturated by a cron-receipt-recovery loop (~800 journal lines/min, 112 retries/10min, 180% CPU, state.db writer-mutex contention); session.create cannot finish inside the hard-coded 30s client budget. Not a flap.",
+      "worktree_state": "re-cut from origin/main 9365a54c this tick (prior worktree reaped by the hygiene cron; its f71fdd23 tip was only the base commit, ancestor of origin/main - no implementation ever existed). pnpm install --frozen-lockfile done (476M node_modules, tsc+vitest present).",
+      "gitreins": "existing task QUERY-HTTP-001 left in_progress (created by an earlier tick); not completed, no verdict minted"
+    }
+  ],
+  "pivot": {
+    "row": "HORIZON-DECISIONS-001",
+    "why": "dispatch for every row is impossible while DISPATCH-GATEWAY-001 holds; a bounded docs deliverable is foreman-direct by the skill map's routing table, so the tick delivered it instead of idling",
+    "deliverable": "docs/decisions/ABSENCE-DECISIONS-001-encryption-admin-scale.md + docs/guide/positioning.md cross-link",
+    "commit": "d0558b30c2784aff3053c5a16516308d1b557eaa (pre-rebase 7eec7226, rebased onto 660a793f)",
+    "gates": "node scripts/docs-check.js OK (README + 95 docs files, fences balanced, local links resolve); gitreins guard --staged-only DEGRADED PASS (secrets clean; tests lane SKIP - docs-only diff)",
+    "push": "origin/main 660a793f..d0558b30, parity 0"
+  },
+  "held_back": {
+    "REST-FILTERED-WRITES-001": "src/http tables seam shared with QUERY-HTTP-001 - dispatch after it lands",
+    "CLI-TABLES-VERBS-001": "capabilities.ts/parity seam collision with QUERY-HTTP-001 - dispatch after it lands",
+    "JUDGE-TIER2-001": "defer_reason owner-decision (gitreins repo change + owner-gated pipx upgrade)"
+  },
+  "filed": {
+    "DISPATCH-GATEWAY-001": "P1, gateway dispatch starvation (measured root cause + acceptance proving 5 spaced probes answer OK and a dispatch reaches its first tool call)"
+  },
+  "off_by_one": "not needed: no non-trivial code debug this tick; the gateway diagnosis came from live journal/fd probes, not a code bug"
+}
