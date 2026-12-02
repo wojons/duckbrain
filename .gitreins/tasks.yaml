@@ -3884,8 +3884,9 @@ tasks:
     src/http/routes/fabric-records.test.ts exits 0 and pnpm tsc --noEmit exits 0 (legacy
     fence intact). FAILIF: a grant-absent POST returns 2xx, or the records fence or
     tsc exits non-zero.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-01T23:44:22.825683+00:00'
+  completed_at: '2026-12-02T07:29:07.316260+00:00'
 - id: DF-2026-40
   title: 'FABRIC WIRE SURFACE GAPS: RECORDS GRANT SEAM + BINDING SOURCE COLUMN'
   criteria:
