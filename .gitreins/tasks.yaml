@@ -3948,3 +3948,30 @@ tasks:
   status: complete
   created_at: '2026-12-01T23:44:37.005794+00:00'
   completed_at: '2026-12-01T23:56:27.529597+00:00'
+- id: TESTQ-2026-11-08-1
+  title: Fix clock-resolution flake in sync-stopped-s3stop001.test.ts:191 and verify
+    the activity-namespace-attribution teardown arm
+  criteria:
+  - 'PASS: src/s3/sync-stopped-s3stop001.test.ts no longer asserts two timestamps
+    differ inside the same millisecond (asserts the ordering invariant lastPushAttemptAt
+    >= lastPushAt and lastPushAt unchanged, or drives an injectable clock); the file
+    passes 20 consecutive local runs; src/http/routes/activity-namespace-attribution.test.ts
+    teardown still drains the read ledger and retries transient rm codes. FAILIF:
+    the assertion still depends on same-millisecond string inequality, or either file
+    fails a repeat run.'
+  status: complete
+  created_at: '2026-12-02T18:02:37.649146+00:00'
+  completed_at: '2026-12-02T18:44:26.303936+00:00'
+- id: TESTQ-2026-11-13-1
+  title: Make http-cors-example-app-001 suite teardown race-free (ENOTEMPTY + worker-RPC
+    teardown arm)
+  criteria:
+  - 'PASS: src/cli/http-cors-example-app-001.test.ts teardown cannot fail with ENOTEMPTY
+    or an unhandled worker-RPC teardown error: git children are drained, rm is retried/tolerated
+    on transient codes, and the file passes 5 consecutive local runs with at least
+    one rmSync/drain call still present. FAILIF: teardown still races its own git
+    child (raw recursive rm with no drain/retry), or the teardown was deleted to make
+    the suite green.'
+  status: complete
+  created_at: '2026-12-02T18:02:44.563596+00:00'
+  completed_at: '2026-12-02T18:53:54.060510+00:00'

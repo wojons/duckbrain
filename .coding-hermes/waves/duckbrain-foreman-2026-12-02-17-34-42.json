@@ -1,0 +1,33 @@
+{
+  "tick": "duckbrain-foreman-2026-12-02-17-34-42",
+  "block": "TESTQ-2026-12-01-1",
+  "block_rank": 22,
+  "block_completion_before": "15/17 (88%)",
+  "reason": "highest-ranked block with >=2 mutually independent ready rows; both rows are the CI-flake cleanup-race class that reds board-only tips (TESTQ-2026-11-08-1 s3 clock assertion + activity teardown; TESTQ-2026-11-13-1 cors suite teardown). Different files, no depends_on edges.",
+  "slots": {"nproc": 16, "loadavg_1m": 12.74, "formula": "16 - ceil(12.74) = 3", "wave_budget": 12, "used": 2},
+  "base_sha": "75fa7ff1",
+  "rows": [
+    {
+      "id": "TESTQ-2026-11-08-1",
+      "worktree": "/home/kara/worktrees/duckbrain-TESTQ-2026-11-08-1",
+      "branch": "wt/TESTQ-2026-11-08-1",
+      "brief": "/tmp/brief-TESTQ-2026-11-08-1.txt",
+      "files": ["src/s3/sync-stopped-s3stop001.test.ts", "src/http/routes/activity-namespace-attribution.test.ts"],
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gate": "20 consecutive green runs of src/s3/sync-stopped-s3stop001.test.ts + type-check"
+    },
+    {
+      "id": "TESTQ-2026-11-13-1",
+      "worktree": "/home/kara/worktrees/duckbrain-TESTQ-2026-11-13-1",
+      "branch": "wt/TESTQ-2026-11-13-1",
+      "brief": "/tmp/brief-TESTQ-2026-11-13-1.txt",
+      "files": ["src/cli/http-cors-example-app-001.test.ts"],
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "gate": "load-level reproduction attempts, then 5 consecutive green solo runs + rmSync negative control",
+      "note": "already hardened by INT-CI-046/047; 5/5 solo green measured by foreman at base 75fa7ff1 — worker must reproduce a teardown failure or report NO-CHANGE"
+    }
+  ],
+  "independence_proof": "no depends_on edges on either row (both dep=[]); file sets are disjoint; merge is serial, no shared seam edits"
+}
