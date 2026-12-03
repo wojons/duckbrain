@@ -67,6 +67,18 @@ surface capabilities/parity, `test-counts.json`, api docs. Candidate re-derived,
 | Deployed daemon | STALE | unit `duckbrain-http.service` ActiveEnterTimestamp 2026-12-01 02:02:31 -05, MainPID 1737933, NRestarts 1; `dist/bin/duckbrain.js` mtime 2026-11-30 16:56:33 -05; 27 `src/**/*.ts` newer than the artifact |
 | Release objects | v1.1.0 tag-only | `gh release list` = v1.0.0 only; remote tags v1.0.0, v1.1.0 (peeled b65ba2e4); v1.1.0 has no Release object; v1.2.0 absent |
 
+## Documented examples harness (DOCS-EXAMPLES-001)
+
+Every fenced bash block in `docs/api/http-api.md` (39) and
+`docs/guide/cli-reference.md` (34) is executed against a scratch daemon by
+`pnpm test:docs-examples` (a `ci.yml` step in the `test` job), or skipped with a
+machine-readable reason code. The suite fails when any block is unclassified or
+its documented outcome does not hold, and its red arm catches a re-introduced
+`?select=` projection defect by naming `docs/api/http-api.md:1208`. Observed
+output on the certified tree:
+
+    blocks=73 executed=49 skipped=24 failed=0
+
 ## Release tooling inventory
 
 `.github/workflows/release.yml` is authoritative and triggers on `push: tags: v*`.

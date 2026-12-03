@@ -121,6 +121,13 @@ jobs:
       - name: Run tests
         run: pnpm test:run 2>&1 | tee /tmp/vitest.out; exit ${PIPESTATUS[0]}
 
+      # DOCS-EXAMPLES-001: every fenced bash block in docs/api/http-api.md and
+      # docs/guide/cli-reference.md is executed against a scratch daemon (or
+      # skipped with a machine-readable reason code). The suite exits non-zero
+      # when any block is unclassified or its documented outcome does not hold.
+      - name: Run documented examples
+        run: pnpm test:docs-examples
+
       # DF-2026-13: the count gate reads the generated, non-protected
       # test-counts.json manifest — AGENTS.md is a protected agent-instruction
       # file that unattended sessions cannot write.
