@@ -417,6 +417,7 @@ async function main() {
       case "search":
       case "list-keys":
       case "forget":
+      case "update":
       case "config":
       case "namespace":
       case "namespaces":
