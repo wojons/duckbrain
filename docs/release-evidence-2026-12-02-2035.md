@@ -70,14 +70,15 @@ surface capabilities/parity, `test-counts.json`, api docs. Candidate re-derived,
 ## Documented examples harness (DOCS-EXAMPLES-001)
 
 Every fenced bash block in `docs/api/http-api.md` (39) and
-`docs/guide/cli-reference.md` (34) is executed against a scratch daemon by
-`pnpm test:docs-examples` (a `ci.yml` step in the `test` job), or skipped with a
-machine-readable reason code. The suite fails when any block is unclassified or
-its documented outcome does not hold, and its red arm catches a re-introduced
-`?select=` projection defect by naming `docs/api/http-api.md:1208`. Observed
-output on the certified tree:
+`docs/guide/cli-reference.md` (34) is classified in
+`scripts/docs-examples/classifications.json` and either executed verbatim
+against a scratch daemon by `pnpm test:docs-examples` (a `ci.yml` step in the
+`test` job) or skipped with a machine-readable reason code. The suite fails
+when any block is unclassified or its documented outcome does not hold, and its
+red arm catches a re-introduced `?select=` projection defect by naming
+`docs/api/http-api.md:1208`. Observed output on the certified tree:
 
-    blocks=73 executed=49 skipped=24 failed=0
+    blocks=73 executed=49 skipped=24 failed=0 unclassified=0
 
 ## Release tooling inventory
 
