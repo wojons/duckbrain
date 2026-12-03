@@ -1203,6 +1203,13 @@ values, not strings).
 - An unknown column such as `select=id,nope` returns `400 UNKNOWN_COLUMN` and
   names both the column and the table's declared column set.
 
+For example, with a declared `items` table containing a row:
+
+```bash
+curl -fsS "http://localhost:3000/api/ns/my-ns/tables/items?select=id" | \
+  python3 -c 'import json,sys; rows=json.load(sys.stdin); assert rows and all(list(row) == ["id"] for row in rows)'
+```
+
 The MCP `table_select` tool accepts the same projection in its `select` argument,
 so both transports use the same projection and refusal rules.
 

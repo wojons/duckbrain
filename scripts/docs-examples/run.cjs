@@ -9,7 +9,14 @@ const root = path.resolve(__dirname, '../..');
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'duckbrain-doc-examples-'));
 const portFile = path.join(scratch, 'port');
 const ns = path.join(scratch, 'namespaces');
-fs.mkdirSync(path.join(ns, 'my-ns'), {recursive:true});
+const fixtureTables = path.join(ns, 'my-ns', 'tables');
+fs.mkdirSync(fixtureTables, {recursive:true});
+fs.writeFileSync(path.join(fixtureTables, 'items.table.json'), JSON.stringify({
+  name: 'items', format: 'jsonl-objects',
+  columns: [{name: 'id', type: 'integer'}, {name: 'name', type: 'varchar'}],
+  primary: 'id', glob: 'tables/items.jsonl',
+}));
+fs.writeFileSync(path.join(fixtureTables, 'items.jsonl'), '{"id":1,"name":"fixture"}\n');
 const env = { PATH: process.env.PATH, HOME: scratch, TMPDIR: scratch, NODE_OPTIONS: `--require=${path.join(__dirname,'port-preload.cjs')}`,
   DOCS_EXAMPLES_PORT_FILE: portFile, DUCKBRAIN_HOME_ROOT: scratch, DUCKBRAIN_DATA_DIR: scratch,
   DUCKBRAIN_NAMESPACES_PATH: ns, DUCKBRAIN_CONFIG_PATH: path.join(scratch,'config.json'),
@@ -51,7 +58,8 @@ async function main() {
       skipped++;
       continue;
     }
-    if (b.doc !== docs[0] || ![121,147].includes(b.line)) {
+    const isProjection = b.doc === docs[0] && b.code.includes('/tables/items?select=id');
+    if (b.doc !== docs[0] || (!isProjection && ![121,147].includes(b.line))) {
       console.error(`UNCLASSIFIED ${b.doc}:${b.line}: no execution assertion or justified skip`);
       unclassified++;
       continue;
@@ -59,9 +67,11 @@ async function main() {
     const command = b.code.replaceAll('http://localhost:3000',base);
     const result = spawnSync('bash',['-e','-o','pipefail','-c',command],{cwd:scratch,env,encoding:'utf8',timeout:10000});
     assert.equal(result.status, 0, `${b.doc}:${b.line}: ${result.stderr}`);
-    const json = JSON.parse(result.stdout);
-    if (b.line === 121) assert.ok(json.status, `${b.doc}:${b.line}: missing status`);
-    if (b.line === 147) for (const key of ['memory','uptime','nodeVersion']) assert.ok(key in json, `${b.doc}:${b.line}: missing ${key}`);
+    if (!isProjection) {
+      const json = JSON.parse(result.stdout);
+      if (b.line === 121) assert.ok(json.status, `${b.doc}:${b.line}: missing status`);
+      if (b.line === 147) for (const key of ['memory','uptime','nodeVersion']) assert.ok(key in json, `${b.doc}:${b.line}: missing ${key}`);
+    }
     console.log(`PASS ${b.doc}:${b.line}`); passed++;
   }
   console.log(`blocks=${blocks.length} executed=${passed} skipped=${skipped} unclassified=${unclassified}`);
