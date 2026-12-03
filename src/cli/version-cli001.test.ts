@@ -97,6 +97,12 @@ describe("CLI-VERSION-001: `duckbrain --version`", () => {
     expect(stderr).not.toContain("Socket 'nonexistent-socket' not found");
   });
 
+  it.each(["help", "--help"])("help %s displays the package version", async (arg) => {
+    const { code, stdout } = await runCli([arg]);
+    expect(code).toBe(0);
+    expect(stdout).toContain(`DuckBrain v${packageVersion()} - AI Memory System`);
+  });
+
   it("help output documents `--version`", async () => {
     const { code, stdout } = await runCli(["help"]);
     expect(code).toBe(0);

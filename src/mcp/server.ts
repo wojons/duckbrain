@@ -7,6 +7,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { safeJsonStringify } from "../utils/serialize";
+import { readVersion } from "../utils/version";
 import { z } from "zod";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { closeAllConnections } from "../duckdb/connection.js";
@@ -61,7 +62,7 @@ import { resolveDuckbrainRoot, getConfig } from "../config/index";
  */
 export const server = new McpServer({
   name: "duckbrain",
-  version: "1.1.0",
+  version: readVersion(),
 });
 
 /**

@@ -118,7 +118,7 @@ const metricsWith = (
 ): HttpMetrics =>
   createHttpMetrics({
     evaluateHealth,
-    version: "1.1.0",
+    version: "9.8.7",
     nodeVersion: "v22.0.0",
     ...overrides,
   });
@@ -190,7 +190,7 @@ describe("OBSDB-001: /metrics exposition shape", () => {
     ).toBe(1);
     expect(
       samples.find((sample) => sample.name === "duckbrain_build_info")?.labels,
-    ).toEqual({ version: "1.1.0", node: "v22.0.0" });
+    ).toEqual({ version: "9.8.7", node: "v22.0.0" });
     expect(
       samples.find((sample) => sample.name === "duckbrain_build_info")?.value,
     ).toBe(1);
