@@ -28,3 +28,7 @@ export function evaluateLatency(
   },
   sizeClass?: string,
 ): LatencyVerdict;
+
+export function percentile(samples: readonly number[], fraction: number): number;
+
+export function bestAttempt<T extends { p95_ms: number }>(attempts: readonly T[]): T;

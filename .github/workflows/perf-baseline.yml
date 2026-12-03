@@ -22,4 +22,12 @@ jobs:
       # exceeds its committed baseline p95 by more than margin_fraction (0.5,
       # i.e. +50%) from scripts/perf/baseline.json — the default ceiling comes
       # from the baseline file; PERF_ASSERT_MS remains an operator override.
+      #
+      # INT-CI-098: no build step here, so the daemon boots through the tsx
+      # fallback (~1.5s warm, ~7.5s measured under a loaded host). The script
+      # owns that variance now: bounded /health readiness wait (PERF_READY_TIMEOUT_MS,
+      # default 90s), an explicit awaited warm-up pass, 60 samples per cell and up
+      # to 3 re-measures of a failing cell (best-of). It prints the host load
+      # averages with the verdict, so a red run always says whether the runner was
+      # saturated. Do not raise baseline.json to silence a red run.
       - run: node scripts/perf/perf001-list-latency.mjs

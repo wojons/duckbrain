@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { evaluateLatency } from "../../scripts/perf/latency-assertion.mjs";
+import { evaluateLatency, percentile, bestAttempt } from "../../scripts/perf/latency-assertion.mjs";
 
 const baseline = JSON.parse(fs.readFileSync("scripts/perf/baseline.json", "utf8"));
 const SIZE_CLASSES = Object.keys(baseline.size_classes);
@@ -59,5 +59,45 @@ describe("PERF-BASELINE-001 latency comparator", () => {
 
   it("honours the environment override", () => {
     expect(evaluateLatency({ "coding-hermes": [600] }, { PERF_ASSERT_MS: "700" }).pass).toBe(true);
+  });
+});
+
+describe("PERF-BASELINE-001 sample statistics (INT-CI-098 runner robustness)", () => {
+  it("takes nearest-rank p95, so the sample count decides how many outliers survive", () => {
+    // Sorted 1..30: index ceil(30*.95)-1 = 28 → the 2nd-highest sample.
+    const thirty = Array.from({ length: 30 }, (_, i) => i + 1);
+    expect(percentile(thirty, 0.95)).toBe(29);
+    // Sorted 1..60: index ceil(60*.95)-1 = 56 → the 4th-highest sample.
+    const sixty = Array.from({ length: 60 }, (_, i) => i + 1);
+    expect(percentile(sixty, 0.95)).toBe(57);
+    // The gate's noise tolerance is exactly this difference: a 30-sample cell
+    // absorbs ONE spike above the ceiling, a 60-sample cell absorbs THREE.
+    const spike = () => 500;
+    const tens = (n: number) => Array.from({ length: n }, () => 10);
+    expect(percentile([...tens(29), spike()], 0.95)).toBe(10);
+    expect(percentile([...tens(28), spike(), spike()], 0.95)).toBe(500);
+    expect(percentile([...tens(57), spike(), spike(), spike()], 0.95)).toBe(10);
+    expect(percentile([...tens(56), spike(), spike(), spike(), spike()], 0.95)).toBe(500);
+  });
+
+  it("does not require pre-sorted input and rejects an empty set", () => {
+    expect(percentile([9, 1, 10, 5, 2], 0.95)).toBe(10);
+    expect(percentile([7], 0.95)).toBe(7);
+    expect(() => percentile([], 0.95)).toThrow(/no samples/);
+    expect(() => percentile([1, 2], 0)).toThrow(/invalid fraction/);
+  });
+
+  it("gates on the best attempt but cannot hide a regression that hits every attempt", () => {
+    // Contention noise: one inflated attempt, one clean → the clean one gates.
+    expect(bestAttempt([{ p95_ms: 40, pass: false }, { p95_ms: 9, pass: true }]).p95_ms).toBe(9);
+    // A genuine regression degrades EVERY attempt → the minimum is still over the
+    // ceiling, so best-of-N cannot turn it green.
+    const baselineP95 = 10;
+    const ceiling = baselineP95 * 1.5;
+    const regressed = [22, 24, 21].map((p95) => ({ p95_ms: p95, pass: p95 <= ceiling }));
+    const chosen = bestAttempt(regressed);
+    expect(chosen.p95_ms).toBe(21);
+    expect(chosen.pass).toBe(false);
+    expect(() => bestAttempt([])).toThrow(/no attempts/);
   });
 });
