@@ -15,6 +15,7 @@
  * - ssh-test --host=<user@server>
  */
 
+import { readVersion } from "../utils/version";
 import { recallTool } from "../mcp/tools/recall";
 import { resolveNamespacePath } from "../mcp/tools/shared";
 import { resolveAsOfRef } from "../git/asof";
@@ -2885,7 +2886,7 @@ async function tokenRevokeCommand(args: string[]): Promise<void> {
 function showHelp(): void {
   console.log(
     `
-  DuckBrain v1.1.0 - AI Memory System
+  DuckBrain v${readVersion()} - AI Memory System
 
   Usage: duckbrain <command> [options]
 

@@ -26,6 +26,7 @@
 import { startStdioMode } from "../src/cli/stdio.js";
 import { handleHttpCommand } from "../src/cli/http.js";
 import { runHumanCLI } from "../src/cli/human.js";
+import { readVersion } from "../src/utils/version.js";
 import {
   demoteMemoryEntry,
   printDemotionHelp,
@@ -45,7 +46,7 @@ import fs from "fs";
 function showHelp() {
   console.log(
     `
-DuckBrain v1.1.0 - AI Memory System
+DuckBrain v${readVersion()} - AI Memory System
 
 Usage: duckbrain <command> [options]
 
@@ -131,46 +132,6 @@ Examples:
   duckbrain query --template cost-series
 `.trim(),
   );
-}
-
-/**
- * Resolve the CLI version from package.json at runtime.
- *
- * CLI-VERSION-001: the remote update check (src/ssh/client.ts
- * checkRemoteInstall) runs `duckbrain --version` over SSH and parses
- * /(\d+\.\d+\.\d+)/ from stdout; without a version command the remote exit
- * status is non-zero and the check silently reports "up to date".
- *
- * The package is CommonJS, so __dirname is the correct anchor (never
- * import.meta.url — that is undefined here). PERF-004: the compiled dist/bin
- * entry is two levels below the package root (dist/bin/), while the tsx dev
- * path is one level below (bin/), so walk upward until the duckbrain
- * package.json is found. Falls back to "unknown" so --version never throws.
- */
-function readVersion(): string {
-  try {
-    let dir = __dirname;
-    for (let level = 0; level < 5; level++) {
-      try {
-        const pkgPath = path.join(dir, "package.json");
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
-          version?: unknown;
-          name?: unknown;
-        };
-        if (pkg?.name === "duckbrain") {
-          return typeof pkg.version === "string" && pkg.version.length > 0
-            ? pkg.version
-            : "unknown";
-        }
-      } catch {
-        // No readable package.json at this level — keep walking.
-      }
-      dir = path.dirname(dir);
-    }
-    return "unknown";
-  } catch {
-    return "unknown";
-  }
 }
 
 /**

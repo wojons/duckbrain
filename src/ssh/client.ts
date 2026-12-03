@@ -14,6 +14,7 @@
  */
 
 import { spawnSync } from "child_process";
+import { readVersion } from "../utils/version";
 import fs from "fs";
 import path from "path";
 import os from "os";
@@ -48,7 +49,7 @@ interface SSHConfigEntry {
 }
 
 /** Current DuckBrain version for update comparison */
-const CURRENT_VERSION = "1.1.0";
+const CURRENT_VERSION = readVersion();
 
 /**
  * Expand tilde in file paths
