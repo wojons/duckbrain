@@ -1,0 +1,60 @@
+# Dependency upgrade census — DEP-DUCKBRAIN-001
+
+Wave: duckbrain-foreman-2026-12-03-09-43-24 · product commit ce838176 · captured 2026-12-03.
+
+`pnpm outdated` and the package census were not committed at upgrade time, so the
+tier-2 judge (run 287dd4cb) recorded the row as INCOMPLETE on that missing proof
+element even though every other arm was green. This file is the missing census,
+captured from the committed tree.
+
+## Packages moved (all in-major; package.json + both lockfiles)
+
+| Workspace | Section | Package | Before | After |
+|---|---|---|---|---|
+| root | dependencies | @aws-sdk/client-s3 | 3.1153.0 | 3.1183.0 |
+| root | dependencies | @modelcontextprotocol/sdk | ^1.32.1 | ^1.32.2 |
+| root | dependencies | @smithy/node-http-handler | 4.12.1 | 4.14.2 |
+| root | dependencies | simple-git | ^4.0.2 | ^4.1.0 |
+| root | devDependencies | concurrently | ^10.0.7 | ^10.1.0 |
+| ui | dependencies | @tanstack/react-query | ^5.104.0 | ^5.108.4 |
+| ui | dependencies | @tanstack/react-virtual | ^3.14.13 | ^3.14.31 |
+| ui | dependencies | react | ^19.3.0 | ^19.3.1 |
+| ui | dependencies | react-dom | ^19.3.0 | ^19.3.1 |
+| ui | dependencies | react-hook-form | ^7.89.0 | ^7.92.0 |
+| ui | dependencies | react-router | ^7.18.4 | ^7.18.7 |
+| ui | dependencies | tailwind-merge | ^2.6.1 | ^2.6.2 |
+| ui | dependencies | zustand | ^5.0.15 | ^5.1.0 |
+| ui | devDependencies | @tailwindcss/postcss | ^4.3.3 | ^4.3.5 |
+| ui | devDependencies | @testing-library/user-event | ^14.6.7 | ^14.6.14 |
+| ui | devDependencies | @types/react | ^19.3.0 | ^19.3.3 |
+| ui | devDependencies | jsdom | ^30.1.1 | ^30.1.3 |
+| ui | devDependencies | postcss | ^8.5.28 | ^8.5.34 |
+| ui | devDependencies | tailwindcss | ^4.3.3 | ^4.3.5 |
+| ui | devDependencies | vite | ^6.4.3 | ^6.4.6 |
+| ui | devDependencies | vitest | ^4.1.11 | ^4.1.12 |
+
+No major-version jumps: every item stays inside the major it was already on, so no
+migration note is owed.
+
+## Post-upgrade `pnpm outdated` (run 2026-12-03 on the committed tree)
+
+```
+┌─────────────┬─────────┬────────────┐
+│ Package     │ Current │ Latest     │
+├─────────────┼─────────┼────────────┤
+│ prom-client │ 15.1.3  │ Deprecated │
+└─────────────┴─────────┴────────────┘
+```
+
+The only remaining entry is `prom-client`, whose newest published version is marked
+*Deprecated* on the registry — there is no upgrade to take, and staying on 15.1.3 is
+deliberate until a maintained replacement is chosen (that decision belongs to a
+separate row, not to a version bump).
+
+## Verification on the committed tree
+
+- `pnpm install --frozen-lockfile` — exit 0, `Lockfile is up to date`.
+- `bash scripts/ci/check-lockfile-lockstep.sh` — exit 0, both lockfiles agree with
+  package.json (arm 1: package-lock.json for the Dockerfile/npm-ci path; arm 2:
+  pnpm-lock.yaml for CI).
+- `pnpm test:run` — 328 files, 2845 tests passed (132 s).
