@@ -1,0 +1,70 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-03-09-43-24",
+  "created_at": "2026-12-03T09:43:00Z",
+  "project": "duckbrain",
+  "workdir": "/home/kara/duckbrain",
+  "base_ref": "origin/main",
+  "base_sha": "c550fdb7",
+  "block": "SURFACE-PARITY-002",
+  "slots": 6,
+  "wave_budget": 12,
+  "slots_reason": "16 cores, loadavg 3.86 -> ceil 4 -> min(6, 16-4)=6; block target SURFACE-PARITY-002 had 1 ready row, 4 further independent ready rows filled the remaining slots (skill clause 17)",
+  "rows": [
+    {
+      "id": "SURFACE-PARITY-002",
+      "priority": "P3",
+      "block_anchor": true,
+      "worktree": "/home/kara/worktrees/duckbrain-SURFACE-PARITY-002",
+      "branch": "wt/SURFACE-PARITY-002",
+      "base_sha": "c550fdb7",
+      "seam": [".github/workflows/ci.yml", "docs/api/surface-parity.md", "src/surface/capabilities.ts (red-proof only)"],
+      "brief": "/tmp/brief-SURFACE-PARITY-002"
+    },
+    {
+      "id": "REST-IDEMPOTENCY-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-REST-IDEMPOTENCY-001",
+      "branch": "wt/REST-IDEMPOTENCY-001",
+      "base_sha": "c550fdb7",
+      "seam": ["src/http/routes/tables.ts", "src/storage/*", "docs/api/http-api.md", "new tests"],
+      "brief": "/tmp/brief-REST-IDEMPOTENCY-001"
+    },
+    {
+      "id": "CHANGELOG-MIGRATION-001",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-CHANGELOG-MIGRATION-001",
+      "branch": "wt/CHANGELOG-MIGRATION-001",
+      "base_sha": "c550fdb7",
+      "seam": ["CHANGELOG.md", "scripts/docs-check.js", "docs/evidence/*"],
+      "brief": "/tmp/brief-CHANGELOG-MIGRATION-001"
+    },
+    {
+      "id": "INT-CI-098",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-INT-CI-098",
+      "branch": "wt/INT-CI-098",
+      "base_sha": "c550fdb7",
+      "seam": ["scripts/perf/*", ".github/workflows/perf-baseline.yml"],
+      "brief": "/tmp/brief-INT-CI-098"
+    },
+    {
+      "id": "DEP-DUCKBRAIN-001",
+      "priority": "P3",
+      "worktree": "/home/kara/worktrees/duckbrain-DEP-DUCKBRAIN-001",
+      "branch": "wt/DEP-DUCKBRAIN-001",
+      "base_sha": "c550fdb7",
+      "seam": ["package.json", "pnpm-lock.yaml"],
+      "brief": "/tmp/brief-DEP-DUCKBRAIN-001"
+    }
+  ],
+  "excluded": {
+    "REST-PK-AMBIGUITY-001": "same seam as REST-IDEMPOTENCY-001 (src/http/routes/tables.ts, docs/api/http-api.md)",
+    "DDL-TYPES-001": "same docs/api/http-api.md + src/http/routes seam as REST-IDEMPOTENCY-001",
+    "DF-CENTRAL-BOARD-001": "target repo is ~/coding-hermes (boardctl), not duckbrain",
+    "DF-BOARDWAKE-002": "targets a skill-locked SKILL.md outside this repo",
+    "JUDGE-TIER2-001": "defect lives in the gitreins repo; parked owner-decision"
+  },
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "merge_policy": "serial; rebase on origin/main, build/test merged tree, push, verify progress count 0"
+}
