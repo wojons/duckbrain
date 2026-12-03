@@ -146,6 +146,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   delete process.env.DUCKBRAIN_CONFIG_PATH;
   delete process.env.DUCKBRAIN_NAMESPACES_PATH;
   fs.rmSync(root, { recursive: true, force: true });
@@ -170,6 +171,9 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
   });
 
   it("does NOT advance the clean timestamp when an object fails to upload", async () => {
+    // Pin both pushes to the same millisecond to cover coarse clock resolution.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-05T12:00:00.000Z"));
     seedNamespace();
     await pushNamespace(CFG, NS, nsRoot); // first clean push
     const first = loadPushState(nsRoot, NS)!.lastPushAt;
@@ -190,6 +194,7 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
     expect(state.lastPushAt).toBe(first);
     // INT-CI-039: consecutive attempts can share the same millisecond.
     expect(Date.parse(state.lastPushAttemptAt!)).toBeGreaterThanOrEqual(Date.parse(first!));
+    expect(state.lastPushAttemptAt).toBe(first);
   });
 
   it("measures age and names the local files the clean push does not cover", async () => {
