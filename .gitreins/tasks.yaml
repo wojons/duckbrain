@@ -4049,3 +4049,65 @@ tasks:
   status: complete
   created_at: '2026-12-03T08:30:35.711606+00:00'
   completed_at: '2026-12-03T08:48:07.276046+00:00'
+- id: SURFACE-PARITY-002
+  title: SURFACE-PARITY-002 (duckbrain foreman wave duckbrain-foreman-2026-12-03-09-43-24)
+  criteria:
+  - 'PROOF: `.github/workflows/ci.yml` contains a step that runs `pnpm docs:surface
+    --check` in the same job as the existing `pnpm test:run` step, and on the committed
+    tree `pnpm docs:surface --check` exits 0, and a RED-PROOF recorded in the commit
+    message shows exit 1 for a hand-edited capabilities.ts without regeneration then
+    exit 0 after regeneration. FAILIF: no workflow step runs the check, or the check
+    exits non-zero on the committed tree, or src/surface parity machinery is rebuilt
+    instead of gated.'
+  status: complete
+  created_at: '2026-12-03T09:44:50.048346+00:00'
+  completed_at: '2026-12-03T10:34:17.065484+00:00'
+- id: REST-IDEMPOTENCY-001
+  title: REST-IDEMPOTENCY-001 (duckbrain foreman wave duckbrain-foreman-2026-12-03-09-43-24)
+  criteria:
+  - 'PROOF: a committed vitest test drives the real HTTP server: POST with Idempotency-Key
+    k twice with an identical body returns the original result and the table holds
+    exactly one row; the same key with a different body returns 409 IDEMPOTENCY_CONFLICT;
+    the replay record survives reopening the store; `npx vitest run src/http/routes/`
+    is green; docs/api/http-api.md documents the header and both codes. FAILIF: no
+    non-test handler reads the Idempotency-Key header, or the replay store is in-memory
+    only, or a key reused with a different body is not refused with a typed 409.'
+  status: complete
+  created_at: '2026-12-03T09:44:50.998634+00:00'
+  completed_at: '2026-12-03T10:59:40.547126+00:00'
+- id: CHANGELOG-MIGRATION-001
+  title: CHANGELOG-MIGRATION-001 (duckbrain foreman wave duckbrain-foreman-2026-12-03-09-43-24)
+  criteria:
+  - 'PROOF: `grep -n "migrate:v1\|/api/v1/\|JWT" CHANGELOG.md` returns no unimplemented
+    instruction, `scripts/docs-check.js` scans CHANGELOG.md so a broken link or unbalanced
+    fence fails `pnpm docs:check`, and `pnpm docs:check` exits 0 on the committed
+    tree. FAILIF: CHANGELOG still instructs a command that does not exist, or docs-check.js
+    does not scan CHANGELOG.md, or docs:check is red on the committed tree.'
+  status: complete
+  created_at: '2026-12-03T09:44:52.023279+00:00'
+  completed_at: '2026-12-03T11:20:50.729680+00:00'
+- id: INT-CI-098
+  title: INT-CI-098 (duckbrain foreman wave duckbrain-foreman-2026-12-03-09-43-24)
+  criteria:
+  - 'PROOF: `node scripts/perf/perf001-list-latency.mjs` at the committed tree records
+    per-size-class p95 vs scripts/perf/baseline.json (+50% margin) in the change summary,
+    and the cause of workflow run 47036499178 is attributed: either a code fix behind
+    the over-margin p95, or a runner-robustness change (retry or margin) so the scheduled
+    perf-baseline workflow can conclude success, committed with its measured justification.
+    FAILIF: the red is left unattributed, or baseline.json is raised with no measured
+    justification, or no committed change exists.'
+  status: complete
+  created_at: '2026-12-03T09:44:53.072203+00:00'
+  completed_at: '2026-12-03T11:41:05.715379+00:00'
+- id: DEP-DUCKBRAIN-001
+  title: DEP-DUCKBRAIN-001 (duckbrain foreman wave duckbrain-foreman-2026-12-03-09-43-24)
+  criteria:
+  - 'PROOF: outdated-package output captured, package.json and pnpm-lock.yaml updated
+    for compatible packages, `pnpm install --frozen-lockfile` then `pnpm test:run`
+    green on the committed tree, and the commit message lists the updated packages.
+    FAILIF: the lockfile is not updated alongside package.json, or the unit suite
+    is red on the committed tree, or major upgrades land without a stated migration
+    note.'
+  status: complete
+  created_at: '2026-12-03T09:44:54.067755+00:00'
+  completed_at: '2026-12-03T12:35:28.477297+00:00'

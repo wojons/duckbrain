@@ -48,6 +48,12 @@ is the note the acceptance criteria's FAILIF asks for (tier-2 judge run 57c29305
 | chalk | 5.6.2 | 6.0.1 | concurrently 10.1.0 (dev) | Coloured console output in a dev-only process runner. API used (`.green`, template strings) is unchanged; UI build + `pnpm dev` unaffected. |
 | supports-color | 10.2.2 | 11.0.0 | chalk / yargs chain (dev) | Terminal capability probe; no DuckBrain code imports it. |
 | string-width | 7.2.0 | 8.3.0 | yargs (dev, via the lockfile's CLI tooling) | Text-width measurement for CLI table output in dev tooling; no runtime path. |
+| @types/body-parser | 1.19.6 | 2.2.0 | @types/express 5.0.6 (devDependency) | Declaration files only — zero runtime code. Express 5 is already the server framework and `npx tsc --noEmit` is green on this tree, so the new typings agree with our call sites. |
+| entities | 8.1.0 | 9.0.0 | parse5 8.1.1 → jsdom 30.1.3 (dev/test DOM) | HTML entity decoder used only when jsdom parses documents in tests; no server or CLI code imports it. |
+
+A lockfile-wide comparison between `ce838176^` and `ce838176` finds exactly six
+cross-major resolutions; all six are listed above, all six are dev/test-tooling
+paths, and none of them changes a runtime import.
 
 Evidence they are harmless here: `pnpm test:run` 328 files / 2845 tests green,
 `pnpm docs:check` green, `pnpm test:docs-examples` green (74 blocks), the UI build
