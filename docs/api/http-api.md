@@ -1055,7 +1055,7 @@ pre-existing legacy declarations are NOT migrated as part of this route.
 The CLI verb writes the SUPA-6 persistent schema (merging into an existing
 `schema.json`) or the legacy per-table file:
 
-```bash
+```text
 duckbrain tables declare <namespace> <table> \
   --column <name>=<type> [--column <name>=<type> ...] \
   [--primary <col>] [--format jsonl-objects|jsonl-positional] \
@@ -1072,7 +1072,11 @@ Example — declare and then insert through the REST route:
 ```bash
 duckbrain tables declare e2e-supagap widgets \
   --column id=integer --column name=varchar --primary id
-# → namespaces/e2e-supagap/schema.json (SUPA-6 format):
+```
+
+The resulting `namespaces/e2e-supagap/schema.json` (SUPA-6 format):
+
+```json
 {
   "schemaVersion": 1,
   "tables": {
@@ -1089,6 +1093,9 @@ duckbrain tables declare e2e-supagap widgets \
   },
   "views": {}
 }
+```
+
+```bash
 # insert a row (201 on success):
 curl -s -X POST "http://localhost:3000/api/ns/e2e-supagap/tables/widgets" \
   -H "Content-Type: application/json" -d '{"id": 1, "name": "a"}'
