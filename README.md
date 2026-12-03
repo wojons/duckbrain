@@ -17,7 +17,7 @@ DuckBrain provides AI agents with **persistent, queryable, version-controlled me
 
 ## Positioning: A git-native data layer for agent memory
 
-> DuckBrain is a git-native, agent-first memory system built on DuckDB, with MCP and HTTP access and namespace-local history; the “Supabase-for-DuckDB” phrase is a roadmap analogy for additive generic REST, declared-schema, and realtime work, alongside implemented-on-branch role/auth controls that still await public release evidence — not a claim of Supabase compatibility or managed-service parity.
+> DuckBrain is a git-native, agent-first memory system built on DuckDB, with MCP and HTTP access and namespace-local history; the “Supabase-for-DuckDB” phrase is a roadmap analogy for additive generic REST, declared-schema, and realtime work — and the declared-schema table REST and role/auth layers are merged and verified on `main` (2026-12-03) but are not part of a tagged release yet — not a claim of Supabase compatibility or managed-service parity.
 
 Full positioning — the complete capability matrix, source notes, and as-of walkthrough — lives in **[docs/guide/positioning.md](docs/guide/positioning.md)**. That page is the single owner of the long matrix; this section is the compact version.
 
@@ -39,10 +39,16 @@ Full positioning — the complete capability matrix, source notes, and as-of wal
 - **Inspectable storage.** Memories are append-only JSONL files you can read, copy, and archive while DuckBrain is stopped; DuckDB is the query layer over them, not a locked store.
 - **“Rollback” means operator recovery, not an undo API.** An operator can inspect and recover a prior revision through the namespace's git history; there is no undo endpoint, merge UI, or automatic branch lifecycle, and recovery needs that commit to exist locally in the namespace repo.
 
-### Roadmap surface (not available now)
+### Verified on `main` — no tagged release yet
 
-- **Implemented on branch — release evidence pending:** generic REST over declared tables, with persistent declared schemas (SUPA-3 / SUPA-6). The table→REST read/write surface ships on this branch with named tests (`src/http/routes/tables-supa3.test.ts`), but it is not “available now” until release evidence is verified.
-- **Implemented on branch — release evidence pending:** role grants, pluggable auth backends, and token lifecycle (DB-SUPA-4). Implemented with named tests, but not “available now” until release evidence is verified.
+Both layers below are merged on `main` and were re-verified live on 2026-12-03 at
+commit `e1e9c12b`. What does not exist yet is a tagged release or a published npm
+package — the newest release-readiness pass still records NO CUT
+([docs/release-evidence-2026-12-02-2035.md](docs/release-evidence-2026-12-02-2035.md)) —
+so installation is from git.
+
+- **Declared-schema generic table REST (SUPA-3 / SUPA-6).** `duckbrain tables declare` writes the persistent registry (`namespaces/<ns>/schema.json`), and the declared table then answers over REST. Verified 2026-12-03 at `e1e9c12b`: declared `widgets (id integer primary key, name varchar)`; `POST /api/ns/dbr002-probe/tables/widgets` returned `201 {"inserted":1}` for two rows; `GET …/tables/widgets` returned both rows; the primary-key filter `GET …/tables/widgets?id=eq.2` returned only `{"id":2,"name":"beta"}`; and the served `GET /api/ns/dbr002-probe/openapi.json` returned OpenAPI 3.1.0 documenting `…/tables/widgets` (get, post, patch, delete) and `…/tables/widgets/{pk}` (put) with parameters `id,name,select,order,limit,offset,count,Range`. Named tests: `src/http/routes/tables-supa3.test.ts` (34 green). Evidence and full transcript: [docs/evidence/declared-tables-live-2026-12-03.md](docs/evidence/declared-tables-live-2026-12-03.md).
+- **Role grants, pluggable auth backends, and token lifecycle (DB-SUPA-4).** Implemented in `src/auth/middleware.ts` and `src/auth/roles.ts`; the named suites are green at the same commit — `src/auth/roles.test.ts` (8), `src/auth/token-lifecycle.test.ts` (12), `src/auth/backend-interface.test.ts` (7). Verified at unit/middleware level in that run, not over a live HTTP server with a configured key store.
 
 See [docs/guide/positioning.md](docs/guide/positioning.md) for the full four-status matrix and the evidence bar behind every label.
 
@@ -219,7 +225,7 @@ duckbrain query "SELECT key, timestamp FROM memories WHERE key LIKE '/projects/%
 
 The HTTP server listens on TCP (default `127.0.0.1:3000`) and, when `--unix-socket` is given, on a Unix domain socket as well. Socket permissions are applied after bind (`--unix-socket-mode`, default `0660`) and the socket can be chowned to a group with `--unix-socket-group` (name or numeric GID). Stale socket files are removed automatically on startup.
 
-**Declared tables (REST):** `duckbrain tables declare <ns> <table> --column name=type ...` writes the table declaration the table→REST layer serves — see [docs/api/http-api.md](docs/api/http-api.md#declare-a-table). This layer is **implemented on branch — release evidence pending** (see the roadmap section above): shipped and covered by named tests, not “available now”.
+**Declared tables (REST):** `duckbrain tables declare <ns> <table> --column name=type ...` writes the table declaration the table→REST layer serves — see [docs/api/http-api.md](docs/api/http-api.md#declare-a-table). The layer is merged on `main` and verified end to end on 2026-12-03 (declare → insert → read → primary-key filter → served `openapi.json`; [evidence](docs/evidence/declared-tables-live-2026-12-03.md)); what is missing is a tagged release, not the feature.
 
 **Web UI quickstart (serve the built UI from the daemon):**
 
@@ -531,17 +537,22 @@ Full documentation is available at:
 `docs/**/*.md` file. It checks that fenced code blocks are balanced (every
 opening fence closed), that local relative links resolve to real files
 (extensionless links resolve to `<name>.md`, matching how GitHub renders
-them), and that the Node.js / pnpm prerequisite claims in this README agree
-with `engines.node` and `packageManager` in `package.json`. It exits nonzero
-with one actionable line per problem and never executes the commands inside
-documented fences. Run it before committing documentation changes:
+them), that the Node.js / pnpm prerequisite claims in this README agree
+with `engines.node` and `packageManager` in `package.json`, and that every
+evidence citation in the `path/to/file.ts#Symbol` form resolves against the
+file it names (`#Symbol`, `#route:/api/...`, `#test:Suite`, `#text:literal` —
+line-number citations are not used and are not checked). It exits nonzero
+with one actionable line per problem, never executes the commands inside
+documented fences, and first runs its own red/green fixtures so a rule that
+can no longer fire is caught. Run it before committing documentation changes:
 
 ```bash
 pnpm docs:check
 ```
 
-`node scripts/docs-check.js --self-test` runs the validator's red/green
-fixture test against a temporary directory.
+`node scripts/docs-check.js --self-test` runs just the red/green fixture test
+against a temporary directory; `--no-self-test` skips the fixtures and grades
+the tree only.
 
 ## Contributing
 
