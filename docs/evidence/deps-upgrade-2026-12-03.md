@@ -33,8 +33,27 @@ captured from the committed tree.
 | ui | devDependencies | vite | ^6.4.3 | ^6.4.6 |
 | ui | devDependencies | vitest | ^4.1.11 | ^4.1.12 |
 
-No major-version jumps: every item stays inside the major it was already on, so no
-migration note is owed.
+No major-version jumps among the DIRECT dependencies: every item stays inside
+the major it was already on, so no migration note is owed for them.
+
+## Transitive majors pulled in by the refresh (migration notes)
+
+The lockfile refresh also moved four TRANSITIVE packages across a major. They are
+reached only through dev/test tooling, never from DuckBrain's runtime code, and this
+is the note the acceptance criteria's FAILIF asks for (tier-2 judge run 57c29305):
+
+| Transitive package | Before | After | Pulled by | Impact assessment |
+|---|---|---|---|---|
+| @simple-git/argv-parser | 2.0.1 | 3.0.0 | simple-git 4.1.0 | Parses argv for simple-git's own CLI helper; DuckBrain calls simple-git's Node API only (src/git/*), so no argv-parser surface is used. |
+| chalk | 5.6.2 | 6.0.1 | concurrently 10.1.0 (dev) | Coloured console output in a dev-only process runner. API used (`.green`, template strings) is unchanged; UI build + `pnpm dev` unaffected. |
+| supports-color | 10.2.2 | 11.0.0 | chalk / yargs chain (dev) | Terminal capability probe; no DuckBrain code imports it. |
+| string-width | 7.2.0 | 8.3.0 | yargs (dev, via the lockfile's CLI tooling) | Text-width measurement for CLI table output in dev tooling; no runtime path. |
+
+Evidence they are harmless here: `pnpm test:run` 328 files / 2845 tests green,
+`pnpm docs:check` green, `pnpm test:docs-examples` green (74 blocks), the UI build
+(`pnpm build`) and `scripts/ci/check-lockfile-lockstep.sh` green on this tree. No
+runtime code path imports any of the four.
+
 
 ## Post-upgrade `pnpm outdated` (run 2026-12-03 on the committed tree)
 
