@@ -13,9 +13,8 @@
  *   AC1  second POST of the same key → 409 `DUPLICATE_KEY`, fields.pk names it.
  *   AC2  after the refusal, ?pk=eq.<v> returns exactly ONE row.
  *   AC3  two different keys both insert (positive control).
- *   AC4  SKIPPED: no `Idempotency-Key` header store exists in this tree
- *        (idempotency exists only for session-activity receipts), so there is
- *        nothing to hook into and no new store was built.
+ *   AC4  Idempotency-Key replay — covered by
+ *        `tables-write-idempotency.test.ts` (REST-IDEMPOTENCY-001).
  *
  * Batch atomicity is pinned too: a batch with one colliding key writes NOTHING.
  */

@@ -1449,6 +1449,73 @@ curl -X DELETE "http://localhost:3000/api/ns/my-ns/tables/items?pk=eq.2"
 > accepted: the only filter a mutation honours is the primary-key equality
 > above.
 
+#### Idempotent writes — `Idempotency-Key` (REST-IDEMPOTENCY-001)
+
+`POST`, `PATCH` and `DELETE` on `/api/ns/:ns/tables/:table` (and
+`POST /api/ns/:ns/tables/_transaction`) accept an optional
+`Idempotency-Key` request header. Sending it makes a retried write safe:
+a client that times out, reconnects, or drains an at-least-once queue cannot
+append a row twice.
+
+| Behaviour | Result |
+|---|---|
+| First request with a key | Executes normally; the result is recorded durably **before** the response leaves, inside the same namespace write lock as the write itself. |
+| Identical replay (same key, same request) | Returns the **stored first result** — same status and same body — with `Idempotent-Replayed: true`. Nothing is written. |
+| Same key, **different** request | `409` with code `IDEMPOTENCY_CONFLICT` and nothing is written. |
+
+```bash
+# First attempt (timeout on the client, but the server committed)
+curl -X POST http://localhost:3000/api/ns/my-ns/tables/items \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1234-insert" \
+  -d '{"id": 7, "name": "widget"}'
+# → 201 { "inserted": 1 }
+
+# Retry after the timeout — same key, same body
+curl -i -X POST http://localhost:3000/api/ns/my-ns/tables/items \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1234-insert" \
+  -d '{"id": 7, "name": "widget"}'
+# → 201 { "inserted": 1 }   (Idempotent-Replayed: true; the table still has ONE row)
+
+# Same key, mutated body — refused, never silently replayed
+curl -X POST http://localhost:3000/api/ns/my-ns/tables/items \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: order-1234-insert" \
+  -d '{"id": 8, "name": "other"}'
+# → 409 { "error": "Idempotency-Key 'order-1234-insert' was already used with a different request body",
+#         "code": "IDEMPOTENCY_CONFLICT" }
+```
+
+**What identifies a request.** The key is scoped per **namespace**, per
+**verb** and per **table**; replay equality is decided by a canonical hash of
+the HTTP method, the table, the row-selector query (`?pk=eq.<value>` / filter
+parameters — so a `PATCH`/`DELETE` key is bound to the rows it names) and the
+request body. Reusing one key for a different row is a
+`409 IDEMPOTENCY_CONFLICT`, exactly like reusing it for a different body.
+
+**Durability.** Bindings are appended (and `fsync`ed) to a per-namespace ledger
+at `<namespacesRoot>/.duckbrain-table-idempotency/<namespace>.jsonl`, outside
+the namespace data directory. They survive a daemon restart: a retry after the
+process restarts still replays the original result. Deleting the namespace's
+rows does not erase its bindings; the ledger is the replay record.
+
+**Unkeyed writes are unchanged.** Without the header a write behaves exactly as
+documented above (a second identical insert into a primary-key table is still
+`409 DUPLICATE_KEY`). Note that a table with **no** declared primary key is an
+append-only log: two requests with two *different* keys and the same body
+insert two rows — the header deduplicates retries of one request, not
+intent-equal requests.
+
+`PUT /api/ns/:ns/tables/:table/:pk` (insert-or-replace) is idempotent by
+construction — a retry replaces the same row again — so it does not consume
+`Idempotency-Key`; the header is documented for `POST`, `PATCH` and `DELETE`.
+
+The replay answer also carries the CORS-visible `Idempotent-Replayed: true`
+response header; `Idempotency-Key` is accepted on preflight. A replay writes
+nothing and carries **no** `X-Durability*` headers — only the request that
+actually performed the write reports an achieved durability mode.
+
 #### `GET /api/ns/:ns/openapi.json` — generated OpenAPI 3.1
 
 An OpenAPI 3.1 document generated from the namespace's registry on every
@@ -1469,6 +1536,7 @@ curl http://localhost:3000/api/ns/my-ns/openapi.json
 | `400` | `VALIDATION_ERROR` | Unknown filter column or operator; bad `limit`; empty/non-object insert body; malformed NDJSON; missing or non-`eq.` `pk`; PATCH on a table with no primary key; unknown column in a PATCH body |
 | `403` | `FORBIDDEN` | The token has no namespace grant for `<ns>` |
 | `404` | `NOT_FOUND` | No such declared table in the namespace |
+| `409` | `IDEMPOTENCY_CONFLICT` | The `Idempotency-Key` was already used for a different request (body, row selector, verb or table). Nothing was written. |
 | `503` | serializer codes | `schema.json`-backed inserts only: the namespace lock is held (`SERIALIZER_LOCKED` / `SERIALIZER_FENCED`) or the server is shutting down |
 
 ---
@@ -2274,7 +2342,7 @@ All errors return structured JSON responses:
 | 401 | Authentication required |
 | 403 | Forbidden (DNS rebinding protection) |
 | 404 | Resource not found |
-| 409 | Conflict (e.g., namespace already exists) |
+| 409 | Conflict (e.g., namespace already exists; a table write's `IDEMPOTENCY_CONFLICT`) |
 | 429 | Rate limit exceeded |
 | 500 | Internal server error |
 
@@ -2287,6 +2355,7 @@ All errors return structured JSON responses:
 | `ROUTE_NOT_FOUND` | Route does not exist |
 | `INVALID_JSON` | Malformed JSON in request body |
 | `INTERNAL_ERROR` | Unexpected server error |
+| `IDEMPOTENCY_CONFLICT` | Table writes only: the `Idempotency-Key` header was already used for a different request (body, row selector, verb or table); nothing was written |
 
 ---
 

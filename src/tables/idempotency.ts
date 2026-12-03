@@ -56,18 +56,24 @@ interface StoreState {
 }
 
 /**
- * Module-level per-namespace-dir state, mirroring the receipt store: the
- * index is loaded lazily from disk exactly once per root per process and
- * every append goes through ONE serialized promise chain.
+ * Module-level state, keyed by the LEDGER FILE (one per namespace), mirroring
+ * the receipt store: the index is loaded lazily from disk exactly once per
+ * namespace per process and every append goes through ONE serialized promise
+ * chain.
+ *
+ * Note the key: it must be the per-namespace ledger path, never the shared
+ * `.duckbrain-table-idempotency` DIRECTORY. Keying on the directory made two
+ * namespaces share one index, so a key recorded in namespace A was replayed
+ * verbatim into namespace B (lost write + cross-namespace result leak).
  */
 const storeStates = new Map<string, StoreState>();
 let appendTail: Promise<void> = Promise.resolve();
 
-function stateFor(root: string): StoreState {
-  let state = storeStates.get(root);
+function stateFor(ledger: string): StoreState {
+  let state = storeStates.get(ledger);
   if (!state) {
     state = { loaded: false, index: new Map() };
-    storeStates.set(root, state);
+    storeStates.set(ledger, state);
   }
   return state;
 }
@@ -93,16 +99,21 @@ export function idempotencyBodyHash(body: unknown): string {
     .digest("hex");
 }
 
-/** Load the index from disk once per namespace dir per process. */
-function loadState(ns: string): StoreState {
-  const root = path.dirname(ledgerPath(ns));
-  const state = stateFor(root);
-  if (state.loaded) return state;
+/**
+ * Read the durable ledger and merge it into the in-memory index.
+ *
+ * Bindings are immutable first-writer-wins rows, so merging is additive: an
+ * entry already in the index is never replaced (and `recordIdempotentResult`
+ * refuses to append a second row for a bound key). A torn tail line — a crash
+ * mid-append — is skipped, exactly as the receipt ledger tolerates it.
+ */
+function hydrateLedger(ns: string, state: StoreState): void {
   let text = "";
   try {
     text = fs.readFileSync(ledgerPath(ns), "utf-8");
   } catch {
     // First use for this namespace: an empty ledger.
+    return;
   }
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
@@ -113,9 +124,17 @@ function loadState(ns: string): StoreState {
       continue; // torn tail line: append ledgers tolerate a partial write
     }
     if (typeof row?.scope === "string" && typeof row?.key === "string") {
-      state.index.set(indexKey(row.scope, row.key), row);
+      const k = indexKey(row.scope, row.key);
+      if (!state.index.has(k)) state.index.set(k, row);
     }
   }
+}
+
+/** Load the index from disk once per namespace ledger per process. */
+function loadState(ns: string): StoreState {
+  const state = stateFor(ledgerPath(ns));
+  if (state.loaded) return state;
+  hydrateLedger(ns, state);
   state.loaded = true;
   return state;
 }
@@ -128,6 +147,58 @@ export function lookupIdempotentResult(
 ): IdempotencyBinding | null {
   const state = loadState(ns);
   return state.index.get(indexKey(scope, key)) ?? null;
+}
+
+/**
+ * REST-IDEMPOTENCY-001 — the keyed-write admission token.
+ *
+ * `bodyHash` must cover EVERYTHING that identifies the request: the verb, the
+ * target table, the row selector (`?pk=` / filter query) and the body. The
+ * same key reused for a different row or payload is a conflict, never a
+ * silent replay.
+ */
+export interface IdempotentWriteRequest {
+  scope: string;
+  key: string;
+  bodyHash: string;
+}
+
+/** The stored first result, ready to be re-sent. */
+export interface IdempotentReplay {
+  status: number;
+  body: unknown;
+}
+
+export type IdempotentAdmission =
+  | { kind: "proceed" }
+  | ({ kind: "replay" } & IdempotentReplay)
+  | { kind: "conflict"; message: string };
+
+/**
+ * Admission check for a keyed write — MUST be called while the caller holds
+ * the namespace write lock, in the SAME critical section as the write it
+ * guards and the `recordIdempotentResult` that follows it. Two concurrent
+ * retries of one key then serialize on that lock: the loser sees the winner's
+ * binding (re-read from the durable ledger below) and replays instead of
+ * writing a second row.
+ */
+export function admitIdempotentWrite(
+  ns: string,
+  request: IdempotentWriteRequest,
+): IdempotentAdmission {
+  const state = loadState(ns);
+  // Re-read under the caller's namespace write lock: another PROCESS may have
+  // recorded this key after this one loaded its index.
+  hydrateLedger(ns, state);
+  const prior = state.index.get(indexKey(request.scope, request.key));
+  if (!prior) return { kind: "proceed" };
+  if (prior.body_hash !== request.bodyHash) {
+    return {
+      kind: "conflict",
+      message: `Idempotency-Key '${request.key}' was already used with a different request body`,
+    };
+  }
+  return { kind: "replay", status: prior.status, body: prior.body };
 }
 
 /**

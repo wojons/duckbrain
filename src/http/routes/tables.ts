@@ -152,6 +152,7 @@ import {
   idempotencyBodyHash,
   lookupIdempotentResult,
   recordIdempotentResult,
+  type IdempotentWriteRequest,
 } from "../../tables/idempotency";
 import {
   FABRIC_BINDING_TABLE,
@@ -177,6 +178,36 @@ function assertFabricBindingAdmission(table: string, row: unknown): void {
 function param(req: Request, name: string): string {
   const p: unknown = req.params[name];
   return Array.isArray(p) ? p.join("/") : String(p ?? "");
+}
+
+/**
+ * REST-IDEMPOTENCY-001 — the keyed-write admission token for one table verb.
+ *
+ * The request hash covers the METHOD, the target table, the row-selector query
+ * (`?pk=eq.<v>` / filter params, so a PATCH or DELETE addresses exactly the
+ * rows it names) and the body. Reusing one key for a different row or payload
+ * is therefore a conflict, never a silent replay.
+ *
+ * Returns `undefined` when the header is absent or blank: an unkeyed write
+ * keeps its exact previous semantics.
+ */
+function keyedWriteRequest(
+  req: Request,
+  scope: string,
+): IdempotentWriteRequest | undefined {
+  const raw = req.headers["idempotency-key"];
+  const key = typeof raw === "string" ? raw.trim() : "";
+  if (!key) return undefined;
+  return {
+    scope,
+    key,
+    bodyHash: idempotencyBodyHash({
+      method: req.method,
+      table: param(req, "table"),
+      query: req.query ?? {},
+      body: req.body ?? null,
+    }),
+  };
 }
 
 /**
@@ -1977,52 +2008,29 @@ function createTableRoutes(): Router {
       if (tableName === FABRIC_BINDING_TABLE) {
         for (const row of rawRows) assertFabricBindingAdmission(tableName, row);
       }
-      // REST-PK-UNIQUENESS-001 AC2: honour an `Idempotency-Key` on the insert.
-      // An identical replay returns the STORED FIRST result (no second row,
-      // no error); the same key with a different body is a 409
-      // IDEMPOTENCY_CONFLICT. The binding is durable
-      // (<namespacesRoot>/.duckbrain-table-idempotency/<ns>.jsonl, fsynced
+      // REST-IDEMPOTENCY-001: honour an `Idempotency-Key` on the insert. The
+      // admission, the write and the durable binding share ONE namespace
+      // write-lock section (insertTableRows), so a retry can never append a
+      // second row. An identical replay returns the STORED FIRST result; the
+      // same key with a different request is a 409 IDEMPOTENCY_CONFLICT. The
+      // binding lives at
+      // <namespacesRoot>/.duckbrain-table-idempotency/<ns>.jsonl (fsynced
       // append) so a daemon restart keeps honouring it.
-      const rawKey = req.headers["idempotency-key"];
-      const idempotencyKey = typeof rawKey === "string" ? rawKey.trim() : "";
-      const idemScope = `insert:${tableName}`;
-      const idempotencyHash = idempotencyKey
-        ? idempotencyBodyHash(rawRows)
-        : "";
-      if (idempotencyKey) {
-        const prior = lookupIdempotentResult(ns, idemScope, idempotencyKey);
-        if (prior) {
-          if (prior.body_hash !== idempotencyHash) {
-            throw new ApiError(
-              `Idempotency-Key '${idempotencyKey}' was already used with a different request body`,
-              409,
-              "IDEMPOTENCY_CONFLICT",
-            );
-          }
-          res.setHeader("Idempotent-Replayed", "true");
-          res.status(prior.status).json(prior.body);
-          return;
-        }
-      }
-      const { inserted, durability } = await insertTableRows(
+      const idempotency = keyedWriteRequest(req, `insert:${tableName}`);
+      const { inserted, durability, replay } = await insertTableRows(
         ns,
         tableName,
         rawRows,
         getPrincipal(req),
         (event) => auditRequestDenial(req, event),
+        idempotency,
       );
-      setDurabilityHeaders(res, durability.configured, durability.achieved);
-      if (idempotencyKey) {
-        // fsync-before-ack: the binding is durable before the 201 leaves.
-        await recordIdempotentResult(
-          ns,
-          idemScope,
-          idempotencyKey,
-          idempotencyHash,
-          201,
-          { inserted },
-        );
+      if (replay) {
+        res.setHeader("Idempotent-Replayed", "true");
+        res.status(replay.status).json(replay.body);
+        return;
       }
+      setDurabilityHeaders(res, durability.configured, durability.achieved);
       res.status(201).json({ inserted });
     }),
   );
@@ -2051,20 +2059,35 @@ function createTableRoutes(): Router {
           "VALIDATION_ERROR",
         );
       }
+      // REST-IDEMPOTENCY-001: honour `Idempotency-Key` on PATCH too. The key
+      // is scoped per table + verb, and the request hash covers the method,
+      // the row selector query and the body.
+      const idempotency = keyedWriteRequest(req, `update:${tableName}`);
       if (!resolveTableDeclaration(ns, tableName).primary || Object.keys(req.query).some(k => k !== "pk")) {
-        const result = await mutateFilteredTableRows(ns, tableName, req.query, body as Record<string, unknown>, getPrincipal(req), (event) => auditRequestDenial(req, event));
+        const result = await mutateFilteredTableRows(ns, tableName, req.query, body as Record<string, unknown>, getPrincipal(req), (event) => auditRequestDenial(req, event), idempotency);
+        if (result.replay) {
+          res.setHeader("Idempotent-Replayed", "true");
+          res.status(result.replay.status).json(result.replay.body);
+          return;
+        }
         setDurabilityHeaders(res, result.durability.configured, result.durability.achieved);
         res.json({ updated: result.affected });
         return;
       }
-      const { updated, durability } = await updateTableRows(
+      const { updated, durability, replay } = await updateTableRows(
         ns,
         tableName,
         req.query.pk,
         body as Record<string, unknown>,
         getPrincipal(req),
         (event) => auditRequestDenial(req, event),
+        idempotency,
       );
+      if (replay) {
+        res.setHeader("Idempotent-Replayed", "true");
+        res.status(replay.status).json(replay.body);
+        return;
+      }
       setDurabilityHeaders(res, durability.configured, durability.achieved);
       res.json({ updated });
     }),
@@ -2085,19 +2108,34 @@ function createTableRoutes(): Router {
       const ns = param(req, "ns");
       const tableName = param(req, "table");
       resolveTableDeclaration(ns, tableName);
+      // REST-IDEMPOTENCY-001: honour `Idempotency-Key` on DELETE. A retry of
+      // an already-applied delete replays the stored `{deleted:N}` instead of
+      // answering `{deleted:0}` for a row that is gone because of THIS key.
+      const idempotency = keyedWriteRequest(req, `delete:${tableName}`);
       if (!resolveTableDeclaration(ns, tableName).primary || Object.keys(req.query).some(k => k !== "pk")) {
-        const result = await mutateFilteredTableRows(ns, tableName, req.query, null, getPrincipal(req), (event) => auditRequestDenial(req, event));
+        const result = await mutateFilteredTableRows(ns, tableName, req.query, null, getPrincipal(req), (event) => auditRequestDenial(req, event), idempotency);
+        if (result.replay) {
+          res.setHeader("Idempotent-Replayed", "true");
+          res.status(result.replay.status).json(result.replay.body);
+          return;
+        }
         setDurabilityHeaders(res, result.durability.configured, result.durability.achieved);
         res.json({ deleted: result.affected });
         return;
       }
-      const { deleted, durability } = await deleteTableRows(
+      const { deleted, durability, replay } = await deleteTableRows(
         ns,
         tableName,
         req.query.pk,
         getPrincipal(req),
         (event) => auditRequestDenial(req, event),
+        idempotency,
       );
+      if (replay) {
+        res.setHeader("Idempotent-Replayed", "true");
+        res.status(replay.status).json(replay.body);
+        return;
+      }
       setDurabilityHeaders(res, durability.configured, durability.achieved);
       res.json({ deleted });
     }),

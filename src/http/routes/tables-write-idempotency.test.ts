@@ -29,11 +29,12 @@ import { resetTableIdempotencyStoresForTests } from "../../tables/idempotency";
 import { removeTempDirSafely } from "../../testing/race-safe-daemon";
 
 const FIXTURE_NS = "idempotency";
+const OTHER_NS = "idempotency-other";
 
 let tmpRoot = "";
 
-function writeFixture(): void {
-  const tablesDir = path.join(tmpRoot, FIXTURE_NS, "tables");
+function writeFixtureFor(ns: string): void {
+  const tablesDir = path.join(tmpRoot, ns, "tables");
   fs.mkdirSync(tablesDir, { recursive: true });
 
   fs.writeFileSync(
@@ -50,6 +51,23 @@ function writeFixture(): void {
     }),
   );
   fs.writeFileSync(path.join(tablesDir, "widgets.jsonl"), "");
+
+  // No declared primary key: the ONE shape where two byte-identical bodies can
+  // legitimately coexist, so it is the positive control for "a different key
+  // is a different write".
+  fs.writeFileSync(
+    path.join(tablesDir, "events.table.json"),
+    JSON.stringify({
+      name: "events",
+      format: "jsonl-objects",
+      columns: [
+        { name: "kind", type: "varchar" },
+        { name: "value", type: "integer" },
+      ],
+      glob: "tables/events.jsonl",
+    }),
+  );
+  fs.writeFileSync(path.join(tablesDir, "events.jsonl"), "");
 }
 
 interface HttpResult {
@@ -111,21 +129,24 @@ beforeAll(() => {
   tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "table-idem-test-"));
   process.env.DUCKBRAIN_NAMESPACES_PATH = tmpRoot;
   process.env.DUCKBRAIN_CONFIG_PATH = path.join(tmpRoot, "duckbrain.config.json");
-  writeFixture();
+  writeFixtureFor(FIXTURE_NS);
+  writeFixtureFor(OTHER_NS);
 });
 
 afterAll(async () => {
   await removeTempDirSafely(tmpRoot);
 });
 
-describe("REST-PK-UNIQUENESS-001 AC2: Idempotency-Key replay on table writes", () => {
+describe("REST-IDEMPOTENCY-001: Idempotency-Key replay on table writes", () => {
   const table = `/api/ns/${FIXTURE_NS}/tables/widgets`;
+  const events = `/api/ns/${FIXTURE_NS}/tables/events`;
   // The transaction envelope is mounted beside the table routes, NOT under
   // /:table (a declared table name can never be `_transaction`).
   const transaction = `/api/ns/${FIXTURE_NS}/tables/_transaction`;
 
   beforeEach(() => {
     invalidateTableRegistry(FIXTURE_NS);
+    invalidateTableRegistry(OTHER_NS);
   });
 
   it("an identical replay returns the STORED FIRST result and creates no second row", async () => {
@@ -217,5 +238,147 @@ describe("REST-PK-UNIQUENESS-001 AC2: Idempotency-Key replay on table writes", (
     const conflict = await request(restartedApp, "POST", table, { id: 41, name: "mutated" }, key);
     expect(conflict.status).toBe(409);
     expect(conflict.body.code).toBe("IDEMPOTENCY_CONFLICT");
+  });
+
+  it("PATCH replays the stored result and conflicts on a different body", async () => {
+    const app = createHttpServer({ authType: "none" });
+    const seeded = await request(app, "POST", table, { id: 60, name: "before" });
+    expect(seeded.status).toBe(201);
+    const key = { "Idempotency-Key": "idem-patch-1" };
+
+    const first = await request(app, "PATCH", `${table}?pk=eq.60`, { name: "after" }, key);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ updated: 1 });
+
+    const replay = await request(app, "PATCH", `${table}?pk=eq.60`, { name: "after" }, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual(first.body);
+    expect(replay.headers["idempotent-replayed"]).toBe("true");
+
+    // Same key, DIFFERENT body → typed conflict, and nothing applied.
+    const conflict = await request(app, "PATCH", `${table}?pk=eq.60`, { name: "sneaky" }, key);
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe("IDEMPOTENCY_CONFLICT");
+    expect(conflict.body.error).toContain("idem-patch-1");
+
+    const rows = await request(app, "GET", `${table}?pk=eq.60`);
+    expect(rows.body).toHaveLength(1);
+    expect(rows.body[0].name).toBe("after");
+  });
+
+  it("DELETE replays the stored result after the row is already gone", async () => {
+    const app = createHttpServer({ authType: "none" });
+    const seeded = await request(app, "POST", table, { id: 50, name: "doomed" });
+    expect(seeded.status).toBe(201);
+    const key = { "Idempotency-Key": "idem-delete-1" };
+
+    const first = await request(app, "DELETE", `${table}?pk=eq.50`, undefined, key);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ deleted: 1 });
+
+    // The row is gone; without the binding this would answer {deleted:0}.
+    const replay = await request(app, "DELETE", `${table}?pk=eq.50`, undefined, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual({ deleted: 1 });
+    expect(replay.headers["idempotent-replayed"]).toBe("true");
+
+    // A DIFFERENT key for the same absent row is honestly zero.
+    const other = await request(app, "DELETE", `${table}?pk=eq.50`, undefined, {
+      "Idempotency-Key": "idem-delete-2",
+    });
+    expect(other.body).toEqual({ deleted: 0 });
+    expect(other.headers["idempotent-replayed"]).toBeUndefined();
+  });
+
+  it("the same key addressing a DIFFERENT row is a conflict, not a replay", async () => {
+    const app = createHttpServer({ authType: "none" });
+    await request(app, "POST", table, { id: 70, name: "a" });
+    await request(app, "POST", table, { id: 71, name: "b" });
+    const key = { "Idempotency-Key": "idem-pk-scope" };
+
+    const first = await request(app, "DELETE", `${table}?pk=eq.70`, undefined, key);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ deleted: 1 });
+
+    // The request hash covers the row selector, so another pk is a conflict.
+    const conflict = await request(app, "DELETE", `${table}?pk=eq.71`, undefined, key);
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.code).toBe("IDEMPOTENCY_CONFLICT");
+
+    const rows = await request(app, "GET", `${table}?pk=eq.71`);
+    expect(rows.body).toHaveLength(1);
+  });
+
+  it("a DIFFERENT key with the same body inserts a second row (positive control)", async () => {
+    const app = createHttpServer({ authType: "none" });
+    const payload = { kind: "tick", value: 1 };
+
+    const first = await request(app, "POST", events, payload, { "Idempotency-Key": "idem-ctrl-a" });
+    expect(first.status).toBe(201);
+    const replay = await request(app, "POST", events, payload, { "Idempotency-Key": "idem-ctrl-a" });
+    expect(replay.status).toBe(201);
+    expect(replay.headers["idempotent-replayed"]).toBe("true");
+    expect((await request(app, "GET", events)).body).toHaveLength(1);
+
+    const otherKey = await request(app, "POST", events, payload, { "Idempotency-Key": "idem-ctrl-b" });
+    expect(otherKey.status).toBe(201);
+    expect(otherKey.headers["idempotent-replayed"]).toBeUndefined();
+    expect((await request(app, "GET", events)).body).toHaveLength(2);
+  });
+
+  it("the binding is scoped per namespace: one key writes once in EACH namespace", async () => {
+    const app = createHttpServer({ authType: "none" });
+    const otherTable = `/api/ns/${OTHER_NS}/tables/widgets`;
+    const key = { "Idempotency-Key": "shared-key" };
+    const payload = { id: 80, name: "same" };
+
+    const first = await request(app, "POST", table, payload, key);
+    expect(first.status).toBe(201);
+    const second = await request(app, "POST", otherTable, payload, key);
+    expect(second.status).toBe(201);
+    // NOT a replay of the other namespace's result — each namespace owns its
+    // own ledger and its own row.
+    expect(second.headers["idempotent-replayed"]).toBeUndefined();
+    expect((await request(app, "GET", `${table}?pk=eq.80`)).body).toHaveLength(1);
+    expect((await request(app, "GET", `${otherTable}?pk=eq.80`)).body).toHaveLength(1);
+  });
+
+  it("two CONCURRENT identical keyed inserts append exactly one row", async () => {
+    const app = createHttpServer({ authType: "none" });
+    const key = { "Idempotency-Key": "idem-concurrent-1" };
+    const payload = { kind: "race", value: 7 };
+
+    // Both requests are in flight at once against the same app instance: the
+    // admission, the append and the durable binding share ONE namespace write
+    // lock, so exactly one of them writes and the other replays.
+    const [first, second] = await Promise.all([
+      request(app, "POST", events, payload, key),
+      request(app, "POST", events, payload, key),
+    ]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect([first, second].filter((r) => r.headers["idempotent-replayed"] === "true")).toHaveLength(1);
+
+    const rows = await request(app, "GET", events);
+    expect(rows.body.filter((row: any) => row.kind === "race")).toHaveLength(1);
+  });
+
+  it("a keyed PATCH binding survives a daemon restart", async () => {
+    const key = { "Idempotency-Key": "idem-restart-patch" };
+    const payload = { name: "restart-patch" };
+
+    const firstApp = createHttpServer({ authType: "none" });
+    await request(firstApp, "POST", table, { id: 90, name: "before-restart" });
+    const first = await request(firstApp, "PATCH", `${table}?pk=eq.90`, payload, key);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ updated: 1 });
+
+    // Reopen the durable store from disk: no in-process binding cache.
+    resetTableIdempotencyStoresForTests();
+    const restartedApp = createHttpServer({ authType: "none" });
+    const replay = await request(restartedApp, "PATCH", `${table}?pk=eq.90`, payload, key);
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual(first.body);
+    expect(replay.headers["idempotent-replayed"]).toBe("true");
   });
 });

@@ -711,7 +711,8 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
       "Access-Control-Allow-Headers",
       // REST-RANGE-001: `Range` is NOT a CORS-safelisted request header, so a
       // browser `.range()` fetch preflights unless it is listed here.
-      "Content-Type, Authorization, X-API-Key, Last-Event-ID, Accept, Range, MCP-Protocol-Version, X-DuckBrain-Profiles",
+      // REST-IDEMPOTENCY-001: `Idempotency-Key` is likewise not safelisted.
+      "Content-Type, Authorization, X-API-Key, Last-Event-ID, Accept, Range, Idempotency-Key, MCP-Protocol-Version, X-DuckBrain-Profiles",
     );
     // Response headers a browser app must be able to READ, not merely receive.
     res.setHeader(
@@ -719,7 +720,7 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
       // REST-RANGE-001: without `Content-Range` here, JS `headers.get(...)`
       // reads null even though the header arrived — a browser SDK would be
       // unable to see the page window it just fetched.
-      "X-Durability, X-Durability-Configured, X-Durability-Degraded, X-Total-Count, Content-Range, X-RateLimit-Limit, X-RateLimit-Remaining",
+      "X-Durability, X-Durability-Configured, X-Durability-Degraded, X-Total-Count, Content-Range, X-RateLimit-Limit, X-RateLimit-Remaining, Idempotent-Replayed",
     );
     res.setHeader("Access-Control-Max-Age", "600");
 

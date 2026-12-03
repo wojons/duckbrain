@@ -62,6 +62,12 @@ import {
   releaseNamespaceWriteLock,
   type NamespaceWriteLock,
 } from "../serialization/lock";
+import {
+  admitIdempotentWrite,
+  recordIdempotentResult,
+  type IdempotentReplay,
+  type IdempotentWriteRequest,
+} from "./idempotency";
 import { resolveNamespacesPath } from "../config";
 import {
   barrierWrittenPaths,
@@ -111,6 +117,42 @@ export function namespaceRelativePath(nsDir: string, filePath: string): string {
 export interface TableDurability {
   configured: WriteMode;
   achieved: AchievedWriteMode;
+}
+
+/**
+ * REST-IDEMPOTENCY-001 — replay/conflict admission result for a keyed write.
+ *
+ * Deliberately NOT a throw: the admission runs while the caller holds the
+ * namespace write lock, and an exception escaping from there would leak the
+ * lock (every other writer then answers 503 SERIALIZER_LOCKED until the lock
+ * goes stale). Each caller releases the lock explicitly, then throws.
+ */
+type KeyedWriteAdmission =
+  | { kind: "proceed" }
+  | { kind: "replay"; replay: IdempotentReplay }
+  | { kind: "conflict"; message: string };
+
+/**
+ * Admission check for a keyed table write. MUST be called while the namespace
+ * write lock is held, in the same critical section as the write it guards and
+ * the `recordIdempotentResult` that follows it.
+ */
+function admitKeyedWrite(
+  ns: string,
+  idempotency: IdempotentWriteRequest | undefined,
+): KeyedWriteAdmission {
+  if (!idempotency) return { kind: "proceed" };
+  const admission = admitIdempotentWrite(ns, idempotency);
+  if (admission.kind === "conflict") {
+    return { kind: "conflict", message: admission.message };
+  }
+  if (admission.kind === "replay") {
+    return {
+      kind: "replay",
+      replay: { status: admission.status, body: admission.body },
+    };
+  }
+  return { kind: "proceed" };
 }
 
 /** View a schema.json declaration through the legacy TableDeclaration shape. */
@@ -805,7 +847,12 @@ export async function insertTableRows(
   rawRows: unknown[],
   principal?: AuthPrincipal,
   audit?: PolicyAuditSink,
-): Promise<{ inserted: number; durability: TableDurability }> {
+  idempotency?: IdempotentWriteRequest,
+): Promise<{
+  inserted: number;
+  durability: TableDurability;
+  replay?: IdempotentReplay;
+}> {
   const declaration = resolveTableDeclaration(ns, table);
   if (rawRows.length === 0) {
     throw new ApiError(
@@ -874,7 +921,7 @@ export async function insertTableRows(
     // process (the serializer's flush takes the write lock asynchronously, so
     // holding that lock across an enqueue would deadlock), and the write lock
     // itself excludes another writer process for the duration of the lookup.
-    const inserted = await withInsertGate(ns, async () => {
+    const outcome = await withInsertGate(ns, async () => {
       const checkLock = await acquireNamespaceWriteLockWaiting(ns);
       if (!checkLock) {
         throw new ApiError(
@@ -884,6 +931,16 @@ export async function insertTableRows(
         );
       }
       try {
+        // REST-IDEMPOTENCY-001: the replay check and the duplicate-key check
+        // run in the SAME lock section. A same-key retry in this process is
+        // additionally serialized by the insert gate held for this whole
+        // block, and admitIdempotentWrite re-reads the durable ledger so a
+        // binding recorded by another writer process is honoured too.
+        const admission = admitKeyedWrite(ns, idempotency);
+        if (admission.kind === "conflict") {
+          throw new ApiError(admission.message, 409, "IDEMPOTENCY_CONFLICT");
+        }
+        if (admission.kind === "replay") return { replay: admission.replay } as const;
         assertNoDuplicatePrimaryKeys(namespaceDir(ns), declaration, coerced);
       } finally {
         releaseNamespaceWriteLock(checkLock);
@@ -921,10 +978,35 @@ export async function insertTableRows(
         }
         count += 1;
       }
-      return count;
+      if (idempotency) {
+        // fsync-before-ack on the durable binding, still INSIDE the insert
+        // gate: a same-key retry in this process waits for the gate, so it
+        // cannot miss the binding this request is writing. The namespace
+        // write lock is not held here on purpose — the serializer's flush
+        // takes it asynchronously (see the block comment above).
+        await recordIdempotentResult(
+          ns,
+          idempotency.scope,
+          idempotency.key,
+          idempotency.bodyHash,
+          201,
+          { inserted: count },
+        );
+      }
+      return { count } as const;
     });
     const configured = durabilityHeaderFor(ns);
-    return { inserted, durability: { configured, achieved: configured } };
+    if ("replay" in outcome) {
+      return {
+        inserted: 0,
+        durability: { configured, achieved: configured },
+        replay: outcome.replay,
+      };
+    }
+    return {
+      inserted: outcome.count,
+      durability: { configured, achieved: configured },
+    };
   }
   // DURABILITY-HONESTY-001: the legacy `.table.json` insert used a bare
   // page-cache append while advertising the configured mode. The append now
@@ -946,8 +1028,33 @@ export async function insertTableRows(
   }
   let appended: ReturnType<typeof appendRowsToTable>;
   try {
+    // REST-IDEMPOTENCY-001: replay/conflict admission, the duplicate-key
+    // check, the append and the durable binding are ONE critical section —
+    // the retry of a key can never append a second row.
+    const admission = admitKeyedWrite(ns, idempotency);
+    if (admission.kind === "conflict") {
+      throw new ApiError(admission.message, 409, "IDEMPOTENCY_CONFLICT");
+    }
+    if (admission.kind === "replay") {
+      return {
+        inserted: 0,
+        durability: { configured, achieved: configured },
+        replay: admission.replay,
+      };
+    }
     assertNoDuplicatePrimaryKeys(nsDirAbs, declaration, coerced);
     appended = appendRowsToTable(nsDirAbs, declaration, coerced, configured);
+    if (idempotency) {
+      // fsync-before-ack: the binding is durable before the 201 leaves.
+      await recordIdempotentResult(
+        ns,
+        idempotency.scope,
+        idempotency.key,
+        idempotency.bodyHash,
+        201,
+        { inserted: appended.inserted },
+      );
+    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
@@ -1008,7 +1115,12 @@ export async function mutateFilteredTableRows(
   patchBody: Record<string, unknown> | null,
   principal?: AuthPrincipal,
   audit?: PolicyAuditSink,
-): Promise<{ affected: number; durability: TableDurability }> {
+  idempotency?: IdempotentWriteRequest,
+): Promise<{
+  affected: number;
+  durability: TableDurability;
+  replay?: IdempotentReplay;
+}> {
   const declaration = resolveTableDeclaration(ns, table);
   if (!declaration.primary) {
     throw new ApiError(`Table '${table}' declares no primary key; PATCH/DELETE are not available`, 405, "METHOD_NOT_ALLOWED");
@@ -1032,6 +1144,17 @@ export async function mutateFilteredTableRows(
   const configured = durabilityHeaderFor(ns);
   const lock = await acquireNamespaceWriteLockWaiting(ns);
   if (!lock) throw new ApiError(`Namespace '${ns}' is locked by another writer process`, 503, "SERIALIZER_LOCKED");
+  // REST-IDEMPOTENCY-001: replay/conflict admission inside the namespace
+  // write lock, before the plan runs.
+  const replay = admitKeyedWrite(ns, idempotency);
+  if (replay.kind === "conflict") {
+    releaseNamespaceWriteLock(lock);
+    throw new ApiError(replay.message, 409, "IDEMPOTENCY_CONFLICT");
+  }
+  if (replay.kind === "replay") {
+    releaseNamespaceWriteLock(lock);
+    return { affected: 0, durability: { configured, achieved: configured }, replay: replay.replay };
+  }
   const locations: RowLineLocation[] = [];
   let denied = false;
   let achieved: AchievedWriteMode = configured;
@@ -1067,6 +1190,18 @@ export async function mutateFilteredTableRows(
         locations.push(location);
       }
     }
+    if (idempotency) {
+      // fsync-before-ack, inside the namespace write lock: the binding names
+      // the row count this request produced, so a retry replays it.
+      await recordIdempotentResult(
+        ns,
+        idempotency.scope,
+        idempotency.key,
+        idempotency.bodyHash,
+        200,
+        patchBody ? { updated: locations.length } : { deleted: locations.length },
+      );
+    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
@@ -1093,7 +1228,12 @@ export async function updateTableRows(
   patchBody: Record<string, unknown>,
   principal?: AuthPrincipal,
   audit?: PolicyAuditSink,
-): Promise<{ updated: number; durability: TableDurability }> {
+  idempotency?: IdempotentWriteRequest,
+): Promise<{
+  updated: number;
+  durability: TableDurability;
+  replay?: IdempotentReplay;
+}> {
   const declaration = resolveTableDeclaration(ns, table);
   const { col, value } = resolvePkFilter(declaration, pkRaw, "PATCH/DELETE");
   const unknownKeys = Object.keys(patchBody).filter(
@@ -1125,6 +1265,18 @@ export async function updateTableRows(
   let coercedBody: Record<string, unknown> = {};
   let mutated = 0;
   const configured = durabilityHeaderFor(ns);
+  // REST-IDEMPOTENCY-001: a keyed replay is answered from the durable binding
+  // before any row work, inside the namespace write lock, so two concurrent
+  // retries of one key serialize: the loser replays, it does not re-apply.
+  const replay = admitKeyedWrite(ns, idempotency);
+  if (replay.kind === "conflict") {
+    releaseNamespaceWriteLock(lock);
+    throw new ApiError(replay.message, 409, "IDEMPOTENCY_CONFLICT");
+  }
+  if (replay.kind === "replay") {
+    releaseNamespaceWriteLock(lock);
+    return { updated: 0, durability: { configured, achieved: configured }, replay: replay.replay };
+  }
   let patchOutcome: MutationOutcome | null = null;
   let location: RowLineLocation | null = null;
   let policyDenial: string | null = null;
@@ -1209,6 +1361,19 @@ export async function updateTableRows(
         location = findRowLineByPk(nsDir, declaration, col, lookupValue);
       }
     }
+    if (idempotency) {
+      // fsync-before-ack, inside the namespace write lock: the binding names
+      // the result this request produced ({updated: N} — zero included), so a
+      // retry returns the SAME answer instead of re-applying the patch.
+      await recordIdempotentResult(
+        ns,
+        idempotency.scope,
+        idempotency.key,
+        idempotency.bodyHash,
+        200,
+        { updated: mutated },
+      );
+    }
   } catch (error) {
     if (!(error instanceof PolicyRefusal)) throw error;
   } finally {
@@ -1267,7 +1432,12 @@ export async function deleteTableRows(
   pkRaw: unknown,
   principal?: AuthPrincipal,
   audit?: PolicyAuditSink,
-): Promise<{ deleted: number; durability: TableDurability }> {
+  idempotency?: IdempotentWriteRequest,
+): Promise<{
+  deleted: number;
+  durability: TableDurability;
+  replay?: IdempotentReplay;
+}> {
   const declaration = resolveTableDeclaration(ns, table);
   const { col, value } = resolvePkFilter(declaration, pkRaw, "PATCH/DELETE");
 
@@ -1299,6 +1469,19 @@ export async function deleteTableRows(
   }
   let removed = 0;
   const configured = durabilityHeaderFor(ns);
+  // REST-IDEMPOTENCY-001: a keyed replay is answered from the durable binding
+  // inside the namespace write lock, before any row work — a retry of a
+  // DELETE returns the stored `{deleted:N}` even though the row is already
+  // gone, instead of a misleading `{deleted:0}`.
+  const replay = admitKeyedWrite(ns, idempotency);
+  if (replay.kind === "conflict") {
+    releaseNamespaceWriteLock(lock);
+    throw new ApiError(replay.message, 409, "IDEMPOTENCY_CONFLICT");
+  }
+  if (replay.kind === "replay") {
+    releaseNamespaceWriteLock(lock);
+    return { deleted: 0, durability: { configured, achieved: configured }, replay: replay.replay };
+  }
   let deleteOutcome: MutationOutcome | null = null;
   // DB-SUPA-5: capture the row BEFORE the rewrite — a physical delete removes
   // the line from the data file, so the tombstone record's `contentHash` must
@@ -1330,6 +1513,17 @@ export async function deleteTableRows(
   try {
     deleteOutcome = deleteRowsByPk(nsDir, declaration, col, value, configured);
     removed = deleteOutcome.mutated;
+    if (idempotency) {
+      // fsync-before-ack, inside the namespace write lock.
+      await recordIdempotentResult(
+        ns,
+        idempotency.scope,
+        idempotency.key,
+        idempotency.bodyHash,
+        200,
+        { deleted: removed },
+      );
+    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
