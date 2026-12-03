@@ -870,7 +870,7 @@ Server-Sent Events endpoint for real-time memory updates. Supports the `text/eve
 **Example:**
 
 ```bash
-curl -N http://localhost:3000/api/events/default
+curl -N --max-time 2 http://localhost:3000/api/events/default   # --max-time bounds this demo
 ```
 
 Stream format:
@@ -1139,7 +1139,7 @@ nothing.
 curl -s -X POST "http://localhost:3000/api/ns/e2e-supagap/tables/widgets/declare" \
   -H "x-api-key: $DUCKBRAIN_API_KEY" -H "Content-Type: application/json" \
   -d '{"columns":[{"name":"id","type":"integer"},{"name":"name","type":"varchar"}],"primary":"id"}'
-# 201 {"namespace":"e2e-supagap","table":"widgets","path":"…/schema.json",
+# 200 (identical contract re-declared above; 201 for a new table) {"namespace":"e2e-supagap","table":"widgets","path":"…/schema.json",
 #      "format":"schema.json","replacedExisting":false,"declaration":{…}}
 ```
 
@@ -1566,14 +1566,14 @@ produces a partial stream.
 **Example — subscribe to all readable tables:**
 
 ```bash
-curl -N "http://localhost:3000/api/ns/my-project/changes" \
+curl -N --max-time 2 "http://localhost:3000/api/ns/my-project/changes" \
   -H "X-API-Key: $DUCKBRAIN_API_KEY"
 ```
 
 **Example — filter to inserts/updates on one table:**
 
 ```bash
-curl -N "http://localhost:3000/api/ns/my-project/changes?tables=memories&ops=insert,update" \
+curl -N --max-time 2 "http://localhost:3000/api/ns/my-project/changes?tables=memories&ops=insert,update" \
   -H "X-API-Key: $DUCKBRAIN_API_KEY"
 ```
 

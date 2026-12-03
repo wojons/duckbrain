@@ -1,0 +1,668 @@
+{
+  "docs/api/http-api.md:7": {
+    "mode": "skip",
+    "reason": "NON_EXECUTABLE_PSEUDOCODE",
+    "claim": "Menu of `pnpm start http` invocation forms (default port, --port, --auth=none, --bind-all, --rate-limit). Every line launches a long-running foreground daemon, which is exactly what the runner itself has already booted; running the block would collide with the scratch daemon instead of demonstrating anything."
+  },
+  "docs/api/http-api.md:121": {
+    "mode": "execute",
+    "claim": "`GET /health` answers with the health JSON — `status` plus the documented blocks (embedding, durability, keys_error, deadline_exceeded).",
+    "checks": {
+      "statusIn": [
+        200,
+        503
+      ],
+      "stdout": [
+        "\"status\"",
+        "\"embedding\"",
+        "\"durability\"",
+        "\"keys_error\"",
+        "\"deadline_exceeded\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:147": {
+    "mode": "execute",
+    "claim": "`GET /stats` answers 200 with the documented `memory`, `uptime` and `nodeVersion` fields.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"memory\"",
+        "\"uptime\"",
+        "\"nodeVersion\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:163": {
+    "mode": "execute",
+    "claim": "`POST /mcp` tools/list with `Accept: application/json, text/event-stream` answers 200 and lists the registered tools.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"tools\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:428": {
+    "mode": "skip",
+    "reason": "NEEDS_EXTERNAL_NETWORK",
+    "claim": "`?q=pgbouncer&debug=search` is semantic search: the docs state `?q=` needs a reachable embedding provider and answers 503 EMBEDDINGS_UNAVAILABLE without one, so the documented `searchDebug` object cannot be produced offline."
+  },
+  "docs/api/http-api.md:486": {
+    "mode": "execute",
+    "claim": "`GET /api/memories?domain=concept&limit=10` answers 200 with the documented listing envelope (`items`, `total`).",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"items\"",
+        "\"total\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:500": {
+    "mode": "execute",
+    "claim": "`GET /api/memories/key/:key` returns the latest memory at that key path.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"key\"",
+        "/projects/myapp/database"
+      ]
+    }
+  },
+  "docs/api/http-api.md:514": {
+    "mode": "execute",
+    "claim": "`GET /api/memories/:id` returns the memory with that id.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      ]
+    }
+  },
+  "docs/api/http-api.md:596": {
+    "mode": "execute",
+    "claim": "`POST /api/memories` answers 201 with the created record (id, effective namespace).",
+    "checks": {
+      "status": 201,
+      "stdout": [
+        "\"id\"",
+        "\"namespace\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:637": {
+    "mode": "execute",
+    "claim": "`DELETE /api/memories/:id` is a soft delete and answers 204 No Content.",
+    "checks": {
+      "status": 204
+    }
+  },
+  "docs/api/http-api.md:687": {
+    "mode": "execute",
+    "claim": "`GET /api/keys?prefix=/projects/myapp&depth=3` answers 200 with the hierarchical key tree.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"tree\"",
+        "\"total\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:777": {
+    "mode": "execute",
+    "claim": "`GET /api/namespaces` lists the namespaces with their paths and the current namespace.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"namespaces\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:847": {
+    "mode": "execute",
+    "claim": "`DELETE /api/namespaces/:name` with `{\"confirm\":true}` removes the namespace and answers 200 with `success` and the removed `path`.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"success\"",
+        "\"path\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:872": {
+    "mode": "execute",
+    "claim": "`GET /api/events/:namespace` is a `text/event-stream` and its first frame is the `connected` event (bounded with --max-time so the example terminates).",
+    "checks": {
+      "status": 200,
+      "headers": [
+        "text/event-stream"
+      ],
+      "stdout": [
+        "\"type\":\"connected\""
+      ],
+      "allowExit": [
+        0,
+        28
+      ]
+    }
+  },
+  "docs/api/http-api.md:990": {
+    "mode": "execute",
+    "claim": "`GET /api/reads` aggregates the ledger over a window, scopes by namespace, and answers 400 for a malformed `from` bound (\"never a silent narrowing\").",
+    "checks": {
+      "statuses": [
+        200,
+        200,
+        400
+      ],
+      "stdout": [
+        "400\\s*$"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1072": {
+    "mode": "execute",
+    "claim": "`duckbrain tables declare` writes the SUPA-6 persistent schema at `namespaces/<ns>/schema.json`.",
+    "checks": {
+      "stdout": [
+        "Declared table 'widgets'"
+      ],
+      "files": [
+        "namespaces/e2e-supagap/schema.json"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1098": {
+    "mode": "execute",
+    "claim": "An insert into the declared table answers 201, and reading rows plus the generated OpenAPI answer 200.",
+    "checks": {
+      "statuses": [
+        201,
+        200,
+        200
+      ]
+    }
+  },
+  "docs/api/http-api.md:1138": {
+    "mode": "execute",
+    "claim": "`POST /api/ns/:ns/tables/:table/declare` answers with the declaration echo; re-declaring the identical contract is the documented `replacedExisting: false` no-op.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"replacedExisting\"",
+        "\"declaration\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:1167": {
+    "mode": "execute",
+    "claim": "`GET /api/ns/:ns/tables` lists the namespace's declarations with their columns and primary key.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"namespace\"",
+        "my-ns",
+        "\"tables\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:1208": {
+    "mode": "execute",
+    "claim": "`select=id` returns objects whose only key is `id` (the block asserts this with python3).",
+    "checks": {
+      "status": 200
+    }
+  },
+  "docs/api/http-api.md:1324": {
+    "mode": "execute",
+    "claim": "`Range: 10-19` answers Content-Range `10-19/*`, and with `Prefer: count=exact` the exact `10-19/120` plus `X-Total-Count: 120`.",
+    "checks": {
+      "statuses": [
+        200,
+        200
+      ],
+      "headers": [
+        "content-range: 10-19/*",
+        "content-range: 10-19/120",
+        "x-total-count: 120"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1357": {
+    "mode": "execute",
+    "claim": "Filter+order+page with `Prefer: count=exact` answers 200 with `X-Total-Count: 12`, and the same filter with `Accept: text/csv` is served as text/csv.",
+    "checks": {
+      "statuses": [
+        200,
+        200
+      ],
+      "headers": [
+        "x-total-count: 12",
+        "content-type: text/csv"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1385": {
+    "mode": "execute",
+    "claim": "Both documented insert bodies (single JSON object and `application/x-ndjson` batch) answer 201.",
+    "checks": {
+      "statuses": [
+        201,
+        201
+      ]
+    }
+  },
+  "docs/api/http-api.md:1434": {
+    "mode": "execute",
+    "claim": "`PATCH ?pk=eq.2` answers `{\"updated\":1}` and `DELETE ?pk=eq.2` answers `{\"deleted\":1}`.",
+    "checks": {
+      "statuses": [
+        200,
+        200
+      ],
+      "stdout": [
+        "\"updated\"\\s*:\\s*1",
+        "\"deleted\"\\s*:\\s*1"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1461": {
+    "mode": "execute",
+    "claim": "`GET /api/ns/:ns/openapi.json` answers a generated OpenAPI 3.1 document.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"openapi\"",
+        "\"3\\.1"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1498": {
+    "mode": "execute",
+    "claim": "`POST /api/ns/:ns/query` runs the read-only SELECT and answers the `{namespace, columns, rows}` shape.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"namespace\"",
+        "\"columns\"",
+        "\"rows\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:1568": {
+    "mode": "execute",
+    "claim": "`GET /api/ns/:ns/changes` answers 200 `text/event-stream` whose first frame is `duckbrain.ready.v1` (bounded with --max-time).",
+    "checks": {
+      "status": 200,
+      "headers": [
+        "text/event-stream"
+      ],
+      "stdout": [
+        "duckbrain.ready.v1"
+      ],
+      "allowExit": [
+        0,
+        28
+      ]
+    }
+  },
+  "docs/api/http-api.md:1575": {
+    "mode": "execute",
+    "claim": "The `?tables=`/`?ops=` subscription grammar is accepted and the stream opens `duckbrain.ready.v1` (bounded with --max-time).",
+    "checks": {
+      "status": 200,
+      "headers": [
+        "text/event-stream"
+      ],
+      "stdout": [
+        "duckbrain.ready.v1"
+      ],
+      "allowExit": [
+        0,
+        28
+      ]
+    }
+  },
+  "docs/api/http-api.md:1634": {
+    "mode": "execute",
+    "claim": "Both resume forms (query param and Last-Event-ID) reject a non-canonical cursor with 400 `INVALID_CURSOR`.",
+    "checks": {
+      "statuses": [
+        400,
+        400
+      ],
+      "stdout": [
+        "INVALID_CURSOR"
+      ]
+    }
+  },
+  "docs/api/http-api.md:1717": {
+    "mode": "skip",
+    "reason": "INTERACTIVE_TTY",
+    "claim": "Two-terminal subscribe-then-resume walkthrough: terminal 1 pipes an endless stream into tee and terminal 2 greps the persisted id out of that log. It is an interactive multi-terminal workflow whose cursor placeholder cannot be produced by a bounded single run."
+  },
+  "docs/api/http-api.md:1864": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "`GET /api/ns/:ns/s3` reports object-store state (remote listing, drift, last push) and needs a configured bucket and credentials."
+  },
+  "docs/api/http-api.md:1891": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "`POST /api/ns/:ns/s3/sync` runs a real object-store push through the S3 engine and needs a configured bucket and credentials."
+  },
+  "docs/api/http-api.md:1979": {
+    "mode": "execute",
+    "claim": "`GET /api/compaction/stats` answers 200 with the success envelope and a stats block.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"success\"",
+        "\"stats\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:2032": {
+    "mode": "execute",
+    "claim": "`POST /api/compaction/squash` with `{\"dryRun\":true}` previews without writing (200).",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "\"success\""
+      ]
+    }
+  },
+  "docs/api/http-api.md:2074": {
+    "mode": "skip",
+    "reason": "NON_EXECUTABLE_PSEUDOCODE",
+    "claim": "Daemon startup menu for `--auth-file` / `DUCKBRAIN_AUTH_FILE`: each line starts an apikey daemon against a scratch auth store (a long-running foreground service), so there is nothing to execute beyond the flag precedence the prose states."
+  },
+  "docs/api/http-api.md:2093": {
+    "mode": "skip",
+    "reason": "PLACEHOLDER_CREDENTIAL",
+    "claim": "API-key walkthrough: it starts an apikey daemon, seeds a redacted `«redacted:sk-…»` key into the auth store and sends `X-API-Key: ***`; the harness daemon runs --auth=none, so the documented credential cannot be produced."
+  },
+  "docs/api/http-api.md:2141": {
+    "mode": "skip",
+    "reason": "NON_EXECUTABLE_PSEUDOCODE",
+    "claim": "Menu of alternative `duckbrain token` grant spellings that all mint the name `agent-alpha`; run as a sequence the second call is the documented duplicate-name failure, so the lines are alternatives rather than a script."
+  },
+  "docs/api/http-api.md:2163": {
+    "mode": "skip",
+    "reason": "NON_EXECUTABLE_PSEUDOCODE",
+    "claim": "Menu of `--role` spellings (`=` and space form) that mints `agent-pipeline` twice; as a sequence the second mint is the documented duplicate-name failure."
+  },
+  "docs/api/http-api.md:2215": {
+    "mode": "skip",
+    "reason": "PLACEHOLDER_CREDENTIAL",
+    "claim": "Basic-auth example needs a bcrypt `passwordHash` in the auth store and a daemon running `--auth=basic`; the harness daemon runs --auth=none."
+  },
+  "docs/guide/cli-reference.md:73": {
+    "mode": "skip",
+    "reason": "SYSTEMD_HOST_SERVICE",
+    "claim": "`duckbrain service install|start|stop|restart|status` manage a host systemd unit; the suite must not install or restart host services."
+  },
+  "docs/guide/cli-reference.md:104": {
+    "mode": "execute",
+    "claim": "`duckbrain remember` stores one record from `--content` and one from stdin.",
+    "checks": {
+      "stdout": [
+        "Remembered",
+        "/contacts/alice",
+        "/notes/alpha"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:127": {
+    "mode": "skip",
+    "reason": "NEEDS_EXTERNAL_NETWORK",
+    "claim": "Mixed block: `recall --prefix` and `recall --attr/--between` are offline, but `recall --query=` is semantic search and the docs say it needs a reachable embedding provider."
+  },
+  "docs/guide/cli-reference.md:152": {
+    "mode": "execute",
+    "claim": "`duckbrain search` answers for a term, a pattern scoped to a namespace, and `--all-namespaces`; keyword search is offline.",
+    "checks": {
+      "stdout": [
+        "Found|No memories found"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:172": {
+    "mode": "execute",
+    "claim": "`duckbrain search-index status` reports the index state as JSON.",
+    "checks": {
+      "stdout": [
+        "\"indexExists\"",
+        "\"dbPath\""
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:187": {
+    "mode": "execute",
+    "claim": "`duckbrain list-keys` renders the tree for the active namespace and answers an unknown namespace with an empty result.",
+    "checks": {
+      "stdout": [
+        "/contacts|No keys found"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:206": {
+    "mode": "execute",
+    "claim": "Deleting an unknown id is an error, not a silent success.",
+    "checks": {
+      "expectExit": 1,
+      "stderr": [
+        "Failed to forget"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:226": {
+    "mode": "execute",
+    "claim": "`consolidate --date=<day>` prints the delta/dedup/digest report and `--write-digest` posts that digest to the HTTP API (DUCKBRAIN_API_URL).",
+    "checks": {
+      "stdout": [
+        "consolidate",
+        "digest"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:250": {
+    "mode": "skip",
+    "reason": "NON_EXECUTABLE_PSEUDOCODE",
+    "claim": "`distill-sessions` reads a Hermes `state.db` telemetry store (HERMES_STATE_DB, default ~/.hermes/state.db) that a scratch DuckBrain root does not have; the block is a usage sketch of the nightly distiller."
+  },
+  "docs/guide/cli-reference.md:270": {
+    "mode": "execute",
+    "claim": "`duckbrain query` runs the read-only SELECT, accepts `--namespace` for a namespace with no memories, and resolves the `cost-series` template.",
+    "checks": {
+      "stdout": [
+        "columns",
+        "rows"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:292": {
+    "mode": "execute",
+    "claim": "`squash --stats` and `squash --dry-run` report compaction state, and `--segments --partition=<domain>/<YYYY-MM>` repairs one explicit partition.",
+    "checks": {
+      "stdout": [
+        "Compaction Statistics",
+        "Preview"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:316": {
+    "mode": "execute",
+    "claim": "`embeddings providers` prints the configured provider/model and the available providers.",
+    "checks": {
+      "stdout": [
+        "\"provider\"",
+        "\"available\""
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:361": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "Namespace lifecycle menu: `delete-disk` targets a pre-existing namespace and `clear-s3` destroys remote objects, which needs a configured object store."
+  },
+  "docs/guide/cli-reference.md:382": {
+    "mode": "skip",
+    "reason": "REMOTE_GIT",
+    "claim": "`remote add` configures a git remote at `git@github.com:…` — a remote host this suite must not contact."
+  },
+  "docs/guide/cli-reference.md:401": {
+    "mode": "skip",
+    "reason": "REMOTE_GIT",
+    "claim": "`pull`/`push` run git pull/push against the namespace's configured remote (network + remote-write side effects)."
+  },
+  "docs/guide/cli-reference.md:428": {
+    "mode": "execute",
+    "claim": "`duckbrain s3 status` prints the effective S3 configuration and per-namespace sync state without listing a bucket.",
+    "checks": {
+      "stdout": [
+        "S3 config"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:441": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "`s3 sync all push|pull` pushes/pulls object-store data and needs a configured bucket and credentials."
+  },
+  "docs/guide/cli-reference.md:453": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "`s3 query` reads `s3://` paths through DuckDB httpfs and needs the configured object store."
+  },
+  "docs/guide/cli-reference.md:463": {
+    "mode": "execute",
+    "claim": "`s3 config` prints the effective store configuration with secrets redacted.",
+    "checks": {
+      "stdout": [
+        "\"enabled\"",
+        "\"bucket\""
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:480": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "`s3 clear` destroys the namespace's remote objects (dry-run first) and needs a configured object store."
+  },
+  "docs/guide/cli-reference.md:494": {
+    "mode": "execute",
+    "claim": "`s3 ghosts` lists and prunes ghost sync manifests from local state files; the listing works while S3 is disabled.",
+    "checks": {
+      "stdout": [
+        "Ghost"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:518": {
+    "mode": "execute",
+    "claim": "`duckbrain git bare` is a doctor-style identity report (exit 0 when healthy) and `git repair-identity` is idempotent.",
+    "checks": {
+      "stdout": [
+        "No synthetic git identity pins"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:543": {
+    "mode": "execute",
+    "claim": "`config show/get/set` print the effective JSON, read one key and persist a new `defaultNamespace`.",
+    "checks": {
+      "stdout": [
+        "defaultNamespace",
+        "my-project"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:564": {
+    "mode": "execute",
+    "claim": "`servers add` records a named `user@server` entry in `~/.duckbrain/servers.json` and `servers list` prints it (local file only).",
+    "checks": {
+      "stdout": [
+        "prod",
+        "user@server"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:612": {
+    "mode": "execute",
+    "claim": "`token create` with a namespace, a role and a per-table grant mints a token (the table must be DECLARED), then `token list` and `token revoke` follow.",
+    "checks": {
+      "stdout": [
+        "taskboard-reader"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:634": {
+    "mode": "skip",
+    "reason": "REMOTE_SSH",
+    "claim": "`ssh-test`/`ssh-connect`/`--socket=prod` open an SSH tunnel to a remote `user@server`, which does not resolve here."
+  },
+  "docs/guide/cli-reference.md:666": {
+    "mode": "execute",
+    "claim": "`tables declare` writes schema.json for the new table, and `--legacy` writes `tables/<table>.table.json` instead.",
+    "checks": {
+      "stdout": [
+        "Declared table 'widgets'",
+        "Declared table 'events'"
+      ],
+      "files": [
+        "namespaces/e2e-supagap/schema.json",
+        "namespaces/notes/tables/events.table.json"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:681": {
+    "mode": "execute",
+    "claim": "`duckbrain status --namespace=default` prints the namespace health block.",
+    "checks": {
+      "stdout": [
+        "Namespace: default",
+        "Status: OK"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:689": {
+    "mode": "skip",
+    "reason": "NEEDS_EXTERNAL_NETWORK",
+    "claim": "Mixed block: remember and `recall --prefix` are offline, but `recall --query=` is semantic search and the docs say it needs a reachable embedding provider."
+  },
+  "docs/guide/cli-reference.md:705": {
+    "mode": "skip",
+    "reason": "NEEDS_EXTERNAL_NETWORK",
+    "claim": "Mixed block: list-keys and keyword search are offline, but `recall --query=` is semantic search and the docs say it needs a reachable embedding provider."
+  },
+  "docs/guide/cli-reference.md:714": {
+    "mode": "skip",
+    "reason": "REMOTE_GIT",
+    "claim": "Namespace workflow ending in `remote add git@github.com:…` plus `push` — a remote git host."
+  },
+  "docs/guide/cli-reference.md:724": {
+    "mode": "execute",
+    "claim": "`config show/get/set defaultNamespace` print and persist the configuration.",
+    "checks": {
+      "stdout": [
+        "defaultNamespace"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:732": {
+    "mode": "execute",
+    "claim": "`git bare` and `git repair-identity` are the identity-hygiene verbs (idempotent, no pins to repair on a healthy root).",
+    "checks": {
+      "stdout": [
+        "synthetic|identity"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:739": {
+    "mode": "skip",
+    "reason": "EXTERNAL_S3",
+    "claim": "S3 walkthrough (`s3 status`, `s3 sync`, `s3 query` over s3://) and needs a configured object store."
+  }
+}

@@ -292,7 +292,7 @@ design); history before the squash is preserved by git itself.
 ```bash
 duckbrain squash --stats
 duckbrain squash --dry-run
-duckbrain squash --partition 2026-09 --segments
+duckbrain squash --partition=concept/2026-08 --segments
 ```
 
 ### `duckbrain embeddings`
