@@ -537,17 +537,22 @@ Full documentation is available at:
 `docs/**/*.md` file. It checks that fenced code blocks are balanced (every
 opening fence closed), that local relative links resolve to real files
 (extensionless links resolve to `<name>.md`, matching how GitHub renders
-them), and that the Node.js / pnpm prerequisite claims in this README agree
-with `engines.node` and `packageManager` in `package.json`. It exits nonzero
-with one actionable line per problem and never executes the commands inside
-documented fences. Run it before committing documentation changes:
+them), that the Node.js / pnpm prerequisite claims in this README agree
+with `engines.node` and `packageManager` in `package.json`, and that every
+evidence citation in the `path/to/file.ts#Symbol` form resolves against the
+file it names (`#Symbol`, `#route:/api/...`, `#test:Suite`, `#text:literal` —
+line-number citations are not used and are not checked). It exits nonzero
+with one actionable line per problem, never executes the commands inside
+documented fences, and first runs its own red/green fixtures so a rule that
+can no longer fire is caught. Run it before committing documentation changes:
 
 ```bash
 pnpm docs:check
 ```
 
-`node scripts/docs-check.js --self-test` runs the validator's red/green
-fixture test against a temporary directory.
+`node scripts/docs-check.js --self-test` runs just the red/green fixture test
+against a temporary directory; `--no-self-test` skips the fixtures and grades
+the tree only.
 
 ## Contributing
 
