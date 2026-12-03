@@ -4000,8 +4000,9 @@ tasks:
   criteria:
   - scripts/docs-examples + pnpm test:docs-examples boots scratch daemon, executes
     fenced blocks, red arm proven
-  status: in_progress
+  status: complete
   created_at: '2026-12-03T00:14:57.899069+00:00'
+  completed_at: '2026-12-03T09:37:03.875052+00:00'
 - id: REST-FILTERED-WRITES-001
   title: Filter-scoped PATCH/DELETE for tables
   criteria:
@@ -4025,3 +4026,26 @@ tasks:
   status: complete
   created_at: '2026-12-03T00:15:33.328666+00:00'
   completed_at: '2026-12-03T03:19:10.288013+00:00'
+- id: DOCS-POSITIONING-001
+  title: Executable citation rule for positioning.md capability matrix
+  criteria:
+  - 'PROOF: docs/guide/positioning.md evidence cells cite symbols/route literals resolved
+    by a new docs-check.js rule; red fixture (absent symbol) fails pnpm docs:check,
+    green fixture passes; 10 stale citations corrected and re-verified by the checker;
+    SUPA-5 Available-now row re-graded against the real mount. FAILIF: any evidence
+    cell remains a bare file:line, or a citation naming an absent symbol passes docs:check.'
+  status: complete
+  created_at: '2026-12-03T08:30:35.008992+00:00'
+  completed_at: '2026-12-03T08:54:10.269631+00:00'
+- id: DBR-002
+  title: README declared-tables release framing corrected with verified evidence
+  criteria:
+  - 'PROOF: README declared-tables/role-grants passage states verification date and
+    method (declare, insert, read, primary-key filter, served openapi.json) and links
+    docs/release-evidence-2026-11-01.md; grep -nE ''unreleased|on a branch|not yet
+    released'' README.md exits 1 (no matches). FAILIF: the passage still frames the
+    layer as implemented-on-a-branch/unreleased, or the grep matches, or the linked
+    evidence file does not exist.'
+  status: complete
+  created_at: '2026-12-03T08:30:35.711606+00:00'
+  completed_at: '2026-12-03T08:48:07.276046+00:00'

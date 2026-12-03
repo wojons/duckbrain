@@ -1,0 +1,32 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-03-04-04-58",
+  "project": "duckbrain",
+  "tick_type": "block-drive (serial)",
+  "block": "wave-recovery:duckbrain-foreman-2026-12-02-23-43-52 (SCHED-GAP-17041 stranded wave) — RESUMED per last tick's board event; remaining ready row: DOCS-EXAMPLES-001",
+  "resumes_manifest": ".coding-hermes/waves/duckbrain-foreman-2026-12-03-02-34-41.json",
+  "base_sha": "e1e9c12b7c0d7274489599f3f7fb2d24d53ddad0",
+  "created": "2026-12-03T04:04:58-05:00",
+  "finished_at": "2026-12-03T04:55:00-05:00",
+  "recovery_status": "finished-by-sibling",
+  "recovery_result": "Row DOCS-EXAMPLES-001 was left open by this wave with a landed partial harness (ec75bdbb). Tick duckbrain-foreman-2026-12-03-08-28-03 resumed it in the same worktree (attempt 6, deepseek-v4-flash), finished the classification table + RED/GREEN arms + ci.yml step + release-evidence citation, merged to main as bdd529f5 and closed the row with its own verdict.",
+  "slots": 6,
+  "budget": 12,
+  "loadavg_at_compose": "5.89 (1min) on 16 cores",
+  "dispatch_path": "hermes chat --query-file (background terminal)",
+  "worker_model_requested": "morph-kimik31 @ morph (AUTHORITATIVE config) — probe-verified unavailable 2026-12-03T04:0x ('every provider in the fallback chain kept failing over', fresh -z probe)",
+  "worker_model_served": "gpt-6.1-terra @ openai-codex (sanctioned switch on proven-unavailable lane; tiny chat probe PROBE-OK 2026-12-03T04:0x) — seat deviation disclosed",
+  "serial_reason": "RESUMED block has exactly 1 ready row (2 sibling rows closed at 02-34-41 recovery); the next DRIVE row SURFACE-PARITY-002 is a different block (one block per tick) and rides the SAME .github/workflows/ci.yml seam, so it could not join a wave anyway",
+  "rows": [
+    {
+      "id": "DOCS-EXAMPLES-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-DOCS-EXAMPLES-001",
+      "branch": "wt/DOCS-EXAMPLES-001",
+      "brief": "/tmp/brief-DOCS-EXAMPLES-001-dbf20261203-r5.md",
+      "base": "79587d32 (checkpoint, pushed; branch 22 behind origin/main — worker merges origin/main first)",
+      "attempts": "7 total (stranded wave 1-2; delegate zero-diff; 3x provider-failover; this dispatch)",
+      "result": "pending",
+      "gitreins_task": "DOCS-EXAMPLES-001 (existing registry task, status in_progress, created 2026-12-03T00:14:57 — resumed, NOT recreated; criteria reconciled with board AC)"
+    }
+  ]
+}

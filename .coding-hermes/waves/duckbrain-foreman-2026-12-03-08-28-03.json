@@ -1,0 +1,50 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-03-08-28-03",
+  "project": "duckbrain",
+  "tick_type": "block-drive (wave)",
+  "block": "DOCS-EXAMPLES-001 (P1) — RESUMED (last tick's manifest duckbrain-foreman-2026-12-03-04-04-58 left it open with a landed partial harness at ec75bdbb) + 2 independent fills from other blocks per clause 17",
+  "resumes_manifest": ".coding-hermes/waves/duckbrain-foreman-2026-12-03-04-04-58.json",
+  "base_sha": "e1e9c12b7c0d7274489599f3f7fb2d24d53ddad0",
+  "created": "2026-12-03T03:35:00-05:00",
+  "finished_at": "2026-12-03T05:05:00-05:00",
+  "slots": 6,
+  "budget": 12,
+  "loadavg_at_compose": "2.35 (1min) on 16 cores -> 16 - ceil(2.35) = 13 -> capped at 6 slots",
+  "dispatch_path": "hermes chat -q $(cat <brief>) -m <model> --provider <provider> -s coding-hermes-worker --ignore-rules -Q (background terminal)",
+  "worker_model_requested": "morph-kimik31 @ morph (AUTHORITATIVE config) — probe-verified UNAVAILABLE 2026-12-03T03:2xZ: `hermes -z` answers 'every provider in the fallback chain kept failing over'",
+  "worker_model_served": "deepseek-v4-pro @ deepseek (DOCS-EXAMPLES-001) and deepseek-v4-flash @ deepseek (DOCS-POSITIONING-001, DBR-002) — sanctioned switch on proven-unavailable configured lane. Dispatch chain evidence: 3x `hermes chat` on glm-5.3-flash@zai-glm-default died at 54s with 'every provider in the fallback chain kept failing over' (root cause measured in gateway.log: 'HTTP 429: Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-12-06_04:07:32'), then gpt-6.1-terra@openai-codex probe FAILED, then deepseek lanes probe-PROBE-OK and worker stayed live past the 60s liveness gate. Seat deviation disclosed",
+  "parallel_reason": "3 mutually independent rows: no depends_on edges between them; disjoint file seams (scripts/docs-examples+ci.yml+http-api.md | docs/guide/positioning.md+scripts/docs-check.js | README.md). Rows excluded from this wave on seam grounds: SURFACE-PARITY-002 (ci.yml, shared with DOCS-EXAMPLES-001), CHANGELOG-MIGRATION-001 (scripts/docs-check.js, shared with DOCS-POSITIONING-001), DDL-TYPES-001 + REST-IDEMPOTENCY-001 + REST-PK-AMBIGUITY-001 (src/http/routes/tables.ts shared), DEP-DUCKBRAIN-001 (package.json shared with DOCS-EXAMPLES-001). JUDGE-TIER2-001 routed: defect lives in the gitreins repo and the row is parked as owner-decision",
+  "rows": [
+    {
+      "id": "DOCS-EXAMPLES-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-DOCS-EXAMPLES-001",
+      "branch": "wt/DOCS-EXAMPLES-001",
+      "brief": "/tmp/brief-DOCS-EXAMPLES-001-dbf-20261203-r5.md",
+      "base": "ec75bdbb (resumed preserved branch, 5 ahead of origin/main; inherits partial harness)",
+      "result": "closed — bdd529f5 on main, verdict 2a3400d7 PASS (pass_class degraded); foreman-verified GREEN (blocks=73 executed=49 skipped=24 failed=0) and RED arm (injected select:undefined -> FAIL naming docs/api/http-api.md:1208, reverted+rebuilt)",
+      "gitreins_task": "DOCS-EXAMPLES-001 (existing registry task, status in_progress — resumed, NOT recreated)"
+    },
+    {
+      "id": "DOCS-POSITIONING-001",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-DOCS-POSITIONING-001",
+      "branch": "wt/DOCS-POSITIONING-001",
+      "brief": "/tmp/brief-DOCS-POSITIONING-001-dbf-20261203.md",
+      "base": "e1e9c12b (origin/main at dispatch)",
+      "result": "closed — 5060b5f2 on main, verdict dab7c1c4 PASS (pass_class degraded); exact-head CI GREEN",
+      "gitreins_task": "DOCS-POSITIONING-001 (created + started this tick, PROOF/FAILIF criterion)"
+    },
+    {
+      "id": "DBR-002",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-DBR-002",
+      "branch": "wt/DBR-002",
+      "brief": "/tmp/brief-DBR-002-dbf-20261203.md",
+      "base": "e1e9c12b (origin/main at dispatch)",
+      "result": "closed — 5060b5f2 on main, verdict fdca7de1 PASS (pass_class degraded); exact-head CI GREEN; AC arm verified (grep exits 1)",
+      "gitreins_task": "DBR-002 (created + started this tick, PROOF/FAILIF criterion)"
+    }
+  ],
+  "ci_health_at_compose": "wojons/duckbrain run 47036499178 (Performance baseline / read-latency, main, 2026-12-03T04:36Z) FAILED at step `node scripts/perf/perf001-list-latency.mjs` — filed as a board row this tick; runs 47030399395 / 47029544795 green"
+}
