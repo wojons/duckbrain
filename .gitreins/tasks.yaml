@@ -3672,22 +3672,6 @@ tasks:
   status: complete
   created_at: '2026-11-25T04:16:52.102035+00:00'
   completed_at: '2026-11-25T05:03:19.331350+00:00'
-- id: HARDEN-DUCKBRAIN-001
-  title: hardening-loop gate audit refresh 2026-11-25 (gates a/b/c evidence)
-  criteria:
-  - 'Working tree adds .coding-hermes/board/evidence-HARDEN-DUCKBRAIN-001-20261125-gatec-census.json
-    whose counts.total equals the exact number of tasks.jsonl rows with status !=
-    complete and priority matching ^P[01]$, every census row classified parked_owner_gated|in_flight|owner_directive_recorded|dispatchable_backlog
-    strictly from that row''s own fields, and a companion gate-a/b probe artifact
-    recording, against a scratch daemon (non-3000 port, own DUCKBRAIN_NAMESPACES_PATH
-    and --auth-file): write-only table grant GET=403 FORBIDDEN; read-only grant GET=200
-    with PATCH=403 and DELETE=403 and a byte-identical table file plus denial audit
-    rows; valid PATCH=200 with X-Durability headers; plus the presence of the hardening
-    metric families on the same scratch daemon /metrics. Diff touches only new evidence
-    artifacts and board closeout files; no source change, no production namespaces/
-    or :3000 contact.'
-  status: in_progress
-  created_at: '2026-11-25T08:43:36.825657+00:00'
 - id: DDL-EVOLVE-001
   title: 'Schema evolution safe path: refuse force-redeclare on populated tables;
     surface addColumn/retypeColumn over HTTP/MCP/CLI via the ddl.ts fence'
@@ -3996,3 +3980,45 @@ tasks:
   status: complete
   created_at: '2026-12-02T19:39:02.656895+00:00'
   completed_at: '2026-12-02T20:41:29.089808+00:00'
+- id: INT-CI-039
+  title: Fix same-millisecond flake in sync-stopped-s3stop001.test.ts
+  criteria:
+  - Assertion must not depend on clock resolution; 20 consecutive green runs; hosted
+    CI green
+  status: pending
+  created_at: '2026-12-03T00:14:56.400224+00:00'
+- id: RELEASE-VERSION-001
+  title: Single version source across help/--version/README/CI
+  criteria:
+  - help and --version print readVersion(); README badge == package.json; ci.yml assertion
+    built from package.json; docs:check badge rule with red fixture
+  status: pending
+  created_at: '2026-12-03T00:14:57.181631+00:00'
+- id: DOCS-EXAMPLES-001
+  title: Executable docs example contract suite
+  criteria:
+  - scripts/docs-examples + pnpm test:docs-examples boots scratch daemon, executes
+    fenced blocks, red arm proven
+  status: pending
+  created_at: '2026-12-03T00:14:57.899069+00:00'
+- id: REST-FILTERED-WRITES-001
+  title: Filter-scoped PATCH/DELETE for tables
+  criteria:
+  - PATCH ?filter updates all matches + returns count; DELETE requires filter else
+    400; keyless->405; RLS honored; test coverage
+  status: pending
+  created_at: '2026-12-03T00:15:31.833732+00:00'
+- id: MEMORY-UPDATE-PARITY-001
+  title: memory.update on MCP and CLI
+  criteria:
+  - MCP tool memory_update + CLI verb share core with PUT handler; shared parity test
+    table; live MCP+CLI proof
+  status: pending
+  created_at: '2026-12-03T00:15:32.718770+00:00'
+- id: PERF-BASELINE-001
+  title: Committed performance baseline + nightly gate
+  criteria:
+  - baseline JSON per size class with instrument+commit; nightly workflow fails on
+    p95 regression; docs link baseline
+  status: pending
+  created_at: '2026-12-03T00:15:33.328666+00:00'
