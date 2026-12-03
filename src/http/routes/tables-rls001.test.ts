@@ -228,6 +228,18 @@ describe("RLS-001: row policy on the data verbs", () => {
     expect(bob.headers["x-total-count"]).toBe("0");
   });
 
+  it("filtered PATCH and DELETE refuse rows outside the write policy", async () => {
+    const patched = await req("PATCH", `${BASE}?owner=eq.alice`, { key: "bob-key", body: { amount: "1" } });
+    expect(patched.status).toBe(200);
+    expect(patched.body).toEqual({ updated: 0 });
+    const deleted = await req("DELETE", `${BASE}?owner=eq.alice`, { key: "bob-key" });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toEqual({ deleted: 0 });
+    const alice = await req("GET", `${BASE}?id=eq.legacy-1`, { key: "alice-key" });
+    expect(alice.body).toHaveLength(1);
+    expect(alice.body[0].amount).toBe("10");
+  });
+
   it("B's PATCH/DELETE of A's row change nothing and look like a MISSING row", async () => {
     const existing = await req("PATCH", `${BASE}?pk=eq.a-1`, {
       key: "bob-key",
