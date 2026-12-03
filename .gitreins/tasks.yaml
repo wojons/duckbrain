@@ -3985,40 +3985,43 @@ tasks:
   criteria:
   - Assertion must not depend on clock resolution; 20 consecutive green runs; hosted
     CI green
-  status: pending
+  status: in_progress
   created_at: '2026-12-03T00:14:56.400224+00:00'
 - id: RELEASE-VERSION-001
   title: Single version source across help/--version/README/CI
   criteria:
   - help and --version print readVersion(); README badge == package.json; ci.yml assertion
     built from package.json; docs:check badge rule with red fixture
-  status: pending
+  status: complete
   created_at: '2026-12-03T00:14:57.181631+00:00'
+  completed_at: '2026-12-03T03:24:34.682649+00:00'
 - id: DOCS-EXAMPLES-001
   title: Executable docs example contract suite
   criteria:
   - scripts/docs-examples + pnpm test:docs-examples boots scratch daemon, executes
     fenced blocks, red arm proven
-  status: pending
+  status: in_progress
   created_at: '2026-12-03T00:14:57.899069+00:00'
 - id: REST-FILTERED-WRITES-001
   title: Filter-scoped PATCH/DELETE for tables
   criteria:
   - PATCH ?filter updates all matches + returns count; DELETE requires filter else
     400; keyless->405; RLS honored; test coverage
-  status: pending
+  status: in_progress
   created_at: '2026-12-03T00:15:31.833732+00:00'
 - id: MEMORY-UPDATE-PARITY-001
   title: memory.update on MCP and CLI
   criteria:
   - MCP tool memory_update + CLI verb share core with PUT handler; shared parity test
     table; live MCP+CLI proof
-  status: pending
+  status: complete
   created_at: '2026-12-03T00:15:32.718770+00:00'
+  completed_at: '2026-12-03T03:44:13.955445+00:00'
 - id: PERF-BASELINE-001
   title: Committed performance baseline + nightly gate
   criteria:
   - baseline JSON per size class with instrument+commit; nightly workflow fails on
     p95 regression; docs link baseline
-  status: pending
+  status: complete
   created_at: '2026-12-03T00:15:33.328666+00:00'
+  completed_at: '2026-12-03T03:19:10.288013+00:00'
