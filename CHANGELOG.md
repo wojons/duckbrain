@@ -79,6 +79,9 @@ by design; the entries below are the product-visible changes.
   censuses (`a68cb2c8`, `e0e42fc1`, `aa3ba932`). The latency assertion helper
   is type-declared and the performance benchmark enforces its 500 ms ceiling
   (`a5095526`, `0d43addb`).
+- **`pnpm docs:check` now validates this CHANGELOG** (`scripts/docs-check.js`):
+  an unbalanced code fence or a broken local link here fails the gate like it
+  does for README and `docs/**`.
 
 ### Fixed
 
@@ -270,31 +273,93 @@ QA and dogfood bookkeeping is omitted by design.
 - [ ] Advanced analytics dashboard
 - [ ] Memory compression strategies
 
-## Migration Guide
+## Upgrading
 
-### Upgrading to 1.0.0
+Upgrade notes are per version. Every command below was executed against a
+read-only copy of a real namespace tree and recorded in
+[docs/evidence/changelog-migration-2026-12-03.md](docs/evidence/changelog-migration-2026-12-03.md)
+(30 data/audit/manifest files, hash-identical before and after).
+No release ships a scripted data migration, and no release needs one.
 
-**Breaking Changes:**
+### Upgrading from 1.1.x to 1.2.0
 
-- Storage format updated to JSONL v2
-- API endpoints reorganized under `/api/v1/`
-- Configuration file format changed
+**No data migration is required.** A 1.2.0 binary reads a 1.1.0 namespace tree
+as it stands.
 
-**Migration Steps:**
+Measured 2026-12-03 against a read-only copy of a namespace created 2026-10-24,
+i.e. during the 1.1.0 window, holding 14 legacy table declarations and
+contentHash change records: `duckbrain status` reports OK, `duckbrain tables
+list` lists every legacy table, the HTTP daemon answers `/health`,
+`GET /api/memories`, `GET /api/ns/<ns>/tables/<table>` and the generated
+`openapi.json`, and the tree's data, audit and manifest files are byte-identical
+afterwards. The daemon does append its own read ledger at
+`<namespaces root>/.duckbrain-audit/reads.jsonl`; that is host audit state, not
+namespace data.
 
-1. Backup your data: `cp -r data/ data-backup/`
-2. Run migration: `npm run migrate:v1`
-3. Verify data integrity
-4. Update configuration files
+Operator steps:
+
+1. Stop the daemon, install the 1.2.0 build (`pnpm build:cli`), start it again.
+   `bin/duckbrain.js` prefers `dist/`, so a stale `dist/` keeps answering with
+   the old version.
+2. Verify the namespace: `duckbrain status --namespace=<ns>` and
+   `duckbrain tables list <ns>`.
+3. Optional read-only census of the namespace audit ledger (exit 0 with or
+   without corruption; corruption is data in the JSON report, not a tool
+   failure):
+
+```bash
+pnpm exec tsx scripts/changelog-corrupt-census.ts \
+  --root ./namespaces --ns <ns> --json /tmp/census.json
+```
+
+**Legacy table declarations** (`tables/<table>.table.json`) need no action; they
+resolve exactly as before. Two conversions exist if you want one:
+
+- Rewrite the declaration in place, keeping the legacy shape:
+
+```bash
+duckbrain tables declare <ns> <table> --column <name>=<type> --primary <col> --legacy
+```
+
+- Move to the declared-schema shape: the same command without `--legacy` writes
+  `namespaces/<ns>/schema.json`. A legacy `tables/<table>.table.json` with the
+  same name still wins (measured), so archive or remove that file in the same
+  change; afterwards the declared table is served from its declared storage path
+  `tables/<table>/current.jsonl`.
+
+**Legacy change records** need no action either. The audit ledger accepts both
+shapes: older row-image records (no `contentHash`) and current contentHash
+records. Both censused clean on real trees (6 row-image records written
+2026-09-21, 3 contentHash records written 2026-10-24; 0 corrupt). A record that
+carries change-record markers but no usable row image is still
+`CHANGELOG_CORRUPT` — that is corruption to investigate, not an upgrade task.
+
+`duckbrain query` is unchanged and remains a `memories`-only read surface; it
+cannot query a declared table. Read table rows over HTTP
+(`GET /api/ns/<ns>/tables/<table>`) or MCP.
+
+### Upgrading from 1.0.x
+
+The 1.0.0 release shipped the initial product; it did not ship a migration
+command, and none exists now. The namespace layout written by 1.0.x-era clients
+is the same JSONL layout read today: a tree created 2026-09-20 (before the 1.1.0
+tag) is read unmodified by the 1.2.0 binary, with `manifest.json` still at
+namespace format `"1.0"` (see the evidence file above). No API prefix
+reorganisation happened either — routes are mounted at `/api/...`
+(`/api/memories`, `/api/namespaces`, `/api/keys`,
+`/api/ns/<ns>/tables/<table>`).
 
 ## Security Notes
 
 ### v1.0.0
 
-- Authentication via JWT tokens
+- Authentication via API key (`X-API-Key`, the `--auth=apikey` default) or HTTP
+  basic auth; API tokens are minted with `duckbrain token`
 - Rate limiting on HTTP endpoints
 - Input validation on all MCP tools
-- CORS configured for localhost development
+- CORS: `Access-Control-Allow-Origin: *` on HTTP responses; the preflight is
+  answered before auth (it grants nothing — the real request still runs the full
+  auth and grant chain)
 
 ---
 

@@ -8,8 +8,8 @@
  * verdict=none:doc-row-worker commit=none:pending memory=none:lane-local
  *
  * What it checks (no network, no execution of documented commands):
- *   1. Fenced code blocks in README.md and docs/**.md are balanced: every
- *      opening fence is closed, and every opening fence declares a language.
+ *   1. Fenced code blocks in README.md, CHANGELOG.md and docs/**.md are
+ *      balanced: every opening fence is closed before EOF.
  *   2. Local relative Markdown links resolve to real files on disk.
  *      Absolute URLs, mailto:, and pure #anchors are skipped.
  *   3. Prerequisite/version claims in README.md agree with package.json:
@@ -299,8 +299,11 @@ function validate(root) {
   );
   const files = [
     path.join(root, "README.md"),
+    // CHANGELOG.md is graded like the rest: an unbalanced fence or a dead
+    // local link there is a documentation defect, not release-note prose.
+    path.join(root, "CHANGELOG.md"),
     ...collectMarkdown(path.join(root, "docs")),
-  ];
+  ].filter((file) => fs.existsSync(file));
   for (const abs of files) {
     const rel = path.relative(root, abs);
     const text = fs.readFileSync(abs, "utf8");
@@ -460,6 +463,34 @@ function selfTest() {
     }
     fs.writeFileSync(citeDoc, greenCitations);
 
+    // CHANGELOG.md is in the scan set (not only README + docs/**): an
+    // unbalanced fence there must fail, and the closed form must pass.
+    const changelogDoc = path.join(dir, "CHANGELOG.md");
+    fs.writeFileSync(
+      changelogDoc,
+      ["# Changelog", "", "```bash", "pnpm install", ""].join("\n"),
+    );
+    const changelogRed = validate(dir);
+    if (
+      !changelogRed.some(
+        (f) => f.startsWith("CHANGELOG.md:") && f.includes("never closed"),
+      )
+    ) {
+      console.error("self-test CHANGELOG RED arm failed; validator reported:");
+      for (const f of changelogRed) console.error(`  ${f}`);
+      return false;
+    }
+    fs.writeFileSync(
+      changelogDoc,
+      ["# Changelog", "", "```bash", "pnpm install", "```", ""].join("\n"),
+    );
+    const changelogGreen = validate(dir);
+    if (changelogGreen.length > 0) {
+      console.error("self-test CHANGELOG GREEN arm failed; validator reported:");
+      for (const f of changelogGreen) console.error(`  ${f}`);
+      return false;
+    }
+
     // RED arm: bump only package.json; the previously valid badge must fail.
     const fixturePkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
     fixturePkg.version = "1.2.4";
@@ -471,7 +502,7 @@ function selfTest() {
     }
     console.log(
       "self-test: RED arms flagged 4 defect classes + version drift + 4 unresolvable " +
-        "citation forms, every GREEN arm passed",
+        "citation forms + a CHANGELOG fence, every GREEN arm passed",
     );
     return true;
   } finally {
@@ -496,7 +527,7 @@ function main() {
   }
   const docsCount = collectMarkdown(path.join(ROOT, "docs")).length;
   console.log(
-    `docs-check: OK — README.md + ${docsCount} docs/*.md files: ` +
+    `docs-check: OK — README.md + CHANGELOG.md + ${docsCount} docs/*.md files: ` +
       "fences balanced, local links resolve, Node/pnpm claims match package.json, " +
       "evidence citations resolve by symbol",
   );
