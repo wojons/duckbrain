@@ -1,11 +1,18 @@
 {
   "schema": 1,
-  "commit": "35025f452be1048a5f9e17b88b4e24d9d46a14ee",
-  "measured_at_utc": "2026-12-03T00:39:15Z",
-  "host": "AMD Ryzen 7 7840HS, 16 logical CPUs, Linux; loaded host: load averages 11.25/11.96/12.95",
+  "commit": "65e13c0e1a0d4df48d8abc34c93079fc7864bdcc",
+  "measured_at_utc": "2026-12-03T02:57:14Z",
+  "host": "AMD Ryzen 7 7840HS, 16 logical CPUs, Linux; loaded host: load averages 11.25/11.96/12.95 (small), 4.04/5.24/9.40 (medium/large/restore runs)",
   "margin_fraction": 0.5,
+  "size_class_definitions": {
+    "small": "200 deterministic ~1KB records (~200KB)",
+    "medium": "2,000 deterministic ~1KB records (~2MB)",
+    "large": "20,000 deterministic ~1KB records (~20MB)"
+  },
   "size_classes": {
     "small": {
+      "commit": "65e13c0e1a0d4df48d8abc34c93079fc7864bdcc",
+      "measured_at_utc": "2026-12-03T00:39:15Z",
       "fixture": "200 deterministic records, one JSONL partition; warm page cache; 30 requests per limit",
       "read": {
         "instrument": "PERF_MEASURE_ONLY=1 node scripts/perf/perf001-list-latency.mjs",
@@ -19,7 +26,72 @@
         "buffered_records_per_second": 1684.358395,
         "fsync_records_per_second": 586.303163
       },
-      "restore": {"files_per_second": null, "bytes_per_second": null, "reason": "Not measured: a real S3-compatible restore endpoint was not provisioned."}
+      "restore": {
+        "instrument": "node scripts/perf/perf001-restore-throughput.mjs (shipped `s3 sync <ns> pull` through @aws-sdk/client-s3 against a local loopback S3-compatible stub; no production bucket, zero network latency)",
+        "fixture": "21 seeded objects / 35,345 bytes (20 JSONL partitions x 10 records + manifest); fresh empty namespaces root; loopback",
+        "measured_at_utc": "2026-12-03T02:57:14Z",
+        "files": 21,
+        "bytes": 35345,
+        "elapsed_ms": 66,
+        "files_per_second": 318.182,
+        "bytes_per_second": 535530.303
+      }
+    },
+    "medium": {
+      "commit": "65e13c0e1a0d4df48d8abc34c93079fc7864bdcc",
+      "measured_at_utc": "2026-12-03T02:57:14Z",
+      "fixture": "2,000 deterministic records, one JSONL partition; warm page cache; 30 requests per limit",
+      "read": {
+        "instrument": "PERF_MEASURE_ONLY=1 node scripts/perf/perf001-list-latency.mjs",
+        "load_average": "4.04/5.24/9.40 (1/5/15 minute)",
+        "10": {"p50_ms": 7.050110, "p95_ms": 7.899281},
+        "100": {"p50_ms": 8.022540, "p95_ms": 8.871662}
+      },
+      "write": {
+        "instrument": "pnpm exec tsx scripts/benchmarks/storage-modes.ts --records 2000 --warmup 10 --skip-mmap --skip-crash --json",
+        "fixture": "2,000 approximately 1024-byte records (2,050,000 logical bytes), product appender, ext4 /mnt/ssd",
+        "measured_at_utc": "2026-12-03T02:57:14Z",
+        "buffered_records_per_second": 1801.076064,
+        "fsync_records_per_second": 793.758539
+      },
+      "restore": {
+        "instrument": "node scripts/perf/perf001-restore-throughput.mjs (shipped `s3 sync <ns> pull` through @aws-sdk/client-s3 against a local loopback S3-compatible stub; no production bucket, zero network latency)",
+        "fixture": "101 seeded objects / 358,745 bytes (100 JSONL partitions x 20 records + manifest); fresh empty namespaces root; loopback",
+        "measured_at_utc": "2026-12-03T02:57:14Z",
+        "files": 101,
+        "bytes": 358745,
+        "elapsed_ms": 156,
+        "files_per_second": 647.436,
+        "bytes_per_second": 2299647.436
+      }
+    },
+    "large": {
+      "commit": "65e13c0e1a0d4df48d8abc34c93079fc7864bdcc",
+      "measured_at_utc": "2026-12-03T02:57:14Z",
+      "fixture": "20,000 deterministic records, one JSONL partition; warm page cache; 30 requests per limit",
+      "read": {
+        "instrument": "PERF_MEASURE_ONLY=1 node scripts/perf/perf001-list-latency.mjs",
+        "load_average": "4.04/5.24/9.40 (1/5/15 minute)",
+        "10": {"p50_ms": 18.326683, "p95_ms": 20.452668},
+        "100": {"p50_ms": 19.429324, "p95_ms": 22.855146}
+      },
+      "write": {
+        "instrument": "pnpm exec tsx scripts/benchmarks/storage-modes.ts --records 20000 --warmup 10 --skip-mmap --skip-crash --json",
+        "fixture": "20,000 approximately 1024-byte records (20,500,000 logical bytes), product appender, ext4 /mnt/ssd",
+        "measured_at_utc": "2026-12-03T02:57:14Z",
+        "buffered_records_per_second": 1789.009663,
+        "fsync_records_per_second": 397.857492
+      },
+      "restore": {
+        "instrument": "node scripts/perf/perf001-restore-throughput.mjs (shipped `s3 sync <ns> pull` through @aws-sdk/client-s3 against a local loopback S3-compatible stub; no production bucket, zero network latency)",
+        "fixture": "401 seeded objects / 3,646,745 bytes (400 JSONL partitions x 50 records + manifest); fresh empty namespaces root; loopback",
+        "measured_at_utc": "2026-12-03T02:57:14Z",
+        "files": 401,
+        "bytes": 3646745,
+        "elapsed_ms": 444,
+        "files_per_second": 903.153,
+        "bytes_per_second": 8213389.640
+      }
     }
   }
 }

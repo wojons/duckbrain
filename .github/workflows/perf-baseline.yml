@@ -17,6 +17,9 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # p95 must remain within 50% of the recorded small-fixture baseline.
-      # PERF_ASSERT_MS can explicitly override the computed ceiling.
+      # Read arm: GET /api/memories against deterministic fixed fixtures for the
+      # small/medium/large size classes. Exit nonzero when any measured p95
+      # exceeds its committed baseline p95 by more than margin_fraction (0.5,
+      # i.e. +50%) from scripts/perf/baseline.json — the default ceiling comes
+      # from the baseline file; PERF_ASSERT_MS remains an operator override.
       - run: node scripts/perf/perf001-list-latency.mjs
