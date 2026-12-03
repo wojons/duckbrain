@@ -1,5 +1,7 @@
 # SUPA-7 — Storage Modes: Measured Write-Path Characteristics
 
+The separate [small-fixture performance baseline](../../scripts/perf/baseline.json) records a later product-appender measurement and the nightly read gate; its host and fixture differ from the historical results below.
+
 - **Board row:** DB-SUPA-7 (storage modes research note)
 - **Contract authority:** `docs/specs/SUPA-1-write-durability.md` — this note supplies
   device-dependent numbers only; it changes no mechanism, no default and no code.

@@ -182,7 +182,7 @@ does not have.
   DuckBrain has no Litestream- or LiteFS-style continuous replication [1][4].
 - **Not** production-certified. No uptime, latency, throughput, durability, or
   security certification claim appears here without a linked measurement or
-  operational evidence artifact.
+  operational evidence artifact. See the [small-fixture performance baseline](../../scripts/perf/baseline.json) for measured results and limitations.
 
 ## Source notes
 

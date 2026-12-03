@@ -17,4 +17,6 @@ export interface LatencyVerdict {
 export function evaluateLatency(
   samplesByNamespace: Record<string, readonly number[]>,
   env?: Record<string, string | undefined>,
+  limit?: number,
+  baseline?: { margin_fraction: number; size_classes: { small: { read: Record<string, { p95_ms: number }> } } },
 ): LatencyVerdict;

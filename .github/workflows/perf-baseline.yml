@@ -1,0 +1,22 @@
+name: Performance baseline
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # p95 must remain within 50% of the recorded small-fixture baseline.
+      # PERF_ASSERT_MS can explicitly override the computed ceiling.
+      - run: node scripts/perf/perf001-list-latency.mjs

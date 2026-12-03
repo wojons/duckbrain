@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "commit": "35025f452be1048a5f9e17b88b4e24d9d46a14ee",
+  "measured_at_utc": "2026-12-03T00:39:15Z",
+  "host": "AMD Ryzen 7 7840HS, 16 logical CPUs, Linux; loaded host: load averages 11.25/11.96/12.95",
+  "margin_fraction": 0.5,
+  "size_classes": {
+    "small": {
+      "fixture": "200 deterministic records, one JSONL partition; warm page cache; 30 requests per limit",
+      "read": {
+        "instrument": "PERF_MEASURE_ONLY=1 node scripts/perf/perf001-list-latency.mjs",
+        "load_average": "15.61/13.11/12.84 (1/5/15 minute)",
+        "10": {"p50_ms": 9.381940, "p95_ms": 14.210529},
+        "100": {"p50_ms": 9.183132, "p95_ms": 10.128552}
+      },
+      "write": {
+        "instrument": "pnpm exec tsx scripts/benchmarks/storage-modes.ts --records 200 --warmup 10 --skip-mmap --skip-crash --json",
+        "fixture": "200 approximately 1024-byte records, product appender, ext4 /mnt/ssd",
+        "buffered_records_per_second": 1684.358395,
+        "fsync_records_per_second": 586.303163
+      },
+      "restore": {"files_per_second": null, "bytes_per_second": null, "reason": "Not measured: a real S3-compatible restore endpoint was not provisioned."}
+    }
+  }
+}
