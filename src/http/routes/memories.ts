@@ -10,6 +10,7 @@ import { z } from "zod";
 import { recallTool } from "../../mcp/tools/recall";
 import { rememberTool } from "../../mcp/tools/remember";
 import { forgetTool } from "../../mcp/tools/forget";
+import { updateMemoryRecord } from "../../mcp/tools/update";
 import {
   asyncHandler,
   ApiError,
@@ -850,103 +851,49 @@ router.put(
     // new version — client-supplied author values are never honored.
     const principal = getPrincipal(req);
 
-    if (!body.content && !body.attributes) {
-      throw new ApiError("No update data provided", 400, "VALIDATION_ERROR");
-    }
-
-    // DB-GAP-058: content, WHEN SUPPLIED, must be real content. An empty
-    // string is deliberately left alone here — on this route it is not a
-    // body, it is "keep the existing body" (see the `newContent` fallback
-    // below), so rejecting it would break attribute-only updates. A
-    // whitespace-only or placeholder string, by contrast, is an explicit
-    // attempt to overwrite a real memory with junk, and is refused.
-    if (typeof body.content === "string" && body.content.length > 0) {
-      const putViolation = writeContentViolation({
-        action: "add",
-        embedding_text: body.content,
-      });
-      if (putViolation) {
-        throw new ApiError(putViolation, 400, "VALIDATION_ERROR");
-      }
-    } else if (body.content !== undefined && typeof body.content !== "string") {
-      throw new ApiError("content must be a string", 400, "VALIDATION_ERROR");
-    }
-
-    // Step 1: Find existing memory by ID directly in DuckDB
-    const findResult = await recallTool({
-      id,
-      limit: 1,
-      namespace,
-    });
-
-    if (findResult.error) {
-      throw new ApiError(findResult.error, 500);
-    }
-
-    // DuckDB WHERE clause already filtered to this ID — use first result
-    const existingMemory = findResult.memories[0];
-
-    if (!existingMemory) {
-      throw new NotFoundError("Memory", id);
-    }
-
-    // Step 2: Forget the old version (create tombstone)
-    const forgetResult = await forgetTool(
+    // MEMORY-UPDATE-PARITY-001: delegate to the ONE shared update core
+    // (src/mcp/tools/update.ts) that the MCP `memory_update` tool and the
+    // CLI `update` verb also run — recall -> forget (tombstone) -> remember
+    // (merged attributes), id-stable. The typed codes map onto this route's
+    // established status vocabulary (malformed id stays 404 per DF-2026-5).
+    assertUuidMemoryId(id);
+    const updateResult = await updateMemoryRecord(
       {
         id,
-        reason: "Updated via API",
+        ...(body.content !== undefined ? { content: body.content } : {}),
+        ...(body.attributes !== undefined
+          ? { attributes: body.attributes }
+          : {}),
         namespace,
-        ...(principal ? { author: principalAuthorEmail(principal) } : {}),
       },
-      principal ? { principal } : {},
+      { ...(principal ? { principal } : {}) },
     );
 
-    if (!forgetResult.success) {
-      throwWriteError(res, forgetResult, "Failed to update memory");
-    }
-
-    // Step 3: Remember the new version
-    const newContent = body.content || existingMemory.embedding_text;
-    // DOGFOOD-010: canonicalize the merged attributes before persisting.
-    const newAttributes = body.attributes
-      ? {
-          ...existingMemory.attributes,
-          ...normalizeAttributes(body.attributes),
-        }
-      : existingMemory.attributes;
-
-    const rememberResult = await rememberTool(
-      {
-        key: existingMemory.key,
-        domain: existingMemory.domain as any,
-        attributes: newAttributes,
-        embedding_text: newContent,
-        // DB-HTTP-001: persist the same newContent this route echoes in the
-        // response — previously the updated row dropped the content field.
-        content: newContent,
-        namespace,
-        ...(principal ? { author: principalAuthorEmail(principal) } : {}),
-      },
-      principal ? { principal } : {},
-    );
-
-    if (!rememberResult.success) {
-      throwWriteError(
-        res,
-        rememberResult,
-        "Failed to create new memory version",
+    if (!updateResult.success) {
+      const status =
+        updateResult.code === "NOT_FOUND"
+          ? 404
+          : updateResult.code === "VALIDATION_ERROR" ||
+              updateResult.code === "BLANK_CONTENT" ||
+              updateResult.code === "IMMUTABLE_FIELD"
+            ? 400
+            : 500;
+      throw new ApiError(
+        updateResult.error ?? "Failed to update memory",
+        status,
+        updateResult.code ?? "INTERNAL_ERROR",
       );
     }
 
     // Return updated memory
     const memory: MemoryResponse = {
-      id: rememberResult.id!,
-      key: existingMemory.key,
-      domain: existingMemory.domain,
-      content: newContent,
-      attributes: newAttributes,
+      id: updateResult.id!,
+      key: updateResult.key!,
+      domain: updateResult.domain!,
+      content: updateResult.content!,
+      attributes: updateResult.attributes!,
       timestamp: new Date().toISOString(),
-      author: rememberResult.author!,
+      author: updateResult.author!,
       isTombstone: false,
       action: "update",
     };
@@ -956,7 +903,7 @@ router.put(
     // before the promise resolves — report the achieved mode plus the
     // configured one (DURABILITY-HONESTY-001).
     const configured = durabilityHeaderFor(
-      rememberResult.namespace ?? namespace,
+      updateResult.namespace ?? namespace,
     );
     setDurabilityHeaders(res, configured, configured);
 

@@ -146,6 +146,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   delete process.env.DUCKBRAIN_CONFIG_PATH;
   delete process.env.DUCKBRAIN_NAMESPACES_PATH;
   fs.rmSync(root, { recursive: true, force: true });
@@ -170,15 +171,25 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
   });
 
   it("does NOT advance the clean timestamp when an object fails to upload", async () => {
+    // INT-CI-039: the two attempts must share a clock-resolution-safe shape, but
+    // they must still be DISTINCT instants — pinning both to one instant makes
+    // `lastPushAt === first` hold whether or not the product advances it, which
+    // turns this assertion into a tautology (caught by the tier-2 judge: mutating
+    // sync.ts to advance lastPushAt on a dirty push still passed).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const t0 = Date.parse("2026-11-05T12:00:00.000Z");
+    vi.setSystemTime(new Date(t0));
     seedNamespace();
     await pushNamespace(CFG, NS, nsRoot); // first clean push
     const first = loadPushState(nsRoot, NS)!.lastPushAt;
+    expect(Date.parse(first!)).toBe(t0);
 
-    // A new file whose upload is rejected.
+    // A new file whose upload is rejected, one second later.
     const rel = "raw_note/2026-11/current.jsonl";
     fs.mkdirSync(path.join(nsRoot, NS, path.dirname(rel)), { recursive: true });
     fs.writeFileSync(path.join(nsRoot, NS, rel), '{"key":"/d","value":4}\n');
     fake.failPutKeys.add(`${NS_PREFIX}${rel}`);
+    vi.setSystemTime(new Date(t0 + 1000));
 
     const dirty = await pushNamespace(CFG, NS, nsRoot);
 
@@ -186,10 +197,11 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
     const state = loadPushState(nsRoot, NS)!;
     expect(state.lastPushOk).toBe(false);
     expect(state.failedUploads).toBe(1);
-    // The clean time is the LAST CLEAN pass, not "some push happened".
+    // The clean time is the LAST CLEAN pass, not "some push happened" — it must
+    // stay at the earlier instant while the attempt stamp moves forward.
     expect(state.lastPushAt).toBe(first);
-    // INT-CI-039: consecutive attempts can share the same millisecond.
-    expect(Date.parse(state.lastPushAttemptAt!)).toBeGreaterThanOrEqual(Date.parse(first!));
+    expect(Date.parse(state.lastPushAttemptAt!)).toBe(t0 + 1000);
+    expect(Date.parse(state.lastPushAttemptAt!)).toBeGreaterThan(Date.parse(first!));
   });
 
   it("measures age and names the local files the clean push does not cover", async () => {

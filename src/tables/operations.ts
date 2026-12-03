@@ -999,6 +999,86 @@ export async function insertTableRows(
   };
 }
 
+/* Execute a filter-scoped REST mutation under the same namespace lock as the
+ * single-key verbs. The query uses the GET planner, without its read-page cap. */
+export async function mutateFilteredTableRows(
+  ns: string,
+  table: string,
+  query: Record<string, unknown>,
+  patchBody: Record<string, unknown> | null,
+  principal?: AuthPrincipal,
+  audit?: PolicyAuditSink,
+): Promise<{ affected: number; durability: TableDurability }> {
+  const declaration = resolveTableDeclaration(ns, table);
+  if (!declaration.primary) {
+    throw new ApiError(`Table '${table}' declares no primary key; PATCH/DELETE are not available`, 405, "METHOD_NOT_ALLOWED");
+  }
+  const filters = filterParams(query, declaration);
+  if (Object.keys(filters).length === 0) {
+    throw new ApiError("PATCH/DELETE require a filter", 400, "VALIDATION_ERROR");
+  }
+  if (patchBody) {
+    const unknown = Object.keys(patchBody).filter(k => !declaration.columns.some(c => c.name === k));
+    if (unknown.length) throw new ApiError(`Unknown column(s) in PATCH body: ${unknown.join(", ")}`, 400, "VALIDATION_ERROR");
+    if (Object.hasOwn(patchBody, declaration.primary)) {
+      throw new ApiError("A filtered PATCH cannot change the primary key", 400, "VALIDATION_ERROR");
+    }
+  }
+  const plan = buildSelectPlan(declaration, { filters });
+  // Use the GET predicate grammar but do not silently truncate writes to its page size.
+  plan.params[plan.params.length - 2] = Number.MAX_SAFE_INTEGER;
+  const nsDir = namespaceDir(ns);
+  const col = declaration.columns.find(c => c.name === declaration.primary)!;
+  const configured = durabilityHeaderFor(ns);
+  const lock = await acquireNamespaceWriteLockWaiting(ns);
+  if (!lock) throw new ApiError(`Namespace '${ns}' is locked by another writer process`, 503, "SERIALIZER_LOCKED");
+  const locations: RowLineLocation[] = [];
+  let denied = false;
+  let achieved: AchievedWriteMode = configured;
+  try {
+    const { rows } = await executeSelectPlan(nsDir, declaration, plan);
+    const candidates: Array<{ value: string; location: RowLineLocation; patch: Record<string, unknown> }> = [];
+    for (const row of rows) {
+      const value = String(row[col.name]);
+      if (countAmbiguousPkMatches(nsDir, declaration, col, value) > 1) {
+        throw new ApiError(`Primary key '${value}' is ambiguous`, 409, "PK_AMBIGUOUS");
+      }
+      const location = findRowLineByPk(nsDir, declaration, col, value);
+      if (!location) throw new ApiError("Matching row could not be located", 500, "AUDIT_APPEND_FAILED");
+      const existing = location.row;
+      const decision = rowPolicyDecision(declaration.policy, "write", existing, principal);
+      const after = decision.allowed && patchBody ? rowPolicyDecision(declaration.policy, "write", { ...existing, ...patchBody }, principal) : decision;
+      if (!after.allowed) { denied = true; continue; }
+      const patch: Record<string, unknown> = {};
+      if (patchBody) {
+        const merged = coerceRowAgainstDeclaration(declaration, { ...existing, ...patchBody });
+        for (const key of Object.keys(patchBody)) patch[key] = merged[key];
+      }
+      candidates.push({ value, location, patch });
+    }
+    for (const candidate of candidates) {
+      const outcome = patchBody
+        ? patchRowsByPk(nsDir, declaration, col, candidate.value, candidate.patch, { mode: configured })
+        : deleteRowsByPk(nsDir, declaration, col, candidate.value, configured);
+      achieved = outcome.achieved;
+      if (outcome.mutated) {
+        const location = patchBody ? findRowLineByPk(nsDir, declaration, col, candidate.value) : candidate.location;
+        if (!location) throw new ApiError("Updated row could not be located", 500, "AUDIT_APPEND_FAILED");
+        locations.push(location);
+      }
+    }
+  } finally {
+    releaseNamespaceWriteLock(lock);
+  }
+  if (denied) await auditPolicyDenial(audit, { ns, table, op: "tables.write", principal: principal?.name ?? null, reason: ROW_POLICY_REASON });
+  for (const location of locations) {
+    await recordTableMutationAudit(ns, table, patchBody ? "update" : "delete", principal?.name ?? null, {
+      targetPath: namespaceRelativePath(nsDir, location.filePath), dataLine: location.line, row: location.row,
+    });
+  }
+  return { affected: locations.length, durability: { configured, achieved } };
+}
+
 /**
  * UPDATE rows by primary key.
  *

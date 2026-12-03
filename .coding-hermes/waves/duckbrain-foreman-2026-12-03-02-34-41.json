@@ -1,0 +1,70 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-03-02-34-41",
+  "project": "duckbrain",
+  "tick_type": "wave-recovery",
+  "block": "wave-recovery:duckbrain-foreman-2026-12-02-23-43-52 (SCHED-GAP-17041 stranded wave)",
+  "recovery_of_manifest": ".coding-hermes/waves/duckbrain-foreman-2026-12-02-23-43-52.json",
+  "base_sha": "ad20c06ee33cd45dd934b64b5c8cf47790c3d9eb",
+  "created": "2026-12-03T02:34:41-05:00",
+  "finished_at": "2026-12-03T04:55:00-05:00",
+  "slots": 6,
+  "budget": 12,
+  "loadavg_at_compose": "8.28 (1min) on 16 cores",
+  "dispatch_path": "delegate_task + hermes chat probes ALL died in provider failover storm (morph-kimik31/morph unreachable; delegation seats cx/gpt-6.1-terra + hf:zai-org/GLM-5.3-Flash flapping; hermes chat/-z chain 'every provider kept failing over'); rows landed via foreman-direct after the documented 3-failure dispatch threshold",
+  "worker_model_requested": "morph-kimik31 @ morph (AUTHORITATIVE config) — probe-verified unavailable 2026-12-03T02:4x",
+  "parallel_reason": "parallel wave attempted (3 mutually independent rows); delivered serially foreman-direct after every dispatch channel failed",
+  "rows": [
+    {
+      "id": "DOCS-EXAMPLES-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-DOCS-EXAMPLES-001",
+      "branch": "wt/DOCS-EXAMPLES-001",
+      "brief": "/tmp/brief-DOCS-EXAMPLES-001-dbf20261203-r4.md",
+      "attempts": "6 total (stranded wave 1-2 uncommitted harness; delegate #3 max_iterations zero-diff; chat #4 provider failover; delegate #5 provider failover; chat r4 #6 provider failover)",
+      "result": "open (partial)",
+      "landed": "checkpoint commit 79587d32 on wt/DOCS-EXAMPLES-001 (pushed): inherited harness package.json test:docs-examples + scripts/docs-examples/{run.cjs,port-preload.cjs} — scratch-daemon boot + fenced-block extractor + 2/72 blocks executed, 70 unclassified",
+      "residual": "full block classification (execute-or-explicit-skip, 0 unclassified), red ?select= arm (defect injection point = src/http/routes/tables.ts:1582; claim line docs/api/http-api.md:1191), ci.yml step, release-evidence doc citation — all scoped in /tmp/brief-DOCS-EXAMPLES-001-dbf20261203-r4.md + foreman reconnaissance"
+    },
+    {
+      "id": "MEMORY-UPDATE-PARITY-001",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-MEMORY-UPDATE-PARITY-001",
+      "branch": "wt/MEMORY-UPDATE-PARITY-001",
+      "result": "merged (foreman-direct)",
+      "product_commit": "e1e6c8f7",
+      "merge_note": "merged into main + contract-fix commit 5c2c1635 (DB-HTTP-001 'distinct new id' superseded with disclosure); full suite 328/2835 green; judge 6c985c0d PASS (pass_class=degraded, disclosed)"
+    },
+    {
+      "id": "PERF-BASELINE-001",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-PERF-BASELINE-001",
+      "branch": "wt/PERF-BASELINE-001",
+      "result": "merged (delegated worker hf:zai-org/GLM-5.3-Flash)",
+      "product_commit": "639d0be6",
+      "merge_commit": "d9c336bc",
+      "note": "3-class baseline + nightly p95 gate + comparator test + red arm; judge 82e18a1e PASS (pass_class=degraded)"
+    }
+  ],
+  "foreman_direct": [
+    {
+      "id": "RELEASE-VERSION-001",
+      "priority": "P1",
+      "result": "closed (verification recovery)",
+      "note": "product landed earlier (5f4e10ce/1dede629); ACs verified on merged main; judge 10ece88d PASS (pass_class=degraded); row commit_hash repointed from harvest artifact 9d9de8cd to graded tip a9f9aed6"
+    }
+  ],
+  "recovery_status": "partial: 3 of 3 in-flight rows advanced (2 closed+merged, 1 checkpointed+open); 1 landed row closed",
+  "recovery_result": "RELEASE-VERSION-001 + PERF-BASELINE-001 + MEMORY-UPDATE-PARITY-001 terminal (judged PASS, commits a9f9aed6/5c2c1635 lineage on main, pushed, CI green); DOCS-EXAMPLES-001 open with checkpoint 79587d32 pushed and its residual arms scoped on the row",
+  "execution": {
+    "gates_run": [
+      "pnpm test:run (full suite 327/2828 then 328/2835 — both green, test-counts.json synced each merge)",
+      "pnpm exec tsc --noEmit",
+      "pnpm run build:cli",
+      "npx vitest run src/mcp src/cli (697 tests)",
+      "pnpm docs:check + pnpm sdk:check (RELEASE-VERSION-001 recovery)",
+      "gitreins judge x3 (82e18a1e, 10ece88d, 6c985c0d — all PASS, pass_class=degraded from z.ai 429 wobbles)"
+    ],
+    "ci_finding": "remote CI green on every pushed main tip (wojons/duckbrain); no broken runs to flag",
+    "seat_disclosure": "served seats deviated from configured morph-kimik31/morph (unavailable): one delegated worker ran hf:zai-org/GLM-5.3-Flash (PERF-BASELINE-001); MEMORY-UPDATE-PARITY-001 + DOCS checkpoint were foreman-direct on the session seat"
+  }
+}

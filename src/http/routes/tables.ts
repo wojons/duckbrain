@@ -107,6 +107,7 @@
  */
 
 import { Router, Request, Response, NextFunction } from "express";
+import { readVersion } from "../../utils/version";
 import { asyncHandler, ApiError } from "../middleware/errorHandler";
 import {
   requireNamespaceGrant,
@@ -140,6 +141,7 @@ import {
   filterParams,
   insertTableRows,
   listNamespaceTables,
+  mutateFilteredTableRows,
   resolveTableDeclaration,
   runTableTransaction,
   selectTableRows,
@@ -1329,7 +1331,7 @@ export function generateOpenApi(
     openapi: "3.1.0",
     info: {
       title: `DuckBrain tables — namespace '${ns}'`,
-      version: "1.1.0",
+      version: readVersion(),
       description:
         "Generated from the declared table registry (namespaces/<ns>/tables/*.table.json). PostgREST-style filters/order/paging on every table. This namespace document also describes the global memory routes; those routes retain their existing namespace query/body behavior.",
     },
@@ -2049,6 +2051,12 @@ function createTableRoutes(): Router {
           "VALIDATION_ERROR",
         );
       }
+      if (!resolveTableDeclaration(ns, tableName).primary || Object.keys(req.query).some(k => k !== "pk")) {
+        const result = await mutateFilteredTableRows(ns, tableName, req.query, body as Record<string, unknown>, getPrincipal(req), (event) => auditRequestDenial(req, event));
+        setDurabilityHeaders(res, result.durability.configured, result.durability.achieved);
+        res.json({ updated: result.affected });
+        return;
+      }
       const { updated, durability } = await updateTableRows(
         ns,
         tableName,
@@ -2077,6 +2085,12 @@ function createTableRoutes(): Router {
       const ns = param(req, "ns");
       const tableName = param(req, "table");
       resolveTableDeclaration(ns, tableName);
+      if (!resolveTableDeclaration(ns, tableName).primary || Object.keys(req.query).some(k => k !== "pk")) {
+        const result = await mutateFilteredTableRows(ns, tableName, req.query, null, getPrincipal(req), (event) => auditRequestDenial(req, event));
+        setDurabilityHeaders(res, result.durability.configured, result.durability.achieved);
+        res.json({ deleted: result.affected });
+        return;
+      }
       const { deleted, durability } = await deleteTableRows(
         ns,
         tableName,

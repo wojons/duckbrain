@@ -112,6 +112,13 @@ function rowById(id: string): Record<string, unknown> | undefined {
   return storedRows().find((r) => r.id === id);
 }
 
+/** Newest row for an id (MEMORY-UPDATE-PARITY-001: updates are id-stable —
+ *  the tombstone and the replacement version share the id, so the CURRENT
+ *  version is the LAST row with that id). */
+function rowByIdLast(id: string): Record<string, unknown> | undefined {
+  return storedRows().filter((r) => r.id === id).at(-1);
+}
+
 beforeAll(async () => {
   fs.mkdirSync(SCRATCH_NS_ROOT, { recursive: true });
   process.env.DUCKBRAIN_NAMESPACES_PATH = SCRATCH_NS_ROOT;
@@ -245,14 +252,17 @@ describe("DB-HTTP-001: PUT /api/memories/:id persists content on disk", () => {
     // The NEW version row carries the new content on disk. (rememberTool
     // writes every new version with action "add" — the tombstone written by
     // forgetTool carries the deletion; the route's 200 echoes "update" but
-    // the stored row's action is "add". Assert the stored truth: a distinct
-    // new id, append-only multi-version.)
-    const newRow = rowById(body.id);
+    // the stored row's action is "add". MEMORY-UPDATE-PARITY-001 SUPERSEDES
+    // the earlier "distinct new id" expectation: updates are id-stable
+    // patching — the tombstone and the replacement version SHARE the id, so
+    // the caller's handle survives the update; the history stays
+    // append-only multi-version under that one id.)
+    const newRow = rowByIdLast(body.id);
     expect(newRow).toBeDefined();
     if (!newRow) throw new Error("newRow must exist on disk");
     expect(Object.prototype.hasOwnProperty.call(newRow, "content")).toBe(true);
     expect(newRow.content).toBe(newContent);
-    expect(body.id).not.toBe(created.body.id);
+    expect(body.id).toBe(created.body.id);
 
     // The original row is untouched (append-only multi-version).
     const oldRow = rowById(created.body.id);

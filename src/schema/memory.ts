@@ -246,9 +246,17 @@ export function createMemory(params: {
   /** RETR-011: optional validity-window end (ISO-8601) — absent = valid
    *  indefinitely */
   valid_until?: string;
+  /**
+   * MEMORY-UPDATE-PARITY-001: optional caller-supplied id, used by the shared
+   * update core (src/mcp/tools/update.ts) to keep the record id STABLE across
+   * an update (tombstone + replacement share one id). Omitted = mint a new
+   * UUID, exactly as before. Never accepted from network callers directly —
+   * only from the update core.
+   */
+  id?: string;
 }): MemoryType {
   return {
-    id: crypto.randomUUID(),
+    id: params.id ?? crypto.randomUUID(),
     key: params.key,
     domain: params.domain,
     timestamp: new Date().toISOString(),

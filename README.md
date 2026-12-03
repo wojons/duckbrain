@@ -1,6 +1,6 @@
 # DuckBrain 🧠🦆
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/wojons/duckbrain)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/wojons/duckbrain)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-blue.svg)](https://www.typescriptlang.org/)
 [![DuckDB](https://img.shields.io/badge/DuckDB-v1.4-orange.svg)](https://duckdb.org/)
@@ -51,7 +51,7 @@ See [docs/guide/positioning.md](docs/guide/positioning.md) for the full four-sta
 - Not a clone, drop-in replacement, or API-compatible equivalent of Supabase; no hosted control plane, billing, or managed-service parity.
 - Not a PostgREST deployment and not derived from PostgREST code — PostgREST is a REST server for PostgreSQL and does not run on SQLite or DuckDB.
 - Not multi-region HA, synchronous replication, or point-in-time recovery: S3 support is an optional, configured sync path, inert unless you enable it.
-- Not production-certified: no uptime, latency, or durability claim without a linked measurement.
+- Not production-certified: no uptime, latency, or durability claim without a linked measurement. See the [performance baseline](scripts/perf/baseline.json) — measured read latency (p50/p95 at limit=10 and 100), write throughput (buffered + fsync) and restore throughput (files/s + bytes/s) for the small, medium and large fixture size classes — for measured results and limitations.
 
 ## Features
 

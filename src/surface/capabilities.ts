@@ -96,8 +96,10 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "memory.update",
-    summary: "Patch an existing memory in place",
+    summary: "Update a memory in place (id-stable) on every surface",
+    cli: { verb: "update" },
     http: ["PUT /api/memories/:id"],
+    mcp: ["memory_update"],
   },
   {
     id: "memory.forget",

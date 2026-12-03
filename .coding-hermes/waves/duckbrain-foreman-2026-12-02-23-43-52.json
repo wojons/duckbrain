@@ -1,0 +1,108 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-02-23-43-52",
+  "project": "duckbrain",
+  "base_sha": "35025f45",
+  "created": "2026-12-02T23:43:52-05:00",
+  "slots": 6,
+  "budget": 12,
+  "dispatch_path": "delegate_task subagents (hermes chat session.create wedge on gateway :8642)",
+  "rows": [
+    {
+      "id": "INT-CI-039",
+      "priority": "P1",
+      "title": "CI red on main: src/s3/sync-stopped-s3stop001.test.ts:191 is same-millisecond flaky (lastPushAttemptAt === lastPushAt)",
+      "worktree": "/home/kara/worktrees/duckbrain-INT-CI-039",
+      "branch": "wt/INT-CI-039",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-INT-CI-039.txt",
+      "depends_on": [],
+      "result": "merged",
+      "product_commit": "f41704c7",
+      "merge_commit": "1fb9bd56",
+      "note": "5-insertion deterministic same-millisecond coverage; 20/20 green"
+    },
+    {
+      "id": "RELEASE-VERSION-001",
+      "priority": "P1",
+      "title": "The shipped binary announces two different versions and CI pins the stale one \u2014 `--version` says 1.2.0, `help` says 1.1.0, README badge says 1.1.0",
+      "worktree": "/home/kara/worktrees/duckbrain-RELEASE-VERSION-001",
+      "branch": "wt/RELEASE-VERSION-001",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-RELEASE-VERSION-001.txt",
+      "depends_on": [],
+      "result": "merged",
+      "product_commit": "e0d97227",
+      "merge_commit": "5f4e10ce",
+      "note": "12 files; --version and help both 1.2.0 after dist rebuild; follow-up 1dede629 regenerated the openapi spec (sdk:check DRIFT)"
+    },
+    {
+      "id": "DOCS-EXAMPLES-001",
+      "priority": "P1",
+      "title": "Documented HTTP and CLI examples are never executed \u2014 add an executable claim-vs-live contract suite",
+      "worktree": "/home/kara/worktrees/duckbrain-DOCS-EXAMPLES-001",
+      "branch": "wt/DOCS-EXAMPLES-001",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-DOCS-EXAMPLES-001.txt",
+      "depends_on": [],
+      "result": "open",
+      "product_commit": null,
+      "note": "two attempts, uncommitted harness, blocks=72 executed=2 unclassified=70"
+    },
+    {
+      "id": "REST-FILTERED-WRITES-001",
+      "priority": "P2",
+      "title": "PATCH/DELETE are primary-key-only \u2014 a filter-scoped bulk update or delete cannot be expressed at all (400), and a keyless table answers 400 where SUPA-3 requires 405",
+      "worktree": "/home/kara/worktrees/duckbrain-REST-FILTERED-WRITES-001",
+      "branch": "wt/REST-FILTERED-WRITES-001",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-REST-FILTERED-WRITES-001.txt",
+      "depends_on": [],
+      "result": "merged",
+      "product_commit": "5e8aa1ec",
+      "merge_commit": "1ee3e9bb",
+      "note": "filter-scoped PATCH/DELETE, 35 tests green"
+    },
+    {
+      "id": "MEMORY-UPDATE-PARITY-001",
+      "priority": "P2",
+      "title": "memory.update is HTTP-only: MCP and CLI can only append a second record under the same key, so a memory cannot be corrected in place on those surfaces",
+      "worktree": "/home/kara/worktrees/duckbrain-MEMORY-UPDATE-PARITY-001",
+      "branch": "wt/MEMORY-UPDATE-PARITY-001",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-MEMORY-UPDATE-PARITY-001.txt",
+      "depends_on": [],
+      "result": "open",
+      "product_commit": "98cdff24",
+      "note": "AC4-only fallback commit, not merged; root finding = HTTP PUT is not id-stable"
+    },
+    {
+      "id": "PERF-BASELINE-001",
+      "priority": "P2",
+      "title": "No committed performance baseline: read latency, write throughput and restore time are one-off measurements with nothing to regress against",
+      "worktree": "/home/kara/worktrees/duckbrain-PERF-BASELINE-001",
+      "branch": "wt/PERF-BASELINE-001",
+      "base_sha": "35025f45",
+      "brief": "/tmp/brief-PERF-BASELINE-001.txt",
+      "depends_on": [],
+      "result": "open",
+      "product_commit": "65e13c0e",
+      "note": "small size class only, restore throughput unmeasured, not merged"
+    }
+  ],
+  "status": "partial: 3 merged, 3 open",
+  "execution": {
+    "dispatch_path": "delegate_task subagents (hermes chat session.create wedged at gateway :8642)",
+    "worker_seat_observed": "cx/gpt-6.1-terra via delegation (requested morph-kimik31/morph unreachable)",
+    "gates_run": [
+      "pnpm exec tsc --noEmit",
+      "targeted vitest per row",
+      "pnpm docs:check",
+      "pnpm sdk:check",
+      "pnpm build:cli"
+    ],
+    "ci_finding": "pre-existing red: test-counts.json drift (INT-CI-096); wave-caused: sdk:check DRIFT fixed in 1dede629"
+  },
+  "recovery_status": "closed by recovery tick duckbrain-foreman-2026-12-03-02-34-41",
+  "recovery_result": "RELEASE-VERSION-001 closed (verification recovery; judge 10ece88d PASS, product already in main). PERF-BASELINE-001 merged (639d0be6 -> d9c336bc + counts a9f9aed6; judge 82e18a1e PASS). MEMORY-UPDATE-PARITY-001 merged foreman-direct (e1e6c8f7 -> 5c2c1635 lineage; judge 6c985c0d PASS; DB-HTTP-001 'distinct new id' superseded with disclosure). DOCS-EXAMPLES-001 open: checkpoint 79587d32 pushed on wt/DOCS-EXAMPLES-001 (harness preserved); residual arms scoped on the row and in /tmp/brief-DOCS-EXAMPLES-001-dbf20261203-r4.md. No branch with unmerged commits left unreferenced; no re-dispatch of landed work.",
+  "finished_at": "2026-12-03T04:55:00-05:00"
+}

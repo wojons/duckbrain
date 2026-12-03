@@ -1,0 +1,25 @@
+name: Performance baseline
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-latency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Read arm: GET /api/memories against deterministic fixed fixtures for the
+      # small/medium/large size classes. Exit nonzero when any measured p95
+      # exceeds its committed baseline p95 by more than margin_fraction (0.5,
+      # i.e. +50%) from scripts/perf/baseline.json — the default ceiling comes
+      # from the baseline file; PERF_ASSERT_MS remains an operator override.
+      - run: node scripts/perf/perf001-list-latency.mjs

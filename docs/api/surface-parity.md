@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**76 capabilities** cover 69 HTTP routes, 33 MCP tools and 31 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**76 capabilities** cover 69 HTTP routes, 34 MCP tools and 32 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -37,7 +37,7 @@ test also fails when the committed block is stale.
 | --- | --- | --- | --- |
 | `memory.remember` — Store a memory (key + content) with durability accounting | `remember` | `POST /api/memories` | `remember` |
 | `memory.recall` — Read memories by id, by key prefix, or by filter | `recall` | `GET /api/memories`, `GET /api/memories/:id`, `GET /api/memories/key/*key` | `recall` |
-| `memory.update` — Patch an existing memory in place | **pending** | `PUT /api/memories/:id` | **pending** |
+| `memory.update` — Update a memory in place (id-stable) on every surface | `update` | `PUT /api/memories/:id` | `memory_update` |
 | `memory.forget` — Delete a memory (tombstone + SSE replay integrity) | `forget` | `DELETE /api/memories/:id` | `forget` |
 | `memory.keys` — List the memory key tree / flat keys | `list-keys` | `GET /api/keys`, `GET /api/keys/flat` | `list_keys` |
 | `memory.search` — Keyword full-text search over a namespace | `search` | `GET /api/search` | `search` |
@@ -204,7 +204,6 @@ test also fails when the committed block is stale.
 
 ### Pending surfaces
 
-- `memory.update` — missing cli, mcp
 - `memory.search_index` — missing http, mcp
 - `memory.tree` — missing cli, mcp
 - `memory.timeline` — missing cli, mcp

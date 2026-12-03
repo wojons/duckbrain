@@ -137,6 +137,15 @@ function checkPrereqs(rel, text, pkg) {
   return failures;
 }
 
+/** Require the README version badge to match the package version. */
+function checkVersionBadge(text, pkg) {
+  const badges = [...text.matchAll(/!\[Version\]\(https:\/\/img\.shields\.io\/badge\/version-([^/)]*)-blue\.svg\)/g)];
+  if (badges.length !== 1 || badges[0][1] !== pkg.version) {
+    return [`README.md: version badge must equal package.json version "${pkg.version}"`];
+  }
+  return [];
+}
+
 /** Run all checks against a root directory; returns failure strings. */
 function validate(root) {
   const failures = [];
@@ -154,6 +163,7 @@ function validate(root) {
     failures.push(...checkLinks(rel, abs, text));
     if (rel === "README.md") {
       failures.push(...checkPrereqs(rel, text, pkg));
+      failures.push(...checkVersionBadge(text, pkg));
     }
   }
   return failures;
@@ -172,6 +182,7 @@ function selfTest() {
     fs.writeFileSync(
       path.join(dir, "package.json"),
       JSON.stringify({
+        version: "1.2.3",
         engines: { node: ">=22" },
         packageManager: "pnpm@12.4.2",
       }),
@@ -214,6 +225,7 @@ function selfTest() {
       path.join(dir, "README.md"),
       [
         "# green",
+        "![Version](https://img.shields.io/badge/version-1.2.3-blue.svg)",
         "",
         "Node.js 22+",
         "pnpm 12.4.2 via corepack",
@@ -232,8 +244,17 @@ function selfTest() {
       for (const f of green) console.error(`  ${f}`);
       return false;
     }
+    // RED arm: bump only package.json; the previously valid badge must fail.
+    const fixturePkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+    fixturePkg.version = "1.2.4";
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(fixturePkg));
+    const versionRed = validate(dir);
+    if (versionRed.length !== 1 || !versionRed[0].includes("version badge")) {
+      console.error("self-test version RED arm failed:", versionRed);
+      return false;
+    }
     console.log(
-      "self-test: RED arm flagged 4 defect classes, GREEN arm passed",
+      "self-test: RED arms flagged 4 defect classes and version drift, GREEN arm passed",
     );
     return true;
   } finally {

@@ -23,7 +23,7 @@ vi.mock("fs", async () => {
     ...actual,
     default: {
       ...actual,
-      readFileSync: vi.fn(),
+      readFileSync: vi.fn(actual.readFileSync),
       existsSync: vi.fn(),
       mkdirSync: vi.fn(),
     },
