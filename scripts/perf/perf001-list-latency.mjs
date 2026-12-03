@@ -1,90 +1,88 @@
 #!/usr/bin/env node
-/**
- * PERF-DUCKBRAIN-001 reproducible plain-list sampler.
- *
- * Start an isolated daemon first, then run:
- *   DUCKBRAIN_NAMESPACES_PATH=/path/to/namespaces \
- *     node scripts/perf/perf001-list-latency.mjs http://127.0.0.1:28731
- *
- * Each request independently executes the plain-list path (no response cache).
- * The daemon should be freshly started before sampling to measure its cold
- * application state. The operating-system page cache is intentionally not
- * flushed, since doing so would affect the whole host.
- */
-import fs from "node:fs";
-import path from "node:path";
-import { performance } from "node:perf_hooks";
-import { evaluateLatency } from "./latency-assertion.mjs";
+// Fixed deterministic fixtures for all size classes; warm OS cache, 30 measured
+// requests per limit. Size classes (record counts) match scripts/perf/baseline.json:
+//   small = 200 records, medium = 2,000 records, large = 20,000 records.
+// Timed with node:perf_hooks monotonic timers (no wall-clock dependence).
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { performance } from 'node:perf_hooks';
+import http from 'node:http';
+import { evaluateLatency } from './latency-assertion.mjs';
 
-const baseUrl = process.argv[2] ?? "http://127.0.0.1:28731";
-const namespacesPath = process.env.DUCKBRAIN_NAMESPACES_PATH;
-const apiKeyFile = process.env.DUCKBRAIN_API_KEY_FILE;
-const requestHeaders = apiKeyFile
-  ? { "x-api-key": fs.readFileSync(apiKeyFile, "utf8").trim() }
-  : undefined;
-if (!namespacesPath) {
-  console.error("Set DUCKBRAIN_NAMESPACES_PATH to the benchmark data copy.");
-  process.exit(2);
+const SIZE_CLASSES = [
+  { name: 'small', records: 200 },
+  { name: 'medium', records: 2000 },
+  { name: 'large', records: 20000 },
+];
+const SAMPLES_PER_LIMIT = 30;
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'duckbrain-perf-'));
+for (const { name, records } of SIZE_CLASSES) {
+  const ns = path.join(root, 'namespaces', `perf-${name}`, 'concept', '2026-01');
+  fs.mkdirSync(ns, { recursive: true });
+  fs.writeFileSync(path.join(ns, 'current.jsonl'), Array.from({ length: records }, (_, i) => JSON.stringify({ id: `id-${i}`, key: `/fixture/${i}`, domain: 'concept', timestamp: '2026-01-01T00:00:00.000Z', author: 'benchmark', action: 'add', embedding_text: `fixture ${i}`, attributes: {} })).join('\n') + '\n');
+  fs.writeFileSync(path.join(root, 'namespaces', `perf-${name}`, 'manifest.json'), JSON.stringify({ partitions: ['concept/2026-01'], lastUpdated: '2026-01-01T00:00:00.000Z' }));
 }
-
-function countJsonlFiles(root) {
-  let count = 0;
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const fullPath = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if ([".git", ".embeddings", ".search", ".keys"].includes(entry.name)) continue;
-        walk(fullPath);
-      } else if (entry.name.endsWith(".jsonl")) {
-        count += 1;
+const port = Number(process.env.PERF_PORT || 28731);
+const daemon = spawn(process.execPath, ['bin/duckbrain.js', 'http', `--port=${port}`, '--auth=none', '--rate-limit=1000000'], { env: { ...process.env, DUCKBRAIN_NAMESPACES_PATH: path.join(root, 'namespaces'), DUCKBRAIN_CONFIG_PATH: path.join(root, 'duckbrain.config.json') }, stdio: 'ignore' });
+let proxy;
+let base = `http://127.0.0.1:${port}`;
+if (process.env.PERF_DOUBLE_RESPONSE === '1') {
+  // Red-arm wrapper: holds every response for as long as the upstream took,
+  // i.e. doubles the response time end to end. Used to prove the scheduled
+  // gate fails against the committed baseline with the measured delta.
+  proxy = http.createServer((req, res) => {
+    const start = performance.now();
+    http.get(`${base}${req.url}`, upstream => {
+      const chunks = [];
+      upstream.on('data', chunk => chunks.push(chunk));
+      upstream.on('end', () => setTimeout(() => { res.writeHead(upstream.statusCode, upstream.headers); res.end(Buffer.concat(chunks)); }, performance.now() - start));
+    }).on('error', () => { res.writeHead(502); res.end(); });
+  });
+  await new Promise(resolve => proxy.listen(0, '127.0.0.1', resolve));
+}
+const target = process.argv[2] || (proxy ? `http://127.0.0.1:${proxy.address().port}` : base);
+try {
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    if (daemon.exitCode !== null) throw new Error(`daemon exited ${daemon.exitCode}`);
+    try { const r = await fetch(`${target}/api/memories?namespace=perf-small&limit=10`); if (r.ok) { ready = true; break; } } catch {}
+    await new Promise(r => setTimeout(r, 200));
+  }
+  if (!ready) throw new Error('daemon did not become ready');
+  const baseline = JSON.parse(fs.readFileSync(new URL('./baseline.json', import.meta.url), 'utf8'));
+  const allResults = {};
+  let anyFail = false;
+  for (const { name } of SIZE_CLASSES) {
+    const results = {};
+    for (const limit of [10, 100]) {
+      const samples = [];
+      for (let i = 0; i < SAMPLES_PER_LIMIT; i++) {
+        const start = performance.now();
+        const response = await fetch(`${target}/api/memories?namespace=perf-${name}&limit=${limit}`);
+        const body = await response.json();
+        const elapsed = performance.now() - start;
+        if (!response.ok || !Array.isArray(body.items) || body.items.length !== limit) throw new Error(`invalid response for ${name} limit ${limit}: ${response.status}, items=${body.items?.length}`);
+        samples.push(elapsed);
       }
+      samples.sort((a, b) => a - b);
+      results[limit] = { p50_ms: samples[Math.ceil(samples.length * .5) - 1], p95_ms: samples[Math.ceil(samples.length * .95) - 1] };
     }
-  };
-  walk(root);
-  return count;
-}
-
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)];
-}
-
-const allSamples = {};
-for (const namespace of ["coding-hermes", "fleet-quality"]) {
-  const namespacePath = path.join(namespacesPath, namespace);
-  if (!fs.statSync(namespacePath).isDirectory()) {
-    throw new Error(`Namespace directory not found: ${namespacePath}`);
+    const classBaseline = baseline.size_classes[name];
+    const verdict = classBaseline?.read ? Object.fromEntries(Object.entries(results).map(([limit, result]) => {
+      const v = evaluateLatency({ [`perf-${name}`]: [result.p95_ms] }, process.env, Number(limit), baseline, name);
+      return [limit, { ...v, baseline_ms: classBaseline.read[limit].p95_ms, delta_ms: result.p95_ms - classBaseline.read[limit].p95_ms }];
+    })) : Object.fromEntries(Object.keys(results).map(limit => [limit, { pass: false, reason: `no committed baseline class for ${name}` }]));
+    allResults[name] = { results, verdict };
+    if (Object.values(verdict).some(v => !v.pass)) anyFail = true;
   }
-  const fileCount = countJsonlFiles(namespacePath);
-  const samplesMs = [];
-  // Request 1 is cold for this namespace in a freshly started daemon process;
-  // requests 2-4 are the three warm repeats used by the acceptance report.
-  for (let run = 0; run < 4; run += 1) {
-    const url = new URL("/api/memories", baseUrl);
-    url.searchParams.set("namespace", namespace);
-    url.searchParams.set("limit", "10");
-    const started = performance.now();
-    const response = await fetch(url, { headers: requestHeaders });
-    const elapsedMs = performance.now() - started;
-    if (!response.ok) {
-      throw new Error(`${namespace} run ${run + 1}: HTTP ${response.status}`);
-    }
-    const body = await response.json();
-    if (body.error || !Array.isArray(body.items) || body.items.length > 10) {
-      throw new Error(`${namespace} run ${run + 1}: invalid list response`);
-    }
-    samplesMs.push(elapsedMs);
-  }
-  allSamples[namespace] = samplesMs;
-  console.log(
-    `${namespace}: files=${fileCount} limit=10 cold_ms=${samplesMs[0].toFixed(1)} warm_ms=${samplesMs.slice(1).map((n) => n.toFixed(1)).join(",")} warm_median_ms=${median(samplesMs.slice(1)).toFixed(1)}`,
-  );
-}
-
-const verdict = evaluateLatency(allSamples);
-if (verdict.pass) {
-  console.log(`result=PASS ceiling_ms=${verdict.ceilingMs}`);
-} else {
-  console.log(`result=FAIL namespace=${verdict.namespace} sample_ms=${verdict.sampleMs.toFixed(1)} ceiling_ms=${verdict.ceilingMs}`);
-  process.exit(1);
+  console.log(JSON.stringify({ fixture: 'small+medium+large', results: allResults }));
+  if (process.env.PERF_MEASURE_ONLY !== '1' && anyFail) process.exitCode = 1;
+} finally {
+  if (proxy) proxy.close();
+  daemon.kill('SIGTERM');
+  await new Promise(resolve => { if (daemon.exitCode !== null) resolve(); else { daemon.once('exit', resolve); setTimeout(resolve, 2000).unref(); } });
+  fs.rmSync(root, { recursive: true, force: true });
 }

@@ -7,6 +7,10 @@
  * import; `build:cli` alone does not cover the test tree, which is how that red reached
  * main on 0d43addb.
  */
+export interface BaselineEntry {
+  p95_ms: number;
+}
+
 export interface LatencyVerdict {
   pass: boolean;
   ceilingMs: number;
@@ -17,4 +21,10 @@ export interface LatencyVerdict {
 export function evaluateLatency(
   samplesByNamespace: Record<string, readonly number[]>,
   env?: Record<string, string | undefined>,
+  limit?: number,
+  baseline?: {
+    margin_fraction: number;
+    size_classes: Record<string, { read: Record<string, BaselineEntry> }>;
+  },
+  sizeClass?: string,
 ): LatencyVerdict;

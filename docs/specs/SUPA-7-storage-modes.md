@@ -1,5 +1,7 @@
 # SUPA-7 — Storage Modes: Measured Write-Path Characteristics
 
+The [performance baseline](../../scripts/perf/baseline.json) records current product-appender write throughput, read latency (p50/p95 at limit=10 and 100) and S3 restore throughput for the small, medium and large fixture size classes, plus the nightly read gate; its host and fixture differ from the historical results below.
+
 - **Board row:** DB-SUPA-7 (storage modes research note)
 - **Contract authority:** `docs/specs/SUPA-1-write-durability.md` — this note supplies
   device-dependent numbers only; it changes no mechanism, no default and no code.
