@@ -121,6 +121,16 @@ jobs:
       - name: Run tests
         run: pnpm test:run 2>&1 | tee /tmp/vitest.out; exit ${PIPESTATUS[0]}
 
+      # SURFACE-PARITY-002: scripts/gen-surface-matrix.ts renders the matrix in
+      # src/surface/capabilities.ts into the generated block of
+      # docs/api/surface-parity.md. src/surface/parity.test.ts compares the
+      # matrix against the code, so a matrix edit that never regenerates the
+      # doc keeps the suite green while the committed block rots. This step
+      # re-renders the block and fails when it differs from the file on disk;
+      # `pnpm docs:surface` repairs it.
+      - name: Check generated surface-parity doc is current
+        run: pnpm docs:surface --check
+
       # DOCS-EXAMPLES-001: every fenced bash block in docs/api/http-api.md and
       # docs/guide/cli-reference.md is executed against a scratch daemon (or
       # skipped with a machine-readable reason code). The suite exits non-zero
