@@ -37,7 +37,7 @@ test also fails when the committed block is stale.
 | --- | --- | --- | --- |
 | `memory.remember` — Store a memory (key + content) with durability accounting | `remember` | `POST /api/memories` | `remember` |
 | `memory.recall` — Read memories by id, by key prefix, or by filter | `recall` | `GET /api/memories`, `GET /api/memories/:id`, `GET /api/memories/key/*key` | `recall` |
-| `memory.update` — Patch an existing memory in place | **pending** | `PUT /api/memories/:id` | **pending** |
+| `memory.update` — Create a replacement memory version via HTTP | n/a — No update verb: use forget then remember with the merged record; this is non-atomic and remember assigns a new id. | `PUT /api/memories/:id` | n/a — No update tool: use forget then remember with the merged record; this is non-atomic and remember assigns a new id. |
 | `memory.forget` — Delete a memory (tombstone + SSE replay integrity) | `forget` | `DELETE /api/memories/:id` | `forget` |
 | `memory.keys` — List the memory key tree / flat keys | `list-keys` | `GET /api/keys`, `GET /api/keys/flat` | `list_keys` |
 | `memory.search` — Keyword full-text search over a namespace | `search` | `GET /api/search` | `search` |
@@ -204,7 +204,6 @@ test also fails when the committed block is stale.
 
 ### Pending surfaces
 
-- `memory.update` — missing cli, mcp
 - `memory.search_index` — missing http, mcp
 - `memory.tree` — missing cli, mcp
 - `memory.timeline` — missing cli, mcp
