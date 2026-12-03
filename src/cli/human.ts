@@ -25,6 +25,7 @@ import { safeJsonStringify } from "../utils/serialize";
 import { parseTimeRange } from "../utils/timerange";
 import { buildKeyTree, renderKeyTreeText } from "../utils/keyTree";
 import { forgetTool } from "../mcp/tools/forget";
+import { updateMemoryRecord } from "../mcp/tools/update";
 import { squashTool, getCompactionStatsTool } from "../mcp/tools/squash";
 import { executeSegmentConsolidation } from "../storage/segment-consolidation";
 import { getConfig, setConfig, registerNamespace } from "../config/index";
@@ -897,6 +898,88 @@ async function forgetCommand(args: string[]): Promise<void> {
       console.log(`✓ Forgotten ${id}`);
     } else {
       console.error("✗ Failed to forget:", result.error);
+      process.exit(1);
+    }
+  } catch (error) {
+    console.error("Error:", error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
+
+/**
+ * Update command (MEMORY-UPDATE-PARITY-001)
+ * `duckbrain update <id> [--content=<text>] [--attr=<json>] [--namespace=<name>]`
+ * Runs the SAME core as PUT /api/memories/:id and the MCP `memory_update`
+ * tool: omitted content preserves the body, supplied content replaces it,
+ * attributes shallow-merge, the record id is unchanged (id-stable patching),
+ * and a key/domain/namespace change attempt is refused with a typed error.
+ */
+export async function updateCommand(args: string[]): Promise<void> {
+  const { positional, flags } = parseArgs(
+    normalizeSpaceFormFlags(args, [
+      "--namespace",
+      "--content",
+      "--attr",
+      "--key",
+      "--domain",
+    ]),
+  );
+
+  if (positional.length < 1) {
+    console.error(
+      "Usage: duckbrain update <id> [--content=<text>] [--attr=<json>] [--namespace=<name>]",
+    );
+    process.exit(1);
+  }
+
+  const id = positional[0];
+  const namespace = flags.namespace;
+  const content = flags.content;
+  let attributes: Record<string, unknown> | undefined;
+  if (flags.attr !== undefined) {
+    try {
+      attributes = JSON.parse(flags.attr);
+    } catch {
+      console.error("✗ --attr must be a JSON object");
+      process.exit(1);
+    }
+    if (typeof attributes !== "object" || attributes === null || Array.isArray(attributes)) {
+      console.error("✗ --attr must be a JSON object");
+      process.exit(1);
+    }
+  }
+
+  try {
+    const result = await updateMemoryRecord({
+      id,
+      ...(content !== undefined ? { content } : {}),
+      ...(attributes !== undefined ? { attributes } : {}),
+      ...(namespace !== undefined ? { namespace } : {}),
+      // Negative-control passthroughs: key/domain are immutable and refused
+      // with a typed error by the shared core.
+      ...(flags.key !== undefined ? { key: flags.key } : {}),
+      ...(flags.domain !== undefined ? { domain: flags.domain } : {}),
+    });
+
+    if (result.success) {
+      console.log(`✓ Updated ${result.id} (id unchanged)`);
+      console.log(
+        JSON.stringify(
+          {
+            id: result.id,
+            key: result.key,
+            domain: result.domain,
+            content: result.content,
+            attributes: result.attributes,
+            author: result.author,
+            namespace: result.namespace,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      console.error(`✗ Failed to update [${result.code ?? "ERROR"}]:`, result.error);
       process.exit(1);
     }
   } catch (error) {
@@ -2988,6 +3071,7 @@ export async function runHumanCLI(
     search: searchCommand,
     "list-keys": listKeysCommand,
     forget: forgetCommand,
+    update: updateCommand,
     config: configCommand,
     namespace: namespacesCommand,
     namespaces: namespacesCommand, // alias

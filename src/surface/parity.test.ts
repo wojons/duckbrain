@@ -86,15 +86,14 @@ function withMatrix(matrix: readonly Capability[]) {
   });
 }
 
-describe("MEMORY-UPDATE-PARITY-001: HTTP-only decision", () => {
-  it("documents the non-atomic two-call workaround on both missing surfaces", () => {
+describe("MEMORY-UPDATE-PARITY-001: memory.update is implemented on all three surfaces", () => {
+  it("the capability advertises cli + mcp and carries no na workaround entries", () => {
     const update = CAPABILITIES.find((cap) => cap.id === "memory.update");
-    for (const surface of ["cli", "mcp"] as const) {
-      expect(update?.[surface]).toBeUndefined();
-      expect(update?.na?.[surface]).toMatch(/forget.*remember/i);
-      expect(update?.na?.[surface]).toMatch(/non-atomic/i);
-      expect(update?.na?.[surface]).toMatch(/new id/i);
-    }
+    expect(update?.http).toContain("PUT /api/memories/:id");
+    expect(update?.cli).toBeDefined();
+    expect(update?.mcp).toContain("memory_update");
+    expect(update?.na?.cli).toBeUndefined();
+    expect(update?.na?.mcp).toBeUndefined();
   });
 });
 

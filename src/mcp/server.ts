@@ -13,6 +13,7 @@ import { closeAllConnections } from "../duckdb/connection.js";
 import { recallTool, recallToolMetadata } from "./tools/recall";
 import { listKeysTool, listKeysToolMetadata } from "./tools/list_keys";
 import { rememberToolDef } from "./tools/remember";
+import { updateToolDef } from "./tools/update";
 import { forgetToolDef } from "./tools/forget";
 import { squashToolDef, compactionStatsToolDef } from "./tools/squash";
 import { tableToolDefs } from "./tools/tables";
@@ -129,6 +130,18 @@ export function registerTools(): void {
       inputSchema: rememberToolDef.inputSchema,
     },
     wrapHandler(rememberToolDef.handler),
+  );
+
+  // MEMORY-UPDATE-PARITY-001: memory.update parity — same core as
+  // PUT /api/memories/:id and the CLI `update` verb.
+  server.registerTool(
+    updateToolDef.name,
+    {
+      title: updateToolDef.title,
+      description: updateToolDef.description,
+      inputSchema: updateToolDef.inputSchema,
+    },
+    wrapHandler(updateToolDef.handler),
   );
 
   server.registerTool(

@@ -96,12 +96,10 @@ export const CAPABILITIES: readonly Capability[] = [
   },
   {
     id: "memory.update",
-    summary: "Create a replacement memory version via HTTP",
+    summary: "Update a memory in place (id-stable) on every surface",
+    cli: { verb: "update" },
     http: ["PUT /api/memories/:id"],
-    na: {
-      cli: "No update verb: use forget then remember with the merged record; this is non-atomic and remember assigns a new id.",
-      mcp: "No update tool: use forget then remember with the merged record; this is non-atomic and remember assigns a new id.",
-    },
+    mcp: ["memory_update"],
   },
   {
     id: "memory.forget",

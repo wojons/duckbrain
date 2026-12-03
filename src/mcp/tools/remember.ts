@@ -93,6 +93,14 @@ const RememberInputSchema = z.object({
    *  defaultNamespace, which switch_namespace persists and is therefore
    *  sticky across processes; see docs/api/mcp-tools.md) */
   namespace: z.string().optional().describe("Namespace to write to"),
+  /** MEMORY-UPDATE-PARITY-001: optional id to PRESERVE across an update
+   *  (id-stable patching — the shared update core passes the existing record's
+   *  id so the replacement version keeps it). Omitted = mint a new UUID. */
+  id: z
+    .string()
+    .uuid()
+    .optional()
+    .describe("Optional id to preserve (update core only); omitted = new UUID"),
   /** Author identity override (DB-GAP-031: HTTP routes stamp the
    *  authenticated principal's name here; absent = git-config fallback,
    *  preserving local single-user behavior) */
@@ -212,7 +220,7 @@ export async function rememberTool(
       };
     }
 
-    const { key, domain, attributes, embedding_text, content, namespace, author } =
+    const { key, domain, attributes, embedding_text, content, namespace, author, id } =
       parseResult.data;
 
     // DB-GAP-058: the write-content policy, enforced at the ONE choke point
@@ -261,6 +269,9 @@ export async function rememberTool(
       // (MCP/CLI callers) lets createMemory stamp it from embedding_text so
       // every record carries content on disk.
       content,
+      // MEMORY-UPDATE-PARITY-001: id-stable patching — the shared update core
+      // passes the existing id so the replacement version keeps it.
+      ...(id ? { id } : {}),
       attributes: normalizedAttributes,
       action: "add",
       // RETR-011: optional validity window — passthrough from the input;
