@@ -37,8 +37,20 @@ async function main() {
   if (!port) throw Error(`daemon failed to start: ${log}`);
   const base = `http://127.0.0.1:${port}`;
   let passed = 0;
+  let skipped = 0;
   let unclassified = 0;
   for (const b of blocks) {
+    const skipReason = /duckbrain service (?:install|start|stop|restart|status)/.test(b.code) ? 'SYSTEMD_HOST_SERVICE'
+      : /duckbrain (?:ssh-test|ssh-connect|servers add)/.test(b.code) ? 'REMOTE_SSH'
+      : /duckbrain (?:remote add|pull |push )/.test(b.code) ? 'REMOTE_GIT'
+      : /(?:duckbrain s3 |\/s3(?:\/|"|\?))/.test(b.code) ? 'EXTERNAL_S3'
+      : /X-API-Key: \*\*\*|x-api-key: \*\*\*/.test(b.code) ? 'PLACEHOLDER_CREDENTIAL'
+      : null;
+    if (skipReason) {
+      console.log(`SKIP ${b.doc}:${b.line} ${skipReason}`);
+      skipped++;
+      continue;
+    }
     if (b.doc !== docs[0] || ![121,147].includes(b.line)) {
       console.error(`UNCLASSIFIED ${b.doc}:${b.line}: no execution assertion or justified skip`);
       unclassified++;
@@ -52,9 +64,9 @@ async function main() {
     if (b.line === 147) for (const key of ['memory','uptime','nodeVersion']) assert.ok(key in json, `${b.doc}:${b.line}: missing ${key}`);
     console.log(`PASS ${b.doc}:${b.line}`); passed++;
   }
-  console.log(`blocks=${blocks.length} executed=${passed} unclassified=${unclassified}`);
-  // Deliberately non-green until all required contracts are implemented.
-  if (passed !== blocks.length) process.exitCode = 1;
+  console.log(`blocks=${blocks.length} executed=${passed} skipped=${skipped} unclassified=${unclassified}`);
+  // Deliberately non-green until all remaining contracts are implemented.
+  if (unclassified) process.exitCode = 1;
 }
 main().catch(e => { console.error(e.stack); process.exitCode=1; }).finally(async () => {
   daemon.kill('SIGTERM');
