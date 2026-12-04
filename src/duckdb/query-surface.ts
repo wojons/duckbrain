@@ -46,6 +46,7 @@ import { Database } from "duckdb";
 import fs from "fs";
 import path from "path";
 import { READ_JSON_COLUMNS, parseDuckDBStruct } from "./queries";
+import { ensureQueryIndex, QueryIndexHandle } from "./query-index";
 import { deepConvertBigInts } from "../utils/serialize";
 
 /** Upper bound on rows returned by one statement (GAP-023 MAX_LIMIT parity). */
@@ -434,6 +435,48 @@ WHERE __rn = 1
   AND (valid_from IS NULL OR try_cast(valid_from AS TIMESTAMP) <= now())`;
 }
 
+/**
+ * PERF-019: build the SAME `memories` view over the query index's parquet
+ * segments instead of the namespace's 259k JSONL files.
+ *
+ * The rows are byte-identical to what read_json_auto yields (same columns
+ * override, same ignore_errors) — only the storage format and the file count
+ * differ — so the dedup window, tombstone exclusion and validity filtering
+ * below are the live view's, unchanged.
+ *
+ * `superseded` marks the case where a source chunk was re-ingested after an
+ * append (or a rewrite): rows carry `__src` (namespace-relative chunk path)
+ * and `__gen` (ingest generation), and only the NEWEST generation of each
+ * chunk may contribute. Without supersession the join is skipped entirely.
+ */
+export function buildNamespaceCacheViewSql(index: QueryIndexHandle): string {
+  const fileList = index.segments
+    .map((f) => `'${f.replace(/'/g, "''")}'`)
+    .join(", ");
+  const source = index.superseded
+    ? `(
+  SELECT s.*
+  FROM read_parquet([${fileList}]) s
+  JOIN (
+    SELECT __src AS __live_src, max(__gen) AS __live_gen
+    FROM read_parquet([${fileList}])
+    GROUP BY __src
+  ) latest
+    ON s.__src = latest.__live_src AND s.__gen = latest.__live_gen
+)`
+    : `read_parquet([${fileList}])`;
+  return `CREATE TEMP VIEW memories AS
+SELECT id, key, domain, timestamp, author, action, embedding_text, content, attributes
+FROM (
+  SELECT cached.*, ROW_NUMBER() OVER (PARTITION BY cached.id ORDER BY try_cast(cached.timestamp AS TIMESTAMP) DESC NULLS LAST) AS __rn
+  FROM ${source} cached
+) sub
+WHERE __rn = 1
+  AND action != 'tombstone'
+  AND (valid_until IS NULL OR try_cast(valid_until AS TIMESTAMP) >= now())
+  AND (valid_from IS NULL OR try_cast(valid_from AS TIMESTAMP) <= now())`;
+}
+
 /** node-duckdb db.exec promisified. */
 function execAsync(db: Database, sql: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -481,9 +524,28 @@ export async function runReadOnlyQuery(
     return { columns: [], rows: [], count: 0, truncated: false };
   }
 
+  // PERF-019: serve the statement from the namespace query index when one is
+  // available and fresh; the live JSONL view stays the fallback for every
+  // failure path (disabled index, contended lock, IO error).
+  let viewSql: string | null = null;
+  try {
+    const index = await ensureQueryIndex(namespacePath, jsonlFiles);
+    if (index && index.segments.length > 0) {
+      viewSql = buildNamespaceCacheViewSql(index);
+    }
+  } catch {
+    viewSql = null;
+  }
+  if (viewSql === null) {
+    if (process.env.DUCKBRAIN_QUERY_CACHE_DEBUG === "1") {
+      console.error("[query-index] falling back to the live JSONL view");
+    }
+    viewSql = buildNamespaceViewSql(jsonlFiles);
+  }
+
   const db = new Database(":memory:");
   try {
-    await execAsync(db, buildNamespaceViewSql(jsonlFiles));
+    await execAsync(db, viewSql);
     const rawRows = await allAsync(db, sql);
     const rows = rawRows.map((row) => {
       const shaped: Record<string, unknown> = { ...row };
