@@ -36,6 +36,19 @@ import {
 /** Safety cap on the candidate pool — mirrors recallTool's MAX_CANDIDATES. */
 export const MAX_KEYWORD_CANDIDATES = 1000;
 
+/**
+ * PERF-018: default fan-out for the all-namespaces keyword union. Each
+ * namespace is an independent sidecar (its own DuckDB connection and FTS
+ * query), so the union is latency-bound on serial I/O; a bounded pool keeps
+ * the box from being flooded while still overlapping the per-namespace work.
+ * `concurrency: 1` is the sequential control and reproduces the pre-change
+ * behavior exactly.
+ */
+export const DEFAULT_ALL_NAMESPACES_CONCURRENCY = 16;
+
+/** Hard ceiling for an explicitly requested fan-out (defensive bound). */
+export const MAX_ALL_NAMESPACES_CONCURRENCY = 64;
+
 export interface KeywordHit {
   id: string;
   key: string;
@@ -114,6 +127,13 @@ export interface KeywordSearchOptions {
   /** RETR-007: restrict the all-namespaces union to these namespace names
    *  (default: every manifest namespace under the namespaces root). */
   namespaces?: string[];
+  /**
+   * PERF-018: bounded fan-out for the all-namespaces keyword union only.
+   * Defaults to DEFAULT_ALL_NAMESPACES_CONCURRENCY (16); `1` is the
+   * sequential control. Values are floored, clamped to
+   * [1, MAX_ALL_NAMESPACES_CONCURRENCY], and capped at the namespace count.
+   */
+  concurrency?: number;
   /** DB-GAP-047: row bound for the read-path auto-build, overriding
    *  DUCKBRAIN_SEARCH_AUTOBUILD_MAX_ROWS / DEFAULT_AUTOBUILD_MAX_ROWS
    *  (single-namespace reads only). */
@@ -547,6 +567,28 @@ export async function keywordSearch(
   return { memories, total };
 }
 
+/** PERF-018: per-namespace outcome slot — consumed in namespace order so
+ *  concurrent completion cannot reorder rows or bookkeeping facets. */
+type NamespaceKeywordOutcome =
+  | { kind: "searched"; rows: IndexRow[] }
+  | { kind: "skipped" }
+  | { kind: "error"; message: string };
+
+function normalizeAllNamespacesConcurrency(
+  requested: number | undefined,
+  namespaceCount: number,
+): number {
+  const raw =
+    requested === undefined || !Number.isFinite(requested)
+      ? DEFAULT_ALL_NAMESPACES_CONCURRENCY
+      : requested;
+  const bounded = Math.min(
+    MAX_ALL_NAMESPACES_CONCURRENCY,
+    Math.max(1, Math.floor(raw)),
+  );
+  return Math.min(bounded, namespaceCount);
+}
+
 /**
  * RETR-007: cross-namespace keyword search (Q-4).
  *
@@ -598,35 +640,78 @@ export async function keywordSearchAllNamespaces(
   // cross-namespace search fleet-wide.
   const namespaceErrors: Array<{ namespace: string; error: string }> = [];
   const rows: IndexRow[] = [];
-  for (const ns of nsNames) {
-    try {
-      rows.push(
-        ...(await collectKeywordCandidates(
+
+  // PERF-018: each namespace is an independent sidecar, so fan the per-
+  // namespace candidate collection out over a bounded pool. Outcomes are
+  // written into a slot indexed by namespace order and consumed in that
+  // order below, so completion order can never reorder rows, searched /
+  // skipped facets, or namespaceErrors. concurrency=1 therefore reproduces
+  // the previous sequential loop exactly.
+  const concurrency = normalizeAllNamespacesConcurrency(
+    opts.concurrency,
+    nsNames.length,
+  );
+  const outcomes: Array<NamespaceKeywordOutcome | undefined> = new Array(
+    nsNames.length,
+  );
+  let nextNamespace = 0;
+  const runWorker = async (): Promise<void> => {
+    for (;;) {
+      const index = nextNamespace++;
+      if (index >= nsNames.length) return;
+      const ns = nsNames[index];
+      try {
+        const collected = await collectKeywordCandidates(
           path.join(namespacesRoot, ns),
           query,
           opts,
-        )),
-      );
-      searched.push(ns);
-    } catch (error) {
-      // A namespace without a rebuilt index is skipped, not fatal —
-      // RETR-007 contract.
-      if (error instanceof SearchIndexMissingError) {
-        skipped.push(ns);
-        continue;
+        );
+        outcomes[index] = { kind: "searched", rows: collected };
+      } catch (error) {
+        // A namespace without a rebuilt index is skipped, not fatal —
+        // RETR-007 contract.
+        if (error instanceof SearchIndexMissingError) {
+          outcomes[index] = { kind: "skipped" };
+          continue;
+        }
+        // DF-1013-04: any other failure (corrupt sidecar — e.g. an empty DB
+        // with no `memories` table from a concurrent-rebuild race, IO error)
+        // is surfaced as a per-namespace facet and the union continues with
+        // the healthy namespaces. The old behavior (rethrow) let ONE broken
+        // sidecar hard-fail every cross-namespace search.
+        const message = error instanceof Error ? error.message : String(error);
+        outcomes[index] = { kind: "error", message };
       }
-      // DF-1013-04: any other failure (corrupt sidecar — e.g. an empty DB
-      // with no `memories` table from a concurrent-rebuild race, IO error)
-      // is surfaced as a per-namespace facet and the union continues with
-      // the healthy namespaces. The old behavior (rethrow) let ONE broken
-      // sidecar hard-fail every cross-namespace search.
-      const message = error instanceof Error ? error.message : String(error);
-      console.warn(
-        `[search] allNamespaces union: namespace '${ns}' failed keyword search ` +
-          `— reported as a namespace error facet, union continues: ${message}`,
-      );
-      namespaceErrors.push({ namespace: ns, error: message });
     }
+  };
+  await Promise.all(
+    Array.from({ length: concurrency }, () => runWorker()),
+  );
+
+  for (let index = 0; index < nsNames.length; index++) {
+    const ns = nsNames[index];
+    const outcome = outcomes[index];
+    if (!outcome) {
+      // Unreachable while every worker settles or rejects; fail loud rather
+      // than silently dropping a namespace from the union bookkeeping.
+      throw new Error(
+        `allNamespaces union: missing outcome for namespace '${ns}'`,
+      );
+    }
+    if (outcome.kind === "searched") {
+      rows.push(...outcome.rows);
+      searched.push(ns);
+      continue;
+    }
+    if (outcome.kind === "skipped") {
+      skipped.push(ns);
+      continue;
+    }
+    console.warn(
+      `[search] allNamespaces union: namespace '${ns}' failed keyword search ` +
+        `— reported as a namespace error facet, union continues: ${outcome.message}`,
+    );
+    namespaceErrors.push({ namespace: ns, error: outcome.message });
   }
 
   if (searched.length === 0) {

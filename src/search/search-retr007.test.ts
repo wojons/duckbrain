@@ -152,6 +152,37 @@ describe("RETR-007: keywordSearchAllNamespaces", () => {
     expect(res.namespacesSkipped).toEqual(["search-retr007-bare"]);
   });
 
+  it("PERF-018: bounded concurrency matches the sequential control exactly", async () => {
+    const sequential = await keywordSearchAllNamespaces(NS_ROOT, "S3", {
+      limit: 10,
+      concurrency: 1,
+    });
+    const boundedDefault = await keywordSearchAllNamespaces(NS_ROOT, "S3", {
+      limit: 10,
+    });
+    const boundedExplicit = await keywordSearchAllNamespaces(NS_ROOT, "S3", {
+      limit: 10,
+      concurrency: 16,
+    });
+
+    // The union contract (rows, ranking, IDs, namespace facets, searched /
+    // skipped bookkeeping) must not depend on completion order or fan-out.
+    expect(boundedDefault).toEqual(sequential);
+    expect(boundedExplicit).toEqual(sequential);
+    expect(boundedExplicit.memories.map((m) => m.id)).toEqual(
+      sequential.memories.map((m) => m.id),
+    );
+    expect(boundedExplicit.memories.map((m) => m.namespace)).toEqual(
+      sequential.memories.map((m) => m.namespace),
+    );
+    expect(boundedExplicit.namespacesSearched).toEqual(
+      sequential.namespacesSearched,
+    );
+    expect(boundedExplicit.namespacesSkipped).toEqual(
+      sequential.namespacesSkipped,
+    );
+  });
+
   it("default single-namespace search is unchanged — no cross-namespace leakage", async () => {
     const res = await keywordSearch(NS_A, "S3", { limit: 10 });
 
