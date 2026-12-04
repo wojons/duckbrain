@@ -1,0 +1,57 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-04-01-10-07",
+  "created_at": "2026-12-04T01:20:00Z",
+  "project": "duckbrain",
+  "workdir": "/home/kara/duckbrain",
+  "base_ref": "origin/main",
+  "base_sha": "aa6bd8f3",
+  "block": "PERF-019",
+  "slots": 6,
+  "wave_budget": 12,
+  "slots_reason": "16 cores, 1-min load 5.86 -> ceil 6 -> min(6, 16-6)=6; block had 2 mutually independent ready rows, so wave size 2 (no further rows from other blocks under one-block-per-tick).",
+  "plan_review": {
+    "reviewer": "fresh COS Hermes, skills coding-hermes-cos,coding-hermes-writing",
+    "ruling": "CHANGES",
+    "corrections": [
+      "PERF-018 scratch paired harness and candidate arm are gone; replace fixed 301/248/53/1647 pins with same-invocation control/candidate equality and a durable committed harness.",
+      "PERF-019 count is stale (944,576 at 52323a78, not 899,713); measure a pre-fix control in the worker's own tree.",
+      "PERF-019 must build and invoke the worktree CLI, never the ambient canonical duckbrain binary; record path/hash; do not commit dist/.",
+      "Add served-seat proof as a dispatch gate; abort on silent model fallback."
+    ],
+    "card": "t_336cb2e9"
+  },
+  "rows": [
+    {
+      "id": "PERF-018",
+      "priority": "P1",
+      "block_anchor": true,
+      "worktree": "/home/kara/worktrees/duckbrain-PERF-018",
+      "branch": "wt/PERF-018",
+      "base_sha": "aa6bd8f3",
+      "seam": ["src/search/query.ts", "scripts/perf/perf018-all-ns-paired.ts", "focused allNamespaces/search tests"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-2026-12-04-01-10-07/brief-PERF-018.txt",
+      "worker_route_actual": "morph-kimik31 @ morph (requested gpt-6.2-astra @ openai-codex refused: no credits)",
+      "outcome": "landed 49d424af, merged ff-only, pushed; paired median 14.125s -> 6.497s (2.174x), 6/6 identical result sets; row complete"
+    },
+    {
+      "id": "PERF-019",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-PERF-019",
+      "branch": "wt/PERF-019",
+      "base_sha": "aa6bd8f3",
+      "seam": ["src/duckdb/query-surface.ts", "query-surface tests", "built CLI evidence"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-2026-12-04-01-10-07/brief-PERF-019.txt",
+      "worker_route_actual": "morph-dsv41flash-1017 @ morph (kimi-for-coding gateway refused; morph-kimik31 hit its per-minute token cap while PERF-018 was running)",
+      "outcome": "in flight at tick report time; slot occupied"
+    }
+  ],
+  "excluded": {
+    "JUDGE-TIER2-001": "deferred owner decision; defect lives in gitreins, not duckbrain",
+    "REST-IDEMPOTENCY-001": "prior wave row with an existing worktree outside this block",
+    "README-19": "different block; board-driven next tick"
+  },
+  "worker_model": "gpt-6.2-astra",
+  "worker_provider": "openai-codex",
+  "worker_route_actual": "authoritative gpt-6.2-astra @ openai-codex refused with no credits at 2026-12-04T01:27Z. PERF-018 ran on morph-kimik31 @ morph and landed. PERF-019 dispatches: morph-kimik31 hit its 24290 uncached-token/min cap (HTTP 429) while PERF-018 was live; kimi-for-coding k3 failed the gateway connection; final route morph-dsv41flash-1017 @ morph bound and ran after PERF-018 freed the budget.",
+  "merge_policy": "serial; rebase on origin/main, verify diff and gates on merged tree, push, verify origin/main..HEAD count 0"
+}
