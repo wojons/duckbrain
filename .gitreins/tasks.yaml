@@ -4265,3 +4265,17 @@ tasks:
   status: complete
   created_at: '2026-12-05T13:52:20.024410+00:00'
   completed_at: '2026-12-05T14:01:34.592512+00:00'
+- id: REST-PK-AMBIGUITY-001
+  title: Refuse ambiguous pk-addressed writes (REST-PK-AMBIGUITY-001)
+  criteria:
+  - "PROOF: a vitest test seeds two rows sharing one pk value through the store layer,\
+    \ then PATCH and DELETE on ?pk=eq.<v> each return HTTP 409 with typed code AMBIGUOUS_PK\
+    \ naming the pk and the matching count, and leave row count and contents unchanged;\
+    \ PROOF: control case \u2014 PATCH/DELETE on a pk with exactly one match still\
+    \ affects exactly that one row; PROOF: grep AMBIGUOUS_PK src/http/routes/tables.ts\
+    \ has >=1 hit; PROOF: docs/api/http-api.md documents the AMBIGUOUS_PK behavior\
+    \ for duplicate legacy pk values; PROOF: npx vitest run src/http/routes/ exits\
+    \ 0 and pnpm tsc --noEmit exits 0; FAILIF: any pk-addressed write path silently\
+    \ mutates more than one row"
+  status: in_progress
+  created_at: '2026-12-05T14:22:16.396012+00:00'

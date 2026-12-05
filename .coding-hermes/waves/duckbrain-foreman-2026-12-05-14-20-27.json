@@ -1,0 +1,23 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-05-14-20-27",
+  "block": "REST-PK-AMBIGUITY-001",
+  "mode": "serial",
+  "serial_reason": "block is a singleton (1 ready row); all other top DRIVE blocks are singletons too, so no >=2 independent rows exist in any one block; wave path requires 2+ independent rows of the SAME block",
+  "base_sha": "8845fa13",
+  "wave_budget": 12,
+  "slots_computed": 12,
+  "nproc": 16,
+  "loadavg": "3.80 5.20 6.02",
+  "workers": [
+    {
+      "row": "REST-PK-AMBIGUITY-001",
+      "worktree": "/home/kara/worktrees/duckbrain-REST-PK-AMBIGUITY-001",
+      "branch": "wt/REST-PK-AMBIGUITY-001",
+      "brief": "/home/kara/.hermes/cache/scratch/brief-REST-PK-AMBIGUITY-001-20261205.md",
+      "model": "morph-kimik31",
+      "provider": "morph"
+    }
+  ],
+  "excluded_rows": [],
+  "created_at": "2026-12-05T19:25:00Z"
+}
