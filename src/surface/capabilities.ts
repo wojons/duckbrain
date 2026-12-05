@@ -219,6 +219,20 @@ export const CAPABILITIES: readonly Capability[] = [
     },
   },
   {
+    id: "fabric.scoped-records",
+    summary: "Scoped durable record creation, revision-checked mutation and recall",
+    http: [
+      "POST /api/fabric/v1/scoped-records",
+      "GET /api/fabric/v1/scoped-records/:id",
+      "PATCH /api/fabric/v1/scoped-records/:id",
+      "DELETE /api/fabric/v1/scoped-records/:id",
+    ],
+    na: {
+      cli: "Scoped record operations are HTTP-only",
+      mcp: "Scoped record operations are HTTP-only",
+    },
+  },
+  {
     // DF-2026-31 read half; DF-2026-37 write verb (least-privilege behind the
     // fabric_binding write grant); DF-2026-38 fail-closed identity on the
     // write leg (explicit project+grade required).

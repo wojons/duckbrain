@@ -59,6 +59,11 @@ import {
 } from "../receipts/fabricReceipt";
 import { resolveNamespacesPath } from "../config";
 
+/** Compare revisions after the caller acquires its cross-process operation lock. */
+export function matchesExpectedRevision(expected_revision: unknown, revision: number): boolean {
+  return Number.isSafeInteger(expected_revision) && expected_revision === revision;
+}
+
 /** Request body fields that route the write but are NOT record content. */
 export const FABRIC_RECORDS_ROUTING_FIELDS = [
   "project_ns",

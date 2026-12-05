@@ -77,6 +77,11 @@ import {
 /** The verb's wire path under the `/api/fabric/v1` prefix. */
 export const FABRIC_RECORDS_WRITE_PATH = "/records";
 
+/** Validate the revision precondition before entering the scoped write path. */
+export function validExpectedRevision(expected_revision: unknown): boolean {
+  return typeof expected_revision === "number" && Number.isSafeInteger(expected_revision) && expected_revision > 0;
+}
+
 export interface FabricRecordsRoutesOptions {
   /** Store root override (defaults to the resolved namespaces root). */
   namespacesPath?: string;
