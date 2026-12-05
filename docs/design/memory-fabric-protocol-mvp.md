@@ -137,6 +137,68 @@ lands in the session's own namespace" is therefore true only as ATTRIBUTION
 tagged records), the changes-stream (subscribe), declared-table reads for mounts/binding. The
 mount-table schema evolves via DuckBrain's declare/evolve review — the plugin never runs DDL.
 
+### Scoped durable record contract
+
+The scoped durable record API is the storage/provenance half of agent-controlled
+add/update/remove; the plugin half is MFP-043. It lives in the same `/api/fabric/v1` family as
+a standalone router (`src/http/routes/fabric-scoped-records.ts` exporting
+`createFabricScopedRecordsRoutes`, mounted by the daemon bootstrap exactly like the DF-2026-36
+guarded-write sibling) and keeps every family law: real `x-api-key` auth (a principal WITHOUT
+the namespace grant or the fabric table grant is refused 403 `FORBIDDEN` and NOTHING
+persists; a missing or invalid key is 401), `X-Fabric-Version: 1`, the flat house error
+envelope `{error, code}`, and a namespace derived ONLY from the request's namespace field —
+never a global table, never a principal-derived default, and unscoped admin credentials are
+refused. The verb is ADDITIVE: the legacy `POST /api/fabric/v1/records` verb and the legacy
+`/api/memories` routes are untouched, and their suites (`fabric-records.test.ts`, the
+memories suite) are the regression fence alongside the contract suite below.
+
+**Wire surface:**
+
+- `POST /api/fabric/v1/scoped-records` — body like the legacy record write:
+  `{namespace (project_ns), id, content, kind, project, sources:[{uri, snapshot_hash}],
+  actor}` plus optional `session`, `effective_at`, `key`, `domain`, and the retention class;
+  `supersedes` identifies the previous revision and is assigned by the server. The retention class
+  is `retention_class` and is metadata, not an enforcement policy. Response 201: `{record_id, namespace, revision: 1, receipt_id,
+  persisted: true}` — `record_id` echoes the supplied id; `receipt_id` names the fabric
+  receipt appended for the write (observation-hash pattern, single global ledger per
+  DF-2026-39).
+- `GET /api/fabric/v1/scoped-records/:id?namespace=<ns>` — recall by record id: 200 with the
+  same `content` and the full provenance (`kind`, `project`, `sources`, `actor`, `session`,
+  `effective_at`, `key`, `domain`, `revision`); 404 `{code: "RECORD_NOT_FOUND"}` for an id
+  that never existed in the namespace; 410 `{code: "RECORD_DELETED"}` for a tombstoned id —
+  deleted is reported SEPARATELY from never-existed, never silently rewritten as a miss.
+- `PATCH /api/fabric/v1/scoped-records/:id?namespace=<ns>` — body `{expected_revision,
+  content}`: optimistic concurrency. The `expected_revision` check lives in BOTH the route
+  and the store (`src/fabric/record-store.ts`): a match writes revision + 1 with a new
+  `receipt_id` and `persisted: true`; a mismatch is 409 `{error, code: "REVISION_CONFLICT"}`
+  and the stored revision and content are left UNCHANGED. Two simultaneous PATCHes carrying
+  the same `expected_revision` produce exactly one winner and one typed conflict (the
+  substrate serializes per-namespace writes).
+- `DELETE /api/fabric/v1/scoped-records/:id?namespace=<ns>` — body `{expected_revision}`:
+  tombstone semantics. A matching revision appends a DELETE receipt (the delete receipt is
+  named by `receipt_id`) and tombstones the row; the record is NEVER physically removed
+  without an explicit owner-policy flag plus receipt — the retention GC (dry-run default) is
+  the only reaper. Subsequent recall answers 410 `RECORD_DELETED`.
+
+**Idempotency key:** substrate bindings scoped to the verb — an identical idempotency key
+with identical content replays the stored FIRST result (same `record_id`, same `receipt_id`,
+same revision; no second version, no second receipt); the same key with changed content is
+refused 409 before any write.
+
+**Size cap:** the family cap (`RECORD_MAX_CANONICAL_BYTES`) is enforced server-side BEFORE
+any write; an oversized payload is refused 400 with a machine-readable `code` and persists
+nothing. Record persistence, receipt append, and idempotency binding are separate writes;
+if a receipt or binding fails after the memory append, the request fails but the record may
+already be durable. This is not an atomic transaction and a retry may encounter an existing
+record or revision conflict; operators must reconcile the receipt ledger.
+
+**Contract tests:** `pnpm exec vitest run src/http/routes/fabric-records.test.ts src/http/routes/fabric-record-contract.test.ts` — the DF-2026-41 suite
+(`fabric-record-contract.test.ts`) exercises the whole surface above over loopback HTTP
+against an ISOLATED test store (fresh tmpdir namespaces root, real `x-api-key` auth
+principals via the apikey auth middleware — never production data, never the live daemon)
+and fences the legacy `/api/memories` contract in the same app. Implementing commit: bound
+at close-out by the foreman for board row DF-2026-41 (ch:trace commit=none:foreman-will-bind).
+
 ## 2. Config — the layer/source model (plugin-side)
 
 **Location: `~/.hermes/memory-fabric/<profile>.yaml`** (git-backed). NOT inside the plugin
