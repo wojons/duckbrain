@@ -69,8 +69,12 @@ import {
   type TableFormat,
 } from "../schema/table-registry.js";
 
-/** DB-SUPA-3 column type → SUPA-6 canonical declared type. */
+/** SUPA-6 names and historical DB-SUPA-3 aliases. */
 const CLI_TYPE_TO_DECLARED: Record<string, DeclaredColumnType> = {
+  string: "string",
+  int64: "int64",
+  float64: "float64",
+  bytes: "bytes",
   varchar: "string",
   integer: "float64",
   bigint: "int64",
@@ -79,6 +83,8 @@ const CLI_TYPE_TO_DECLARED: Record<string, DeclaredColumnType> = {
   timestamp: "timestamp",
   json: "json",
 };
+
+export const DECLARE_COLUMN_TYPES = Object.keys(CLI_TYPE_TO_DECLARED);
 
 /** Namespace/table segments must be URL-safe and filesystem-safe. */
 const NAME_PATTERN = /^[a-z0-9_-]+$/;
@@ -228,10 +234,12 @@ function buildDeclaredColumns(spec: DeclareTableSpec): {
       );
     if (seen.has(name)) fail(`duplicate column '${name}'`);
     seen.add(name);
-    if (!(TABLE_COLUMN_TYPES as readonly string[]).includes(type))
+    if (!DECLARE_COLUMN_TYPES.includes(type))
       fail(
-        `unsupported column type '${type}' for column '${name}' (expected one of ${TABLE_COLUMN_TYPES.join("|")})`,
+        `unsupported column type '${type}' for column '${name}' (expected one of ${DECLARE_COLUMN_TYPES.join("|")})`,
       );
+    if (spec.legacy && !(TABLE_COLUMN_TYPES as readonly string[]).includes(type))
+      fail(`legacy declarations require one of ${TABLE_COLUMN_TYPES.join("|")}; '${type}' requires schema.json`);
     columns.push({
       name,
       type: CLI_TYPE_TO_DECLARED[type]!,

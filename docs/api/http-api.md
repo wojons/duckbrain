@@ -1062,10 +1062,10 @@ duckbrain tables declare <namespace> <table> \
   [--legacy] [--force]
 ```
 
-Column types: `varchar | integer | bigint | double | boolean | timestamp | json`
-(the DB-SUPA-3 storage types; they are mapped to the SUPA-6 canonical
-declared types — `integer` becomes `float64`, which stores JSON numbers
-exactly below 2^53, so the natural `POST {"id": 1}` works).
+Column types: `string|int64|float64|bytes|varchar|integer|bigint|double|boolean|timestamp|json`
+
+SUPA-6 types are `string`, `int64`, `float64`, `boolean`, `timestamp`, `json`, and `bytes`. Legacy aliases map `varchar` to `string`, `bigint` to `int64`, and `integer` and `double` to `float64`. Bytes values use the exact `base64url:<unpadded-url-safe-base64>` representation; padded values are rejected. Legacy-file declarations accept only the historical type names.
+`integer` stores JSON numbers exactly below 2^53, so the natural `POST {"id": 1}` works.
 
 Example — declare and then insert through the REST route:
 

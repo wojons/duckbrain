@@ -43,7 +43,7 @@ import {
   selectTableRows,
   updateTableRows,
 } from "../../tables/operations";
-import { declareTable, TableDeclareError } from "../../tables/declare";
+import { declareTable, TableDeclareError, DECLARE_COLUMN_TYPES } from "../../tables/declare";
 import {
   FABRIC_BINDING_TABLE,
   requireBindingIdentity,
@@ -164,7 +164,7 @@ const TableDeclareInputSchema = z.object({
         type: z
           .string()
           .describe(
-            "Column type: varchar|integer|bigint|double|boolean|timestamp|json",
+            `Column type: ${DECLARE_COLUMN_TYPES.join("|")}`,
           ),
       }),
     )

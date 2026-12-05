@@ -22,19 +22,17 @@
  * DDL coordinator's addColumn/retypeColumn (src/serialization/ddl.ts), the
  * SAME ops the HTTP alter route and the MCP `tables_alter` tool call.
  *
- * Column types on the command line are the DB-SUPA-3 DuckDB-facing names
- * (TABLE_COLUMN_TYPES, reused from src/schema/table-registry.ts — never
- * duplicated here).
+ * Column types on the command line share the declaration core's SUPA-6
+ * vocabulary and DB-SUPA-3 aliases.
  */
 
 import path from "path";
 import { resolveNamespacesPath } from "../config/index.js";
 import {
-  TABLE_COLUMN_TYPES,
   TABLE_FORMATS,
   type TableFormat,
 } from "../schema/table-registry.js";
-import { declareTable, TableDeclareError } from "../tables/declare.js";
+import { declareTable, TableDeclareError, DECLARE_COLUMN_TYPES } from "../tables/declare.js";
 import { auditNamespaceTableKeys } from "../tables/audit.js";
 import { addColumn, retypeColumn, type BackfillPolicy } from "../serialization/ddl.js";
 import { ApiError } from "../http/middleware/errorHandler.js";
@@ -93,6 +91,10 @@ async function runDataVerb(sub: string, argv: string[]): Promise<number> {
 
 /** Example JSON value per CLI type, for the printed curl POST example. */
 const EXAMPLE_VALUE: Record<string, string> = {
+  string: '"a"',
+  int64: '"1"',
+  float64: "1.5",
+  bytes: '"base64url:AAEC"',
   varchar: '"a"',
   integer: "1",
   bigint: '"1"',
@@ -112,7 +114,7 @@ available to agents as the MCP tool \`tables_declare\`.
 
 Options:
   --column <name>=<type>   Declared column (repeatable, at least one).
-                           Types: ${TABLE_COLUMN_TYPES.join("|")}
+                           Types: ${DECLARE_COLUMN_TYPES.join("|")}
                            integer and double persist as declared float64
                            (JSON numbers, safe to +/- 2^53); use bigint for
                            exact 64-bit values, which persist as canonical

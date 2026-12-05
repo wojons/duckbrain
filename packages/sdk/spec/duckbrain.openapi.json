@@ -389,6 +389,19 @@
                   "type": "string"
                 },
                 "type": {
+                  "enum": [
+                    "string",
+                    "int64",
+                    "float64",
+                    "bytes",
+                    "varchar",
+                    "integer",
+                    "bigint",
+                    "double",
+                    "boolean",
+                    "timestamp",
+                    "json"
+                  ],
                   "type": "string"
                 }
               },

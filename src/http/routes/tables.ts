@@ -118,7 +118,6 @@ import {
 import { authorizeTableAccess } from "../../auth/roles";
 import { setDurabilityHeaders } from "../../storage/durability";
 import {
-  TABLE_COLUMN_TYPES,
   TABLE_FORMATS,
   listTables,
   type TableFormat,
@@ -127,6 +126,7 @@ import {
 import {
   declareTable,
   TableDeclareError,
+  DECLARE_COLUMN_TYPES,
   type DeclareTableResult,
   type DeclareTableSpec,
 } from "../../tables/declare";
@@ -371,7 +371,7 @@ export function parseDeclarationBody(
       }
       if (typeof entry.type !== "string") {
         throw badDeclaration(
-          `columns[${index}].type must be a string (one of ${TABLE_COLUMN_TYPES.join("|")})`,
+          `columns[${index}].type must be a string (one of ${DECLARE_COLUMN_TYPES.join("|")})`,
         );
       }
       return { name: entry.name, type: entry.type };
@@ -1461,7 +1461,7 @@ export function generateOpenApi(
                 required: ["name", "type"],
                 properties: {
                   name: { type: "string" },
-                  type: { type: "string" },
+                  type: { type: "string", enum: DECLARE_COLUMN_TYPES },
                 },
               },
             },

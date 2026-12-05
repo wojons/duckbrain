@@ -77,7 +77,7 @@ export interface TableDeclaration {
 }
 
 export interface TableDeclarationRequest {
-  columns: Array<{ name: string; type: string }>;
+  columns: Array<{ name: string; type: "string" | "int64" | "float64" | "bytes" | "varchar" | "integer" | "bigint" | "double" | "boolean" | "timestamp" | "json" }>;
   primary?: string;
   format?: "jsonl-objects" | "jsonl-positional";
   policy?: Record<string, unknown>;
