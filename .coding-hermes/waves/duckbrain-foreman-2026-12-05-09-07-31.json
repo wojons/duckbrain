@@ -2,11 +2,12 @@
   "wave_id": "duckbrain-foreman-2026-12-05-09-07-31",
   "tick_id": "duckbrain-foreman-2026-12-05-09-07-31",
   "created_at": "2026-12-05T14:08:00Z",
-  "finished_at": null,
+  "finished_at": "2026-12-05T16:00:00Z",
   "project": "duckbrain",
   "workdir": "/home/kara/duckbrain",
   "base_ref": "origin/main",
   "base_sha": "04d4d593",
+  "final_main_sha": "a26b7f4e65da3d21a5192fab07d96dc4f3d3b4d8",
   "block": "DB-009",
   "slots": 5,
   "wave_size": 3,
@@ -32,7 +33,12 @@
       "base_sha": "04d4d593",
       "seam": ["session-start hook", "journal hook", "install script", "hook tests"],
       "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-3.md",
-      "outcome": "pending"
+      "outcome": "blocked",
+      "commits": ["3a7b9916", "b0630497"],
+      "rework": "repeat-install test added after tier-2 finding",
+      "blocker": "no live Claude Code binary on the host; hook registration/invocation cannot be proven end-to-end",
+      "verdict_run": "0b707fb0",
+      "verdict": "FAIL (only the environmental live-Claude leg)"
     },
     {
       "id": "DB-8",
@@ -42,7 +48,12 @@
       "base_sha": "04d4d593",
       "seam": ["src/http/routes/memories.ts", "src/mcp/tools/recall.ts", "API compatibility tests"],
       "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-8.md",
-      "outcome": "pending"
+      "outcome": "complete",
+      "commits": ["93718b40", "b2cbbf6e"],
+      "rework": "documented package import corrected from dist/mcp to dist/src/mcp",
+      "verdict_run": "35223888",
+      "verdict": "PASS COMPLETE at a26b7f4e",
+      "task_complete_note": "task complete re-run produced degraded empty-response verdict ba832568; the clean PASS at the same commit is 35223888"
     },
     {
       "id": "DB-009",
@@ -52,13 +63,18 @@
       "base_sha": "04d4d593",
       "seam": ["chunk scan cache", "plain-list total cache", "fixture test"],
       "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-009.md",
-      "outcome": "pending"
+      "outcome": "complete",
+      "commits": ["57a38e2a", "43f42ecc"],
+      "rework": "page cache made content-fresh for excluded chunks after tier-2 finding",
+      "verdict_run": "f61cd1bd",
+      "verdict": "PASS COMPLETE at a26b7f4e",
+      "task_complete_verdict": "2b52d882 PASS"
     }
   ],
   "rows": [
-    {"id": "DB-3", "worktree": "/home/kara/worktrees/duckbrain-DB-3", "branch": "wt/DB-3"},
-    {"id": "DB-8", "worktree": "/home/kara/worktrees/duckbrain-DB-8", "branch": "wt/DB-8"},
-    {"id": "DB-009", "worktree": "/home/kara/worktrees/duckbrain-DB-009", "branch": "wt/DB-009"}
+    {"id": "DB-3", "worktree": "/home/kara/worktrees/duckbrain-DB-3", "branch": "wt/DB-3", "status": "blocked"},
+    {"id": "DB-8", "worktree": "/home/kara/worktrees/duckbrain-DB-8", "branch": "wt/DB-8", "status": "complete"},
+    {"id": "DB-009", "worktree": "/home/kara/worktrees/duckbrain-DB-009", "branch": "wt/DB-009", "status": "complete"}
   ],
   "excluded": {
     "JUDGE-TIER2-001": "row is deferred=true, owner decision; gitreins repo plus owner-gated pipx deploy",
@@ -74,5 +90,7 @@
   },
   "worker_model": "gpt-6.2-astra",
   "worker_provider": "openai-codex",
+  "worker_seat_actual": "morph-dsv41flash-1017 via morph (mandated seat refused for billing; deepseek fallback HTTP 402)",
+  "judge_lane_actual": "cx/gpt-6.1-terra via 9router (z.ai exhausted; kimi-k3.1-pro returned 503)",
   "merge_policy": "serial; worker commits in its worktree only; foreman verifies diff and acceptance, then rebases/merges one at a time with gates on the merged tree, pushes, and verifies 0 unpushed"
 }

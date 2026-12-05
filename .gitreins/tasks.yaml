@@ -4237,8 +4237,9 @@ tasks:
     and the API reference test agrees with the implementation. FAILIF: Exact key still
     returns 400 without a documented parameter error, or recall drops a stdio subprocess
     without retry.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T09:12:30.853712+00:00'
+  completed_at: '2026-12-05T10:52:48.381749+00:00'
 - id: DB-009
   title: Invalidate caches on same-size same-mtime chunk rewrite
   criteria:
@@ -4246,5 +4247,6 @@ tasks:
     and asserts the next plain-list call serves the new content; pnpm test:run exits
     0. FAILIF: The rewrite serves the old cached total or no detector fires, unless
     a written owner decision closes the row with append-only rationale.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T09:12:32.801377+00:00'
+  completed_at: '2026-12-05T10:57:59.453630+00:00'
