@@ -1,0 +1,24 @@
+{
+  "tick": "duckbrain-foreman-2026-12-05-20-18-51",
+  "project": "duckbrain",
+  "block": "DOC-26",
+  "block_state": "53/61 done (86%), 8 ready rows",
+  "mode": "wave",
+  "wave_budget": 12,
+  "slots": 6,
+  "dispatched": 5,
+  "base_sha": "6cdd8d5d",
+  "worker_model": "morph-kimik31",
+  "worker_provider": "morph",
+  "workers": [
+    {"row": "DOC-25", "worktree": "/home/kara/worktrees/duckbrain-DOC-25", "branch": "wt/DOC-25", "brief": "/home/kara/.hermes/cache/scratch/brief-DOC-25-wf2051.txt", "kind": "docs"},
+    {"row": "DOC-26", "worktree": "/home/kara/worktrees/duckbrain-DOC-26", "branch": "wt/DOC-26", "brief": "/home/kara/.hermes/cache/scratch/brief-DOC-26-wf2051.txt", "kind": "docs"},
+    {"row": "S3-PULL-MANIFEST-GUARD-001", "worktree": "/home/kara/worktrees/duckbrain-S3-PULL-MANIFEST-GUARD-001", "branch": "wt/S3-PULL-MANIFEST-GUARD-001", "brief": "/home/kara/.hermes/cache/scratch/brief-S3-PULL-MANIFEST-GUARD-001-wf2051.txt", "kind": "code"},
+    {"row": "S3-READ-AMPLIFICATION-001", "worktree": "/home/kara/worktrees/duckbrain-S3-READ-AMPLIFICATION-001", "branch": "wt/S3-READ-AMPLIFICATION-001", "brief": "/home/kara/.hermes/cache/scratch/brief-S3-READ-AMPLIFICATION-001-wf2051.txt", "kind": "code"},
+    {"row": "S3-ENGINE-INTEGRATION-TEST-001", "worktree": "/home/kara/worktrees/duckbrain-S3-ENGINE-INTEGRATION-TEST-001", "branch": "wt/S3-ENGINE-INTEGRATION-TEST-001", "brief": "/home/kara/.hermes/cache/scratch/brief-S3-ENGINE-INTEGRATION-TEST-001-wf2051.txt", "kind": "tests"}
+  ],
+  "deferred_rows": ["S3-DR-HISTORY-001", "S3-HISTORY-COVERAGE-001", "S3-RESTORE-DRILL-001"],
+  "deferred_reason": "same pull seam (DR-HISTORY vs PULL-MANIFEST-GUARD both edit pullNamespace/walk paths) and same cli.ts status seam (HISTORY-COVERAGE, RESTORE-DRILL) as in-flight wave rows; repopulate after first wave lands",
+  "independence_check": "DOC-25 examples/ only; DOC-26 docs/ + skills/ only; PULL-MANIFEST-GUARD src/s3/manifest.ts + pullNamespace guard region; READ-AMPLIFICATION new compact verb (push-side region of sync.ts + cli.ts verb, pull guard untouched); ENGINE-TEST new test files only. sync.ts is shared between rows 3 and 4 but in disjoint regions (pull guard vs compact verb); serial rebase merges expected clean.",
+  "block_selection_note": "Top 8 DRIVE lines are singleton blocks (would force serial, defeating the wave mandate); DOC-26 is the highest-completion waveable P1 block per block_drive ranking."
+}
