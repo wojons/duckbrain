@@ -4136,3 +4136,29 @@ tasks:
     the test does not fail on base, or dist/ is committed.'
   status: in_progress
   created_at: '2026-12-04T01:25:36.073071+00:00'
+- id: DF-2026-41
+  title: 'Scoped durable memory record API: create, revision-checked update, tombstone,
+    recall and delete receipts'
+  criteria:
+  - 'Prove on the worktree HEAD: docs/design/memory-fabric-protocol-mvp.md contains
+    a ''Scoped durable record contract'' section naming namespace, key, kind, domain,
+    content, sources, actor, session, effective_at, revision, expected_revision, supersedes,
+    retention class, tombstone, idempotency key, record_id and receipt_id, plus the
+    new test command and implementing commit. Prove src/http/routes/fabric-record-contract.test.ts
+    exists and exercises an isolated test store through the real route surface: scoped
+    create returns 201 with record_id, namespace, revision=1, receipt_id, persisted=true;
+    recall returns same content/provenance; no-grant returns 403 and writes nothing;
+    stale expected_revision returns typed conflict with unchanged stored state; two
+    concurrent PATCHes with the same expected_revision yield exactly one winner and
+    one typed conflict; identical idempotency key+content replays while changed content
+    is refused; tombstone DELETE returns a delete receipt and recall distinguishes
+    deleted from never-existed; oversized payload refused before write with a machine-readable
+    code. Prove revision checking in src/http/routes/fabric-records.ts and src/fabric/record-store.ts.
+    Prove pnpm run build:cli exits 0 and pnpm exec vitest run src/http/routes/fabric-records.test.ts
+    src/http/routes/fabric-record-contract.test.ts exits 0, and the legacy /api/memories
+    behavior does not regress. FAILIF any scoped write bypasses namespace/table grants,
+    a stale update mutates content, a delete removes a record without a receipt, the
+    legacy memories suite regresses, or the deliverable is only prose without executable
+    tests.'
+  status: in_progress
+  created_at: '2026-12-05T05:53:29.860103+00:00'
