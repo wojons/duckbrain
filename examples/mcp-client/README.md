@@ -91,7 +91,7 @@ replay the call **once** — but only for a read. DuckBrain ships that policy as
 you want to keep one child alive across many calls):
 
 ```ts
-import { recallOverStdio } from "duckbrain/dist/mcp/stdio-client";
+import { recallOverStdio } from "duckbrain/dist/src/mcp/stdio-client";
 
 const outcome = await recallOverStdio(
   { key: "/projects/myapp/database" },
