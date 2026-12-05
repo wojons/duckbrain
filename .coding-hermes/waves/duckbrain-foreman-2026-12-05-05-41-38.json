@@ -1,0 +1,47 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-05-05-41-38",
+  "created_at": "2026-12-05T10:55:00Z",
+  "project": "duckbrain",
+  "workdir": "/home/kara/duckbrain",
+  "base_ref": "origin/main",
+  "base_sha": "bfb1d5f232cbf72c1b96b675c38388aa2b2c7dba",
+  "block": "DF-2026-41",
+  "slots": 5,
+  "wave_size": 1,
+  "wave_budget": 12,
+  "slots_reason": "16 cores, 1-min load 10.16 -> ceil 11 -> min(6, 16-11)=5. Chosen block DF-2026-41 has only one ready row and no depends_on edges, so this is a serial wave of one under one-block-per-tick.",
+  "plan_review": {
+    "reviewer": "fresh COS Hermes, skills coding-hermes-cos,coding-hermes-writing",
+    "ruling": "plan-unreviewed",
+    "attempts": 2,
+    "error": "Gateway connection failed; no local fallback (both attempts, including parent-session identity stripped)",
+    "time": "2026-12-05T10:52:00Z"
+  },
+  "rows": [
+    {
+      "id": "DF-2026-41",
+      "priority": "P0",
+      "block_anchor": true,
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-41",
+      "branch": "wt/DF-2026-41",
+      "base_sha": "bfb1d5f232cbf72c1b96b675c38388aa2b2c7dba",
+      "seam": [
+        "docs/design/memory-fabric-protocol-mvp.md",
+        "src/http/routes/fabric-record-contract.test.ts",
+        "src/http/routes/fabric-records.ts",
+        "src/fabric/record-store.ts",
+        "src/fabric/* contract modules",
+        "src/http/routes/fabric-records.test.ts (regression fence)"
+      ],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-05-41-38/brief-DF-2026-41.md",
+      "worker_model": "gpt-6.2-astra",
+      "worker_provider": "openai-codex",
+      "worker_route_actual": null,
+      "outcome": "pending dispatch"
+    }
+  ],
+  "excluded": {},
+  "worker_model": "gpt-6.2-astra",
+  "worker_provider": "openai-codex",
+  "merge_policy": "serial; rebase on origin/main, verify diff and gates on merged tree, push, verify origin/main..HEAD count 0"
+}
