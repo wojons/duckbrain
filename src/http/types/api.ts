@@ -157,6 +157,13 @@ export interface UpdateMemoryRequest {
 export interface QueryParams {
   /** Key prefix filter (e.g., /projects/) */
   prefix?: string;
+  /**
+   * DB-8: EXACT key match (e.g., /projects/myapp/database) — every version
+   * of that one key, never a prefix scan. Distinct from `prefix` (which
+   * matches everything that starts with the value) and mutually exclusive
+   * with it.
+   */
+  key?: string;
   /** Maximum results to return */
   limit?: number;
   /** Offset for pagination */

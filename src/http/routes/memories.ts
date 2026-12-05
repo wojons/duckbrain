@@ -203,18 +203,29 @@ function parseOffset(raw: unknown): number {
  * DF-0926-02: the complete query-parameter surface of GET /api/memories.
  *
  * The handler builds its filters from a fixed set of names and used to let
- * anything else pass unread — so a client that sent `?key=` or `?query=`
- * (both taught by examples/http-api/client.js at the time of the dogfood
- * run) got HTTP 200 with the UNFILTERED list and believed its filter had
- * been applied. A silent wrong result is worse than an error: the caller
- * has no signal that the filter was dropped. Every param the route reads
- * is named here, and anything else is refused with 400 VALIDATION_ERROR
- * listing this list, so the same class cannot come back with a new
- * spelling. `docs/api/http-api.md` must advertise exactly this set — the
- * DF-0926-02 test parses both and fails on drift in either direction.
+ * anything else pass unread — so a client that sent `?query=` (taught by
+ * examples/http-api/client.js at the time of the dogfood run) got HTTP 200
+ * with the UNFILTERED list and believed its filter had been applied. A
+ * silent wrong result is worse than an error: the caller has no signal that
+ * the filter was dropped. Every param the route reads is named here, and
+ * anything else is refused with 400 VALIDATION_ERROR listing this list, so
+ * the same class cannot come back with a new spelling.
+ * `docs/api/http-api.md` must advertise exactly this set — the DF-0926-02
+ * test parses both and fails on drift in either direction.
+ *
+ * DB-8: `key` joined the set. It is not a relaxation of the doctrine — the
+ * doctrine is "never silently ignore a filter", and an exact-key filter the
+ * route HONOURS is exactly what a caller asking for one key needs. It stays
+ * distinct from `prefix` (exact vs starts-with) and the two are refused
+ * together, so an exact-key request can never turn into a prefix list (and a
+ * prefix list can never be mistaken for one key).
  */
 const LIST_QUERY_PARAMS = [
   "prefix",
+  // DB-8: EXACT key match — the list route's spelling of the single-key read.
+  // Distinct from `prefix` (exact vs starts-with) and refused in combination
+  // with it, so neither spelling can silently become the other.
+  "key",
   "domain",
   "author",
   "q",
@@ -244,12 +255,12 @@ const LIST_QUERY_PARAM_LIST = [...LIST_QUERY_PARAMS, ATTRIBUTE_PARAM_FORM].join(
 );
 
 /**
- * DF-0926-02: hints for the two undocumented spellings the repo's own HTTP
+ * DF-0926-02: hints for the undocumented spelling the repo's own HTTP
  * example taught. Naming the replacement turns "you sent something I do not
- * understand" into a fixable message.
+ * understand" into a fixable message. (`key` used to live here until DB-8
+ * made it a real parameter — see LIST_QUERY_PARAMS.)
  */
 const LIST_QUERY_PARAM_HINTS: Record<string, string> = {
-  key: "read one exact key with GET /api/memories/key/:key, or filter the list with ?prefix=",
   query: "use ?q= (semantic search) or ?contains= (offline keyword search)",
 };
 
@@ -289,6 +300,73 @@ function rejectUnknownListQueryParams(query: unknown): void {
     .join(", ");
   throw new ValidationError(
     `Unknown query parameter(s): ${offenders}. Valid parameters: ${LIST_QUERY_PARAM_LIST}.`,
+  );
+}
+
+/**
+ * DB-8: parse + normalize the ?key= query parameter — the list route's
+ * spelling of an EXACT single-key read.
+ *
+ * The value is normalized to the same leading-slash form the stored keys and
+ * `GET /api/memories/key/:key` use, so `?key=projects/myapp` and
+ * `?key=/projects/myapp` name the same record. An empty value is REFUSED
+ * rather than treated as "no filter": answering the unfiltered list to a
+ * client that asked for one key is the silent-wrong-result class DF-0926-02
+ * exists to prevent.
+ */
+function parseExactKey(raw: unknown): string | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (typeof raw !== "string") {
+    // A repeated ?key=a&key=b arrives as an array — "which key?" is the
+    // caller's question to answer, not ours to guess.
+    throw new ValidationError(
+      "key must be a single key path (got more than one ?key= value)",
+    );
+  }
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    throw new ValidationError(
+      "key must not be empty — omit ?key= entirely to list memories, or pass an exact key path like ?key=/projects/myapp",
+    );
+  }
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+/**
+ * DB-8: an exact-key read is a different question from the other filters, and
+ * silently combining them is how a caller ends up believing one thing while
+ * the server does another:
+ *
+ *  - `prefix` is the starts-with spelling of "many keys" — combining it with
+ *    an exact `key` would either narrow to one row (so `prefix` did nothing)
+ *    or widen past the key (so `key` did nothing); both are lies;
+ *  - `q` / `contains` RANK a candidate pool, and recallTool gives an exact
+ *    `key` precedence over them, so one of the two would be dropped;
+ *  - `allNamespaces` only means anything with `contains`.
+ *
+ * Each of those is refused with a 400 naming the offending pair, matching the
+ * DF-0926-02 doctrine (never silently drop a filter the caller sent).
+ */
+const EXACT_KEY_CONFLICTS = [
+  "prefix",
+  "q",
+  "contains",
+  "allNamespaces",
+] as const;
+
+function assertExactKeyExclusive(query: Record<string, unknown>): void {
+  const present = EXACT_KEY_CONFLICTS.filter(
+    (name) => query[name] !== undefined,
+  );
+  if (present.length === 0) {
+    return;
+  }
+  const asParams = present.map((name) => `?${name}=`).join(", ");
+  throw new ValidationError(
+    `?key= is an exact-key read and cannot be combined with ${asParams} — ` +
+      `use ?key= alone for one key, or ?prefix= alone to list every key under a prefix`,
   );
 }
 
@@ -371,8 +449,19 @@ router.get(
     // and answered with the unfiltered list.
     rejectUnknownListQueryParams(req.query);
 
+    // DB-8: exact single-key read via the list route. Validated before the
+    // filter object is built so an empty/conflicting request fails as a 400
+    // rather than quietly listing something else.
+    const exactKey = parseExactKey(req.query.key);
+    if (exactKey !== undefined) {
+      assertExactKeyExclusive(req.query);
+    }
+
     const params: QueryParams = {
       prefix: req.query.prefix as string | undefined,
+      // DB-8: exact key match (leading slash normalized) — never a prefix
+      // scan; `prefix` above stays the starts-with spelling.
+      key: exactKey,
       // GAP-023: validated — rejects negative/non-numeric with 400
       // VALIDATION_ERROR, caps at MAX_LIMIT, 0 = valid empty page.
       limit: parseLimit(req.query.limit),
@@ -489,6 +578,10 @@ router.get(
     // Call recallTool with filters
     const result = await recallTool({
       keyPrefix: params.prefix,
+      // DB-8: exact key match. recallTool gives `key` precedence over
+      // keyPrefix/domain and filters it in SQL, so this stays a point lookup
+      // (every version of that one key), never a scan of the keyspace.
+      ...(params.key ? { key: params.key } : {}),
       // Fetch one extra to detect hasMore. limit=0 is an explicit empty page
       // — recallTool short-circuits to a count-only result (GAP-024).
       limit: params.limit! > 0 ? params.limit! + 1 : 0,
@@ -542,6 +635,24 @@ router.get(
     }
 
     const memories = result.memories.map(transformMemory);
+
+    // DB-8: an exact-key request must come back with THAT key and nothing
+    // else. recallTool already filters in SQL, but this is the last gate
+    // between the caller and a "your one key" answer that quietly contains
+    // other keys — a wrong result a caller cannot detect. If any returned row
+    // carries a different key the filter did not take effect (a future
+    // refactor, a stubbed tool, a precedence change), so fail loudly instead
+    // of returning a list the caller will read as exact.
+    if (params.key) {
+      const foreign = memories.filter((m) => m.key !== params.key);
+      if (foreign.length > 0) {
+        throw new ApiError(
+          `Exact-key filter not applied: ?key=${params.key} returned ${foreign.length} row(s) for other keys (first: ${foreign[0].key}). Refusing to return a list as an exact match.`,
+          500,
+          "EXACT_KEY_FILTER_VIOLATION",
+        );
+      }
+    }
 
     // Filter by author if specified
     const filteredMemories = params.author

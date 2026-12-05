@@ -17,6 +17,13 @@
  *  - unknown names are refused, and are never answered with a list;
  *  - every query param the API documentation advertises for this endpoint
  *    is accepted (so the allow-list and docs/api/http-api.md cannot drift).
+ *
+ * DB-8 update: `?key=` is no longer an unknown param — it is a documented
+ * EXACT-key filter, so the arm that used to require a 400 now requires the
+ * exact-match answer instead. The doctrine is unchanged (`?query=` is still
+ * refused, and `?key=` must never answer the unfiltered list); only the
+ * spelling the endpoint honours grew. The exact-match behaviour itself is
+ * pinned in memories-key-query-db8.test.ts.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -128,18 +135,22 @@ describe("DF-0926-02: GET /api/memories rejects undocumented query params", () =
     server.close();
   });
 
-  it("rejects the undocumented ?key= with 400 — never the unfiltered list", async () => {
+  it("honours the documented ?key= exactly — never the unfiltered list (DB-8)", async () => {
     const { status, body } = await httpRequest(
       "GET",
-      "/api/memories?key=%2Fexamples%2Fhttp%2Ftest",
+      "/api/memories?key=%2Fexamples%2Fhttp%2Ftest&namespace=default",
     );
 
-    expect(status).toBe(400);
-    expect(body.code).toBe("VALIDATION_ERROR");
-    expect(body.error).toContain("'key'");
-    // The regression itself: a list body told the client its filter worked.
-    expect(body.items).toBeUndefined();
-    expect(body.memories).toBeUndefined();
+    // DB-8: ?key= is a real parameter now, so the answer is the list envelope
+    // filtered to that ONE key — never a 400, and never the keyspace.
+    expect(status).toBe(200);
+    expect(Array.isArray(body.items)).toBe(true);
+    // The regression itself: every row the client receives carries the key it
+    // asked for.
+    for (const item of body.items) {
+      expect(item.key).toBe("/examples/http/test");
+    }
+    expect(body.total).toBe(body.items.length);
   });
 
   it("rejects the undocumented ?query= with 400 and points at ?q= / ?contains=", async () => {
@@ -183,6 +194,7 @@ describe("DF-0926-02: GET /api/memories rejects undocumented query params", () =
     // Guard against a vacuous parse: the documented core params must be there.
     for (const name of [
       "prefix",
+      "key",
       "domain",
       "q",
       "contains",

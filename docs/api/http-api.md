@@ -380,7 +380,8 @@ Query memories with filters.
 
 | Query Param | Default | Description |
 |-------------|---------|-------------|
-| `prefix` | — | Key prefix filter (e.g., `/projects/`) |
+| `prefix` | — | Key prefix filter (e.g., `/projects/`) — starts-with match over many keys |
+| `key` | — | DB-8: **exact** key match (e.g., `/projects/myapp/database`) — every live version of that ONE key, returned in the normal list envelope. A leading slash is added when absent, so `?key=projects/myapp` and `?key=/projects/myapp` are the same request. Not a prefix scan: `/projects/myapp/database/child` and `/projects/myapp/database2` do NOT match. Mutually exclusive with `prefix`, `q`, `contains`, `allNamespaces` (400 `VALIDATION_ERROR`, see below); a key with no stored version is an empty page (`items: []`, `total: 0`), not an error |
 | `domain` | — | Domain filter |
 | `author` | — | Author email filter |
 | `q` | — | Text search query |
@@ -407,7 +408,21 @@ Query memories with filters.
 | `namespace` | `default` | Namespace to query |
 | `debug` | — | DF-1013-03: opt-in diagnostics. `?debug=search` (the only accepted value, and only together with `q=`) appends a `searchDebug` object to the response — see the note below. Any other value, or `debug=search` without `q=`, is a 400 `VALIDATION_ERROR` |
 
-> **Note — unknown query parameters (DF-0926-02):** this endpoint accepts exactly the parameters in the table above (`attr.<name>` as a repeatable prefix). Any OTHER query parameter is refused with **400 `VALIDATION_ERROR`** whose message names the offending parameter and lists the valid ones — it is never silently ignored. In particular `?key=` and `?query=` are not parameters of this endpoint: `?key=…` returns a 400 pointing at `GET /api/memories/key/:key` (or `?prefix=` to filter the list), and `?query=…` returns a 400 pointing at `?q=` / `?contains=`. Before the fix these two were accepted and dropped, so a client that believed it had recalled one key — or run one search — received HTTP 200 with the unfiltered list.
+> **Note — unknown query parameters (DF-0926-02):** this endpoint accepts exactly the parameters in the table above (`attr.<name>` as a repeatable prefix). Any OTHER query parameter is refused with **400 `VALIDATION_ERROR`** whose message names the offending parameter and lists the valid ones — it is never silently ignored. `?query=…` returns a 400 pointing at `?q=` / `?contains=`. (`?key=…` returned the same 400 until DB-8; it is now a real, documented parameter — see the note below.) Before the fix both spellings were accepted and dropped, so a client that believed it had recalled one key — or run one search — received HTTP 200 with the unfiltered list.
+
+> **Note — exact key reads (DB-8):** `GET /api/memories?key=<path>` is the list-shaped spelling of a single-key read, for clients that want the paging envelope (and every version) instead of one object from `GET /api/memories/key/:key`. It matches the key **exactly** — `key = '<path>'`, never a `LIKE '<path>%'` scan — so a sibling key that merely shares the prefix is not in the answer. Three guarantees make that auditable rather than aspirational:
+>
+> - `?key=` and `?prefix=` are refused **together** (400 `VALIDATION_ERROR` naming both): one of the two would have to be dropped, and a dropped filter that still answers 200 is the defect this endpoint already paid for once.
+> - `?key=` with `q`, `contains`, or `allNamespaces` is refused for the same reason — those params rank or span a candidate pool, and an exact key already selects the rows.
+> - The handler re-checks the returned rows' `key` before responding; if any row carries a different key the request fails with **500 `EXACT_KEY_FILTER_VIOLATION`** instead of returning a list a client would read as exact.
+>
+> ```bash
+> # one key, list envelope (every live version of that key)
+> curl "http://localhost:3000/api/memories?key=/projects/myapp/database&namespace=default"
+>
+> # the same read via the single-object route (latest non-tombstoned version)
+> curl "http://localhost:3000/api/memories/key/projects/myapp/database?namespace=default"
+> ```
 
 > **Note — semantic search (`?q=`) and embeddings (DB-GAP-036):** `?q=` needs a reachable embedding provider at query time (LM Studio / Ollama with a loaded embedding model, or `DUCKBRAIN_EMBEDDING_API_KEY` for the `openai` provider). When no provider can embed, the endpoint returns **503 `EMBEDDINGS_UNAVAILABLE`** with an explicit message telling you to start an embedding provider or run `duckbrain embeddings rebuild` — never a silent unfiltered list. Keyword search (`?contains=`) works offline; its per-namespace index is refreshed automatically when it is missing or older than the newest write (bounded and single-flight — `DUCKBRAIN_SEARCH_AUTOBUILD_MAX_ROWS`, default 5000 source rows), with `duckbrain search-index rebuild` as the escape hatch for namespaces over that bound. Check `GET /health` — its `embedding` block reports provider health.
 
@@ -490,6 +505,10 @@ curl "http://localhost:3000/api/memories?domain=concept&limit=10"
 #### `GET /api/memories/key/:key`
 
 Get the latest memory by key path. Returns 404 if the key does not exist.
+
+> **DB-8:** to read one key with the list envelope instead of a single object
+> (paging, every version, `total`/`hasMore`), use `GET /api/memories?key=<path>`
+> — see the exact-key note under `GET /api/memories` above.
 
 | Query Param | Default | Description |
 |-------------|---------|-------------|

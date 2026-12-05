@@ -77,6 +77,51 @@ Once configured, DuckBrain provides these tools to Claude:
 
 **Claude:** Uses `list_keys` to discover available memory keys, then `recall` to retrieve them.
 
+## When the stdio subprocess dies (DB-8)
+
+An MCP stdio server is a child process owned by the client that spawned it, and
+the MCP SDK's `StdioClientTransport` has no reconnect: if that child dies (crash,
+OOM kill, daemon restart, a shell that reaps it), **every** later `tools/call` on
+the same client fails — the session never recovers on its own. Nothing is wrong
+with your config or with DuckBrain's data; the transport is simply gone.
+
+The recovery is one call: tear the session down, spawn a fresh subprocess, and
+replay the call **once** — but only for a read. DuckBrain ships that policy as
+`recallOverStdio` in `src/mcp/stdio-client.ts` (also usable as a session, when
+you want to keep one child alive across many calls):
+
+```ts
+import { recallOverStdio } from "duckbrain/dist/mcp/stdio-client";
+
+const outcome = await recallOverStdio(
+  { key: "/projects/myapp/database" },
+  { env: { DUCKBRAIN_NAMESPACE: "claude" }, budgetMs: 45_000 },
+);
+
+outcome.result;   // the recall payload
+outcome.retries;  // 0 = first attempt worked, 1 = a fresh subprocess answered
+outcome.pid;      // the subprocess that actually produced the answer
+```
+
+Rules the client enforces, so you do not have to rediscover them:
+
+- **Reads are replayed once, writes never.** A replay is limited to an allowlist
+  of idempotent tools (`recall`, `list_keys`, `search`, `table_select`, ...).
+  A `remember`/`update`/`forget`/table mutation that hits a dead child raises an
+  error with `retries: 0` — it may already have been applied, and a silent
+  replay would be a duplicate write.
+- **One retry, never a loop.** A second failure surfaces as
+  `StdioCallError` (`MCP_STDIO_DROPPED`), naming both attempts.
+- **Bounded by your budget.** `budgetMs` covers connect + call + reconnect +
+  retry; a retry that cannot finish before the deadline is not attempted
+  (`MCP_STDIO_BUDGET_EXCEEDED`).
+- **The retry is announced**, one line on stderr, so a lane log shows the drop
+  and the replay instead of a mysterious slow call.
+
+If you would rather not handle any of this, run the HTTP server
+(`duckbrain http`) and use the streamable-HTTP MCP endpoint — the transport then
+belongs to the daemon and outlives your process.
+
 ## Testing
 
 Test the MCP connection:
