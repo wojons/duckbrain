@@ -169,7 +169,8 @@ export interface MemoryQueryFilters {
  * its per-file stats" composition); NO content verdict is ever derived from
  * them, because an append changes neither the directory mtime nor the name —
  * content freshness remains the exclusive job of corruption.ts's per-file
- * (size, mtimeMs) invalidation.
+ * stat-identity invalidation (size, mtimeMs, ctimeMs, ino — DB-009), which
+ * is why these stat-only entries carry no content fingerprint.
  */
 interface ListingCacheEntry {
   /** Directory mtime captured BEFORE the readdir (see soundness note above). */
@@ -266,10 +267,19 @@ export function collectJsonlFiles(partitionPaths: string[]): string[] {
           path: full,
           size: st.size,
           mtimeMs: st.mtimeMs,
+          ctimeMs: st.ctimeMs,
+          ino: st.ino,
           present: true,
         });
       } catch {
-        fileStats.push({ path: full, size: 0, mtimeMs: 0, present: false });
+        fileStats.push({
+          path: full,
+          size: 0,
+          mtimeMs: 0,
+          ctimeMs: 0,
+          ino: 0,
+          present: false,
+        });
       }
     }
 
@@ -1129,14 +1139,17 @@ async function runBoundedRead(
  * ids living in excluded segments are invisible to it — so when a proved
  * slice serves the PAGE, the total still comes from a full-corpus
  * countLiveDeduped scan. To keep that exactness affordable, the result is
- * cached under a digest of the CURRENT per-file stats the corruption audit
- * just observed (path + size + mtimeMs of every chunk) plus the query's
- * now-INDEPENDENT semantics, with the validity view handled by its own
- * exactness anchor: any append/delete/create changes some chunk's
- * (size, mtimeMs) or the file set, which changes the digest and forces a
- * recompute. This is the same freshness signal corruption.ts itself caches
- * content verdicts under — a directory-mtime key is explicitly NOT used
- * (an append does not change the directory mtime).
+ * cached under a digest of the CURRENT per-file identity the corruption audit
+ * just observed (path + size + mtimeMs + ctimeMs + ino + bounded content
+ * fingerprint of every chunk) plus the query's now-INDEPENDENT semantics,
+ * with the validity view handled by its own exactness anchor: any
+ * append/delete/create/rewrite changes some chunk's identity or the file
+ * set, which changes the digest and forces a recompute. This is the same
+ * freshness signal corruption.ts itself caches content verdicts under — a
+ * directory-mtime key is explicitly NOT used (an append does not change the
+ * directory mtime), and (DB-009) neither is a bare (size, mtimeMs) pair: an
+ * in-place rewrite with a restored mtime keeps both and used to serve the
+ * old total indefinitely.
  *
  * WHY THE KEY CANNOT DIGEST THE WHOLE WHERE CLAUSE: the recall surface sets
  * `now` on every request (RETR-011), and the validity clause embeds it — a
@@ -1195,9 +1208,14 @@ function totalCacheKey(
   hash.update("\u0000");
   hash.update(hasValidityView ? "view:current" : "view:none");
   hash.update("\u0000");
+  // DB-009: the per-file identity is the FULL stat identity plus the bounded
+  // content fingerprint, not (size, mtimeMs). An in-place rewrite that keeps
+  // both of those (same byte count + `touch -r`) still moves ctimeMs/ino, and
+  // the digest records the sampled bytes — so this key changes and the stale
+  // total can never be served for rewritten content.
   for (const stat of fileStats) {
     hash.update(
-      `${stat.present ? "1" : "0"}:${stat.size}:${stat.mtimeMs}:${stat.path}\n`,
+      `${stat.present ? "1" : "0"}:${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}:${stat.sampleDigest ?? "-"}:${stat.path}\n`,
     );
   }
   return hash.digest("hex");
@@ -1546,9 +1564,11 @@ export async function queryMemoriesWithTotal(
   }
 
   // QA-DUCKBRAIN-022: the total must not silently omit skipped rows.
-  // PERF-DUCKBRAIN-003: the audit's per-file stats are also the CURRENT
-  // (size, mtimeMs) of every chunk — the freshness oracle the bounded
-  // plain-list path uses for its slice proof and its cached total.
+  // PERF-DUCKBRAIN-003: the audit's per-file identity is also the CURRENT
+  // stat of every chunk — the freshness oracle the bounded plain-list path
+  // uses for its slice proof and its cached total. DB-009: that identity
+  // carries ctime/inode plus a bounded content fingerprint, so an in-place
+  // rewrite that preserves size and mtime still invalidates both caches.
   const audit = auditServingChunks(jsonlFiles);
   const fileStats = audit.fileStats ?? [];
 

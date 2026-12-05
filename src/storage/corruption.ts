@@ -39,6 +39,12 @@ export interface CorruptionReport {
 interface ScanCacheEntry {
   size: number;
   mtimeMs: number;
+  /** DB-009: inode change time — moves on any write even if mtime is restored. */
+  ctimeMs: number;
+  /** DB-009: inode number — moves on atomic-replace (rename) rotation. */
+  ino: number;
+  /** DB-009: bounded content fingerprint of the bytes this scan read. */
+  sampleDigest: string;
   files: MalformedFile[];
 }
 
@@ -46,10 +52,18 @@ interface ScanCacheEntry {
  * PERF-DUCKBRAIN-003: the CURRENT per-file stat a scan pass observed.
  *
  * The serving read path needs one thing from the audit beyond the corruption
- * report: the exact (size, mtimeMs) every chunk had DURING this request —
- * the same signal the (size, mtimeMs) invalidation below uses to detect an
- * appended chunk. Consumers must treat these as the freshness oracle of THIS
- * pass, never as a reusable cache key computed anywhere else.
+ * report: the exact identity every chunk had DURING this request — the same
+ * signal the cache invalidation below uses to detect a changed chunk.
+ * Consumers must treat these as the freshness oracle of THIS pass, never as
+ * a reusable cache key computed anywhere else.
+ *
+ * DB-009: the identity is NOT just (size, mtimeMs). A writer that rewrites a
+ * chunk in place and restores its mtime (`touch -r`, `utimes`) keeps both
+ * values byte-for-byte, which used to leave this module's verdict AND the
+ * serving path's total cache keyed on a state that no longer described the
+ * file. `ctimeMs` closes that hole exactly (see ChunkFileStat.ctimeMs) and
+ * `ino` covers atomic-replace rotation; `sampleDigest` adds a bounded
+ * content-level fingerprint.
  */
 export interface ChunkFileStat {
   path: string;
@@ -57,6 +71,30 @@ export interface ChunkFileStat {
   size: number;
   /** stat mtimeMs; 0 when the file is absent. */
   mtimeMs: number;
+  /**
+   * DB-009: stat ctimeMs — the inode CHANGE time. No userspace API can set
+   * it: `utimes`/`utimensat` restore atime/mtime and are themselves a
+   * metadata write, so the kernel stamps a fresh ctime. An in-place rewrite
+   * that preserves size and mtime therefore still moves this value, which
+   * makes it the exactness anchor of the rewrite tripwire. 0 when absent.
+   */
+  ctimeMs: number;
+  /** DB-009: stat inode number; changes on atomic-replace (rename) rotation. 0 when absent. */
+  ino: number;
+  /**
+   * DB-009: bounded content fingerprint of the bytes this scan actually read
+   * (whole content for a chunk of at most 2 * SAMPLE_BYTES, else a bounded
+   * head+tail sample — see sampleDigestOf). It costs nothing extra: the scan
+   * only computes it on a cache MISS, where it has already read the chunk.
+   *
+   * HONEST BOUND: a stat-identical cache HIT does not re-read bytes, so this
+   * digest is NOT consulted on that path — ctimeMs/ino are the exactness
+   * anchor there. The digest strengthens the total-cache key (it is content-
+   * derived, not stat-derived) and is the detector signal a rewrite test can
+   * observe. Absent on stat-only producers (the directory-listing cache),
+   * which are informational and never key a content verdict.
+   */
+  sampleDigest?: string;
   /** false when statSync failed (chunk deleted between listing and scan). */
   present: boolean;
 }
@@ -67,38 +105,141 @@ export interface DetailedScanResult {
   fileStats: ChunkFileStat[];
 }
 
-/** Cache keyed by absolute path; invalidated by (size, mtimeMs). */
+/**
+ * Cache keyed by absolute path, invalidated by the full stat identity
+ * (size, mtimeMs, ctimeMs, ino) — see ChunkFileStat for why ctime/ino are
+ * load-bearing.
+ */
 const scanCache = new Map<string, ScanCacheEntry>();
 /**
  * PERF-017: must sit ABOVE the largest served corpus (fleet-quality alone
  * serves ~29k chunk paths per request) or mid-pass eviction drops warm
  * entries and every list request re-parses every chunk. Worst-case memory
  * at this cap: ~277 B/entry measured (coding-hermes fixture) → ~66 MB.
+ * DB-009 grows each entry by two numbers (size/mtime/ctime/ino are the same
+ * kind of value) plus a 16-char digest string: ~50-60 B/entry including the
+ * string header, i.e. an ESTIMATED ~13-15 MB more at the cap (~80 MB total).
+ * Same order as the baseline — the cap, not the per-entry cost, is the bound.
  */
 const MAX_CACHE_ENTRIES = 250_000;
+
+/**
+ * DB-009: bytes fingerprinted from EACH end of a chunk. A chunk of at most
+ * 2 * SAMPLE_BYTES is fingerprinted in full; a larger one by head+tail.
+ * The sample is what makes the fingerprint affordable — it never costs a
+ * read of its own (the scan has the whole content in memory on a miss).
+ */
+const SAMPLE_BYTES = 4096;
+
+/**
+ * DB-009 test/CLI seam: what the scan cache did since the last reset.
+ *
+ * `identityChanges` is the rewrite DETECTOR: it counts files whose cached
+ * entry existed but whose (size, mtimeMs, ctimeMs, ino) identity had moved —
+ * i.e. exactly the class an in-place rewrite with a restored mtime lands in.
+ * `sampleDigestChanges` is the content-level confirmation (the sampled bytes
+ * also differ). `contentReads` proves the re-read actually happened.
+ */
+const scanMetrics = {
+  statChecks: 0,
+  cacheHits: 0,
+  /** No entry at all for this path (first sighting, or evicted). */
+  cacheMisses: 0,
+  /** Entry existed, identity moved → mandatory re-read. */
+  identityChanges: 0,
+  /** Subset of identityChanges where the sampled bytes also differ. */
+  sampleDigestChanges: 0,
+  /** Successful read+parse of a cache-missing chunk. */
+  contentReads: 0,
+  /** stat ok but readFileSync failed (permission/vanished). */
+  unreadable: 0,
+};
+
+export type CorruptionScanMetrics = typeof scanMetrics;
+
+/** Reset (test isolation) or read the scan-cache counters. */
+export function __corruptionScanForTests(
+  action: "reset" | "peek",
+): CorruptionScanMetrics {
+  if (action === "reset") {
+    for (const key of Object.keys(scanMetrics) as (keyof CorruptionScanMetrics)[]) {
+      scanMetrics[key] = 0;
+    }
+  }
+  return { ...scanMetrics };
+}
 
 /** Files we already warned about, keyed by path+line+count. */
 const warned = new Set<string>();
 
 /**
+ * DB-009: bounded, dependency-free content fingerprint (two independent
+ * 32-bit FNV-1a lanes → 64 bits, no `crypto` import — this module stays a
+ * leaf).
+ *
+ * Collision bound: for a rewrite that lands inside the sampled window the
+ * digest agrees with probability ~2^-64 per attempt (non-adversarial; it is
+ * a freshness tripwire, not a MAC). An edit OUTSIDE the window is invisible
+ * here — which is why the digest is never the sole guard: the stat identity
+ * (ctime/inode) is exact and costs nothing, and this only has to catch the
+ * residual same-identity case on the paths that already re-read.
+ */
+function sampleDigestOf(content: string): string {
+  const sample =
+    content.length <= SAMPLE_BYTES * 2
+      ? content
+      : `${content.slice(0, SAMPLE_BYTES)}\u0000${content.slice(-SAMPLE_BYTES)}`;
+  let lane1 = 0x811c9dc5 | 0;
+  let lane2 = 0x27d4eb2f | 0;
+  for (let i = 0; i < sample.length; i += 1) {
+    const code = sample.charCodeAt(i);
+    lane1 = Math.imul(lane1 ^ code, 0x01000193);
+    lane2 = Math.imul(lane2 ^ code, 0x5bd1e995);
+  }
+  return `${(lane1 >>> 0).toString(16).padStart(8, "0")}${(lane2 >>> 0)
+    .toString(16)
+    .padStart(8, "0")}`;
+}
+
+/**
+ * DB-009: does the cached entry still describe this file?
+ *
+ * ctimeMs/ino are the exactness anchor for an in-place rewrite: `touch -r`
+ * restores mtime but the utimes call itself stamps a fresh ctime, and an
+ * atomic replace changes the inode. Both are free — statSync already
+ * returned them.
+ */
+function sameStatIdentity(cached: ScanCacheEntry, stat: fs.Stats): boolean {
+  return (
+    cached.size === stat.size &&
+    cached.mtimeMs === stat.mtimeMs &&
+    cached.ctimeMs === stat.ctimeMs &&
+    cached.ino === stat.ino
+  );
+}
+
+/**
  * Scan chunk files for malformed (unparseable) lines.
  *
  * Blank lines are not records and are never counted. Results are cached per
- * (path, size, mtimeMs) so a hot read does not re-parse unchanged chunks.
+ * full stat identity (path, size, mtimeMs, ctimeMs, ino) so a hot read does
+ * not re-parse unchanged chunks.
  */
 export function scanMalformedLines(files: string[]): CorruptionReport {
   return scanMalformedLinesDetailed(files).report;
 }
 
 /**
- * PERF-DUCKBRAIN-003: scanMalformedLines plus the per-file stats observed.
+ * PERF-DUCKBRAIN-003: scanMalformedLines plus the per-file identity observed.
  *
- * IDENTICAL scan and cache behavior (same statSync → (size, mtimeMs) cache
- * check → read → parse chain, byte-for-byte); the only addition is that the
- * stat every scanFile already took is REPORTED instead of discarded, so the
- * serving read path can key a content-derived total cache on the same
- * freshness signal the corruption verdict uses. No caching decision in this
- * module changes.
+ * The scan and cache behavior are the same statSync → identity check → read →
+ * parse chain as scanMalformedLines; the addition is that the stat every
+ * scanFile already took is REPORTED instead of discarded, so the serving read
+ * path can key a content-derived total cache on the same freshness signal the
+ * corruption verdict uses. The one DB-009 change to that chain is the identity
+ * itself (ctime/inode + bounded content digest — see ChunkFileStat), which
+ * makes an in-place rewrite with a restored mtime a cache MISS instead of a
+ * silent stale hit.
  */
 export function scanMalformedLinesDetailed(files: string[]): DetailedScanResult {
   const found: MalformedFile[] = [];
@@ -126,28 +267,56 @@ function scanFileWithStat(filePath: string): {
   let stat: fs.Stats;
   try {
     stat = fs.statSync(abs);
+    scanMetrics.statChecks += 1;
   } catch {
     // A missing chunk is not corruption — it is simply absent.
-    return { files: [], stat: { path: abs, size: 0, mtimeMs: 0, present: false } };
-  }
-
-  const cached = scanCache.get(abs);
-  if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
     return {
-      files: cached.files,
-      stat: { path: abs, size: stat.size, mtimeMs: stat.mtimeMs, present: true },
+      files: [],
+      stat: { path: abs, size: 0, mtimeMs: 0, ctimeMs: 0, ino: 0, present: false },
     };
   }
+
+  // DB-009: stat BEFORE the read, exactly as before — a chunk that grows
+  // between these two calls is cached under the pre-growth identity, so the
+  // next scan sees a different identity and re-parses. Conservative by
+  // construction, which is the only safe direction for a freshness cache.
+  const cached = scanCache.get(abs);
+  if (cached && sameStatIdentity(cached, stat)) {
+    scanMetrics.cacheHits += 1;
+    return {
+      files: cached.files,
+      stat: {
+        path: abs,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        ctimeMs: stat.ctimeMs,
+        ino: stat.ino,
+        sampleDigest: cached.sampleDigest,
+        present: true,
+      },
+    };
+  }
+  if (cached) scanMetrics.identityChanges += 1;
+  else scanMetrics.cacheMisses += 1;
 
   let content: string;
   try {
     content = fs.readFileSync(abs, "utf-8");
   } catch {
+    scanMetrics.unreadable += 1;
     return {
       files: [],
-      stat: { path: abs, size: stat.size, mtimeMs: stat.mtimeMs, present: true },
+      stat: {
+        path: abs,
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        ctimeMs: stat.ctimeMs,
+        ino: stat.ino,
+        present: true,
+      },
     };
   }
+  scanMetrics.contentReads += 1;
 
   const lines = content.split("\n");
   let skipped = 0;
@@ -167,6 +336,12 @@ function scanFileWithStat(filePath: string): {
   const files: MalformedFile[] =
     skipped > 0 ? [{ path: abs, line: firstLine, skipped }] : [];
 
+  // DB-009: free content fingerprint — the bytes are already in memory.
+  const sampleDigest = sampleDigestOf(content);
+  if (cached && cached.sampleDigest !== sampleDigest) {
+    scanMetrics.sampleDigestChanges += 1;
+  }
+
   // PERF-017: bounded oldest-entry eviction (Map iterates insertion order).
   // The old whole-map clear dropped every OTHER namespace's warm entries the
   // moment one namespace crossed the cap, so a long-lived daemon re-parsed
@@ -175,10 +350,25 @@ function scanFileWithStat(filePath: string): {
     const oldest = scanCache.keys().next().value;
     if (oldest !== undefined) scanCache.delete(oldest);
   }
-  scanCache.set(abs, { size: stat.size, mtimeMs: stat.mtimeMs, files });
+  scanCache.set(abs, {
+    size: stat.size,
+    mtimeMs: stat.mtimeMs,
+    ctimeMs: stat.ctimeMs,
+    ino: stat.ino,
+    sampleDigest,
+    files,
+  });
   return {
     files,
-    stat: { path: abs, size: stat.size, mtimeMs: stat.mtimeMs, present: true },
+    stat: {
+      path: abs,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      ctimeMs: stat.ctimeMs,
+      ino: stat.ino,
+      sampleDigest,
+      present: true,
+    },
   };
 }
 
@@ -268,4 +458,7 @@ export function describeCorruption(report: CorruptionReport): string {
 export function resetCorruptionCache(): void {
   scanCache.clear();
   warned.clear();
+  // DB-009: counters describe the cache's behavior since the last reset, so a
+  // cache reset resets them too.
+  __corruptionScanForTests("reset");
 }
