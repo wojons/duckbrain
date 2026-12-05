@@ -277,7 +277,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1485": {
+  "docs/api/http-api.md:1510": {
     "mode": "execute",
     "claim": "`Idempotency-Key` on table writes: the first POST answers 201 and inserts one row; an identical replay with the same key answers 201 with the same body and writes nothing; reusing the key with a different body is refused with 409 IDEMPOTENCY_CONFLICT.",
     "checks": {
@@ -291,7 +291,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1547": {
+  "docs/api/http-api.md:1572": {
     "mode": "execute",
     "claim": "`GET /api/ns/:ns/openapi.json` answers a generated OpenAPI 3.1 document.",
     "checks": {
@@ -302,7 +302,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1585": {
+  "docs/api/http-api.md:1610": {
     "mode": "execute",
     "claim": "`POST /api/ns/:ns/query` runs the read-only SELECT and answers the `{namespace, columns, rows}` shape.",
     "checks": {
@@ -314,7 +314,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1655": {
+  "docs/api/http-api.md:1680": {
     "mode": "execute",
     "claim": "`GET /api/ns/:ns/changes` answers 200 `text/event-stream` whose first frame is `duckbrain.ready.v1` (bounded with --max-time).",
     "checks": {
@@ -331,7 +331,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1662": {
+  "docs/api/http-api.md:1687": {
     "mode": "execute",
     "claim": "The `?tables=`/`?ops=` subscription grammar is accepted and the stream opens `duckbrain.ready.v1` (bounded with --max-time).",
     "checks": {
@@ -348,7 +348,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1721": {
+  "docs/api/http-api.md:1746": {
     "mode": "execute",
     "claim": "Both resume forms (query param and Last-Event-ID) reject a non-canonical cursor with 400 `INVALID_CURSOR`.",
     "checks": {
@@ -361,22 +361,22 @@
       ]
     }
   },
-  "docs/api/http-api.md:1804": {
+  "docs/api/http-api.md:1829": {
     "mode": "skip",
     "reason": "INTERACTIVE_TTY",
     "claim": "Two-terminal subscribe-then-resume walkthrough: terminal 1 pipes an endless stream into tee and terminal 2 greps the persisted id out of that log. It is an interactive multi-terminal workflow whose cursor placeholder cannot be produced by a bounded single run."
   },
-  "docs/api/http-api.md:1951": {
+  "docs/api/http-api.md:1976": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`GET /api/ns/:ns/s3` reports object-store state (remote listing, drift, last push) and needs a configured bucket and credentials."
   },
-  "docs/api/http-api.md:1978": {
+  "docs/api/http-api.md:2003": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`POST /api/ns/:ns/s3/sync` runs a real object-store push through the S3 engine and needs a configured bucket and credentials."
   },
-  "docs/api/http-api.md:2066": {
+  "docs/api/http-api.md:2091": {
     "mode": "execute",
     "claim": "`GET /api/compaction/stats` answers 200 with the success envelope and a stats block.",
     "checks": {
@@ -387,7 +387,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:2119": {
+  "docs/api/http-api.md:2144": {
     "mode": "execute",
     "claim": "`POST /api/compaction/squash` with `{\"dryRun\":true}` previews without writing (200).",
     "checks": {
@@ -397,27 +397,27 @@
       ]
     }
   },
-  "docs/api/http-api.md:2161": {
+  "docs/api/http-api.md:2186": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Daemon startup menu for `--auth-file` / `DUCKBRAIN_AUTH_FILE`: each line starts an apikey daemon against a scratch auth store (a long-running foreground service), so there is nothing to execute beyond the flag precedence the prose states."
   },
-  "docs/api/http-api.md:2180": {
+  "docs/api/http-api.md:2205": {
     "mode": "skip",
     "reason": "PLACEHOLDER_CREDENTIAL",
     "claim": "API-key walkthrough: it starts an apikey daemon, seeds a redacted `«redacted:sk-…»` key into the auth store and sends `X-API-Key: ***`; the harness daemon runs --auth=none, so the documented credential cannot be produced."
   },
-  "docs/api/http-api.md:2228": {
+  "docs/api/http-api.md:2253": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Menu of alternative `duckbrain token` grant spellings that all mint the name `agent-alpha`; run as a sequence the second call is the documented duplicate-name failure, so the lines are alternatives rather than a script."
   },
-  "docs/api/http-api.md:2250": {
+  "docs/api/http-api.md:2275": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Menu of `--role` spellings (`=` and space form) that mints `agent-pipeline` twice; as a sequence the second mint is the documented duplicate-name failure."
   },
-  "docs/api/http-api.md:2302": {
+  "docs/api/http-api.md:2327": {
     "mode": "skip",
     "reason": "PLACEHOLDER_CREDENTIAL",
     "claim": "Basic-auth example needs a bcrypt `passwordHash` in the auth store and a daemon running `--auth=basic`; the harness daemon runs --auth=none."
