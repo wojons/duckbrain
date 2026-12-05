@@ -67,11 +67,29 @@ Once configured, DuckBrain provides these tools to Claude:
 
 **You:** "Remember that my favorite color is blue"
 
-**Claude:** Uses `remember` tool with key="preferences/favorite_color" content="blue"
+**Claude:** Uses `remember` with the fields the schema requires — `key`, `domain`,
+`embedding_text` and `attributes`:
+
+```json
+{
+  "key": "/preferences/favorite_color",
+  "domain": "person",
+  "embedding_text": "My favorite color is blue",
+  "attributes": {}
+}
+```
+
+Two details trip up first-time callers. The memory's text goes in
+`embedding_text` — `content` is only an optional byte-faithful payload on the
+write path and cannot stand in for it. And `attributes` is required, not
+optional: pass `{}` when the memory has no structured metadata. `domain` is one
+of `person`, `event`, `concept`, `message`, `config`, `raw_note`; a fact about
+you is `person`. The key is a filesystem-style path, so it starts with `/`.
 
 **You:** "What's my favorite color?"
 
-**Claude:** Uses `recall` tool with key="preferences/favorite_color" and returns "blue"
+**Claude:** Uses `recall` with `key="/preferences/favorite_color"` and returns
+"blue" (the stored memory's `embedding_text`).
 
 **You:** "What do you know about me?"
 
