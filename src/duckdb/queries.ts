@@ -1306,30 +1306,73 @@ function sliceNewestSegments(
 }
 
 /**
+ * DB-009 rework: may an EXCLUDED chunk be left unread when deciding whether
+ * the cached page can be reused?
+ *
+ * The proof this answers is "no row in this chunk can rank at/above the page
+ * cut". It is the freshness decision of the page path, and it must be
+ * CONTENT-fresh — not mtime-fresh. The legacy rule was
+ *
+ *   row.timestamp <= chunk mtimeMs   (record time <= append wall time)
+ *
+ * i.e. an assumption about WRITER behaviour. An in-place rewrite that keeps
+ * the byte count and restores the mtime (`touch -r` / utimes) can put an
+ * arbitrarily new row inside an old chunk, so the assumption is not a proof.
+ *
+ * The rule is now the conjunction of two bounds:
+ *
+ *  1. the legacy append-time ceiling (mtimeMs < cut) — kept because it is
+ *     sound for append-only writers and is what forces the fallback when a
+ *     chunk's mtime is refreshed; and
+ *  2. the CONTENT-DERIVED ceiling the chunk's own bytes prove — the max row
+ *     timestamp the corruption scan observed (`latestRowTsMs`), which is only
+ *     ever produced by a read taken under the full identity
+ *     (size + mtimeMs + ctimeMs + ino + sampleDigest) and is returned by the
+ *     scan cache ONLY while that identity is unchanged. A same-size,
+ *     same-mtime rewrite moves ctime (and the sampled bytes), so the cache
+ *     re-reads and the ceiling moves with the content — no second hashing
+ *     scheme, no extra content read (the scan already read those bytes), and
+ *     the fast path for an unchanged chunk is untouched.
+ *
+ * Fail-closed cases: a `null` ceiling (a timestamp present but not exactly
+ * boundable) disproves the bound; a content-inspected stat without the
+ * identity it was cached under (`sampleDigest`) is not trusted. A stat from a
+ * producer that never inspects bytes (the directory-listing cache, which
+ * carries no digest and no ceiling) falls back to the legacy mtime rule.
+ */
+function excludedChunkCannotOutrankCut(
+  stat: ChunkFileStat,
+  cutTsMs: number,
+): boolean {
+  if (!stat.present) return false;
+  if (stat.mtimeMs >= cutTsMs) return false;
+  if (stat.latestRowTsMs === undefined) return true; // stat-only producer
+  if (stat.sampleDigest === undefined) return false; // ceiling unbound
+  return stat.latestRowTsMs !== null && stat.latestRowTsMs < cutTsMs;
+}
+
+/**
  * PERF-DUCKBRAIN-003: can the slice PROVE it fills the page?
  *
  * The page came from a read of the newest segments only. It equals the true
  * page iff no row in an EXCLUDED chunk ranks above the window's cut row —
- * the last (lowest-ranked) row the bounded read returned. Chunks freeze
- * when rotation moves writes to a newer segment (appendToJsonl always
- * resolves to the partition's NEWEST segment), and compaction rewrites set
- * a fresh mtime, so every row in an excluded chunk satisfies
- *
- *   row.timestamp <= chunk mtimeMs   (record time <= append wall time)
- *
- * Combined with the cut row's exact DuckDB-computed epoch (epoch_ms of
- * try_cast — no JS date parsing), requiring EVERY excluded chunk's CURRENT
- * mtime to be strictly below the cut proves no excluded row can tie or
- * outrank the cut: excluded rows have timestamp <= mtime < cut, so they
- * can neither enter the window, displace a window row via the id
- * tiebreak, nor carry a newer tombstone for an id already in the page.
+ * the last (lowest-ranked) row the bounded read returned. Requiring EVERY
+ * excluded chunk to be provably below the cut (see
+ * excludedChunkCannotOutrankCut: the append-time mtime ceiling AND the
+ * content-derived record-time ceiling the corruption scan observed) means no
+ * excluded row can tie or outrank the cut: it can neither enter the window,
+ * displace a window row via the id tiebreak, nor carry a newer tombstone for
+ * an id already in the page.
  * NULL-timestamp rows sort NULLS LAST and are covered by the same bound
  * whenever the cut itself is non-NULL; a NULL cut disproves the bound.
  *
- * Excluded chunk mtimes are the CURRENT stats the audit pass just observed
- * — a chunk appended in place has a fresh mtime and the proof fails (the
- * caller widens the slice or falls back to the full list), never a stale
- * directory-level signal.
+ * Excluded chunk stats are the CURRENT ones the audit pass just observed — a
+ * chunk appended in place has a fresh mtime and the proof fails (the caller
+ * widens the slice or falls back to the full list), never a stale
+ * directory-level signal. A chunk rewritten in place at an unchanged size
+ * and mtime is caught by the content ceiling instead: the audit's identity
+ * check (ctime/ino/digest) forces a re-read and the observed max row
+ * timestamp moves with the new bytes.
  */
 function sliceProofHolds(
   jsonlFiles: string[],
@@ -1350,8 +1393,7 @@ function sliceProofHolds(
     // Everything BEFORE the slice in this partition is excluded.
     for (let i = 0; i < list.length - slicedHere; i += 1) {
       const stat = fileStats.get(list[i]);
-      if (!stat || !stat.present) return false;
-      if (stat.mtimeMs >= cutTsMs) return false;
+      if (!stat || !excludedChunkCannotOutrankCut(stat, cutTsMs)) return false;
     }
   }
   return true;

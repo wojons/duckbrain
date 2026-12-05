@@ -45,6 +45,8 @@ interface ScanCacheEntry {
   ino: number;
   /** DB-009: bounded content fingerprint of the bytes this scan read. */
   sampleDigest: string;
+  /** DB-009 rework: content-derived record-time ceiling of the bytes read. */
+  latestRowTsMs: number | null;
   files: MalformedFile[];
 }
 
@@ -95,6 +97,25 @@ export interface ChunkFileStat {
    * which are informational and never key a content verdict.
    */
   sampleDigest?: string;
+  /**
+   * DB-009 rework (page-level freshness): the LATEST row `timestamp` seen
+   * among the lines this scan actually parsed, as an epoch-ms instant — the
+   * content-derived record-time ceiling of the chunk.
+   *
+   * The plain-list page path may EXCLUDE a chunk from its read and serve a
+   * page built only from the hot segments; it used to justify that with
+   * `row.timestamp <= chunk mtimeMs`, an assumption about WRITER behaviour
+   * that a rewrite can invalidate without moving size or mtime. This field
+   * replaces that assumption with the observed content: `null` means a
+   * timestamp was present but could not be bounded exactly (unknown → the
+   * page proof must fail closed), `undefined` means this producer never
+   * inspected bytes (the directory-listing cache) and the legacy mtime bound
+   * still applies. Only a read performed under the full identity
+   * (size + mtimeMs + ctimeMs + ino + sampleDigest) produces a value, and
+   * the scan cache hands it back ONLY while that identity is unchanged — so
+   * an in-place rewrite forces a re-read and a fresh ceiling.
+   */
+  latestRowTsMs?: number | null;
   /** false when statSync failed (chunk deleted between listing and scan). */
   present: boolean;
 }
@@ -202,6 +223,30 @@ function sampleDigestOf(content: string): string {
 }
 
 /**
+ * DB-009 rework: the record-time ceiling a chunk's OWN bytes prove.
+ *
+ * Returns the epoch-ms instant of a row `timestamp`, or `null` when the value
+ * cannot be bounded EXACTLY. `undefined`/absent (no timestamp at all) is not
+ * an error — such rows sort NULLS LAST in DuckDB and can never outrank a
+ * non-NULL page cut, so they contribute nothing to the ceiling.
+ *
+ * Only instants carrying an explicit UTC designator (`Z` or `±HH:MM`) are
+ * accepted: a bare wall-clock string is parsed by `Date.parse` in the host's
+ * local zone while DuckDB's `try_cast(... AS TIMESTAMP)` treats it as UTC, and
+ * a zone skew would let the ceiling read EARLIER than the row really sorts —
+ * exactly the wrong direction for a page proof. Anything else is `null`
+ * (unknown), which fails closed at the call site.
+ */
+function rowTimestampEpochMs(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) return null;
+  const ms = Date.parse(trimmed);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
  * DB-009: does the cached entry still describe this file?
  *
  * ctimeMs/ino are the exactness anchor for an in-place rewrite: `touch -r`
@@ -292,6 +337,7 @@ function scanFileWithStat(filePath: string): {
         ctimeMs: stat.ctimeMs,
         ino: stat.ino,
         sampleDigest: cached.sampleDigest,
+        latestRowTsMs: cached.latestRowTsMs,
         present: true,
       },
     };
@@ -321,16 +367,31 @@ function scanFileWithStat(filePath: string): {
   const lines = content.split("\n");
   let skipped = 0;
   let firstLine = 0;
+  // DB-009 rework: content-derived record-time ceiling, computed from the
+  // parse the scan already performs (no extra read, no extra hashing).
+  // `null` = a timestamp was present but unbounded → fail closed downstream.
+  let latestRowTsMs: number | null = Number.NEGATIVE_INFINITY;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
     if (line.trim() === "") continue;
+    let parsed: unknown;
     try {
-      JSON.parse(line);
+      parsed = JSON.parse(line);
     } catch {
       skipped += 1;
       if (firstLine === 0) firstLine = i + 1;
+      continue;
     }
+    if (latestRowTsMs === null) continue;
+    if (typeof parsed !== "object" || parsed === null) continue;
+    const rawTimestamp = (parsed as { timestamp?: unknown }).timestamp;
+    // An absent timestamp is not a bound: such rows sort NULLS LAST and can
+    // never enter a non-NULL page window, so they cannot raise the ceiling.
+    if (rawTimestamp === undefined || rawTimestamp === null) continue;
+    const bound = rowTimestampEpochMs(rawTimestamp);
+    if (bound === null) latestRowTsMs = null;
+    else if (bound > latestRowTsMs) latestRowTsMs = bound;
   }
 
   const files: MalformedFile[] =
@@ -356,6 +417,7 @@ function scanFileWithStat(filePath: string): {
     ctimeMs: stat.ctimeMs,
     ino: stat.ino,
     sampleDigest,
+    latestRowTsMs,
     files,
   });
   return {
@@ -367,6 +429,7 @@ function scanFileWithStat(filePath: string): {
       ctimeMs: stat.ctimeMs,
       ino: stat.ino,
       sampleDigest,
+      latestRowTsMs,
       present: true,
     },
   };
