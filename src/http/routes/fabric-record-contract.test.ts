@@ -57,7 +57,7 @@
  *     201 shape in the same app and produces no fabric receipt — the legacy
  *     suites are the regression fence, this file adds the in-app fence.
  *
- * ch:trace row=DF-2026-41 spec=docs/design/memory-fabric-protocol-mvp.md#1.2 test=src/http/routes/fabric-record-contract.test.ts evidence=none:foreman-local-gates witness=none verdict=none:foreman-will-bind commit=none:foreman-will-bind memory=none:foreman-will-write
+ * ch:trace row=DF-2026-41 spec=docs/design/memory-fabric-protocol-mvp.md#1.2 test=src/http/routes/fabric-record-contract.test.ts evidence=foreman-local-gates witness=none verdict=gitreins:DF-2026-41 commit=46a64d4b memory=foreman-will-write
  */
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

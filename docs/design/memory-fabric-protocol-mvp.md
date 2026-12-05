@@ -196,8 +196,9 @@ record or revision conflict; operators must reconcile the receipt ledger.
 (`fabric-record-contract.test.ts`) exercises the whole surface above over loopback HTTP
 against an ISOLATED test store (fresh tmpdir namespaces root, real `x-api-key` auth
 principals via the apikey auth middleware — never production data, never the live daemon)
-and fences the legacy `/api/memories` contract in the same app. Implementing commit: bound
-at close-out by the foreman for board row DF-2026-41 (ch:trace commit=none:foreman-will-bind).
+and fences the legacy `/api/memories` contract in the same app. Implementing commit:
+`46a64d4b` (test(fabric): document and exercise scoped record contract; ch:trace
+commit=46a64d4b).
 
 ## 2. Config — the layer/source model (plugin-side)
 
