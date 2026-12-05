@@ -1,0 +1,13 @@
+{
+  "name": "duckbrain-local",
+  "description": "DuckBrain session-memory plugin for Claude Code.",
+  "owner": {
+    "name": "DuckBrain"
+  },
+  "plugins": [
+    {
+      "name": "duckbrain",
+      "source": "./"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "duckbrain",
+  "version": "1.2.0",
+  "displayName": "DuckBrain session memory",
+  "description": "Session-start memory injection and an opt-in decision journal backed by the DuckBrain HTTP API.",
+  "license": "Apache-2.0",
+  "userConfig": {
+    "namespace": {
+      "type": "string",
+      "title": "DuckBrain namespace",
+      "description": "Project namespace to read at session start and journal into.",
+      "required": true
+    },
+    "url": {
+      "type": "string",
+      "title": "DuckBrain HTTP URL",
+      "description": "Base URL of the DuckBrain HTTP daemon.",
+      "default": "http://127.0.0.1:3000"
+    },
+    "keywords": {
+      "type": "string",
+      "title": "Snapshot keywords",
+      "description": "Comma-separated keywords for the keyword-hit section. Defaults to the project directory and namespace."
+    },
+    "journal": {
+      "type": "boolean",
+      "title": "Journal decisions on Stop",
+      "description": "Write redacted decision/finding/open-item lines through the DuckBrain HTTP API when a turn stops. Disabled by default.",
+      "default": false
+    }
+  }
+}

@@ -6,6 +6,7 @@
   "main": "bin/duckbrain.js",
   "files": [
     "bin/duckbrain.js",
+    "claude/",
     "dist/"
   ],
   "bin": {

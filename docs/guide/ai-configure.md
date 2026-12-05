@@ -130,6 +130,24 @@ Set up DuckBrain MCP for Claude:
    - Remember context across sessions
 ```
 
+**Session-start memory hooks (HTTP, non-Hermes):**
+
+The MCP entry above gives Claude tools it must choose to call. For automatic
+session recall, install the shipped Claude Code hooks instead of wiring the HTTP
+API by hand:
+
+```bash
+export DUCKBRAIN_API_KEY='…'   # read from the environment; never stored
+node claude/install.mjs --namespace [PROJECT_NAME]
+```
+
+That installs a `SessionStart` hook (today's recent keys + keyword hits printed
+as context, bounded and silent on daemon failure). Add `--journal` to opt in to
+a `Stop` hook that journals decisions without a manual remember call. See
+[`claude/README.md`](https://github.com/wojons/duckbrain/blob/main/claude/README.md)
+for the plugin-marketplace install, configuration precedence, scratch-box
+dry-run, and uninstall command.
+
 ---
 
 ### 🎯 Cursor
