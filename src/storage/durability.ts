@@ -18,7 +18,7 @@
  * | `buffered` | `appendFileSync` (page cache) — the historical path |
  * | none                                  | process-kill safe; **OS-crash / power-loss window is UNBOUNDED** — recent acked writes can be lost |
  * | `fsync`    | open/write/`fdatasync`/close, + `fsync` on the parent directory when a file or directory was created | file `fdatasync` **and** directory `fsync` complete before the ack | **0** — on stable storage before the 2xx; survives process kill, OS crash and power loss |
- * | `direct`   | `O_DIRECT` append (page cache bypassed) over SUPA-2 block-framed records, same commit protocol as `fsync` | same as `fsync` | **0** |
+ * | `direct`   | `O_SYNC` append over SUPA-2 block-framed records, same commit protocol as `fsync` (does not bypass the page cache) | same as `fsync` | **0** |
  *
  * What is NOT covered, by design (`docs/specs/SUPA-1-write-durability.md`
  * non-goals):
@@ -337,15 +337,14 @@ export function appendJsonlDurable(
 }
 
 /**
- * direct-mode append: the same commit protocol as fsync mode, but the append
- * itself goes through an `O_DIRECT` fd (page cache bypassed).
+ * direct-mode append: O_SYNC synchronizes each framed write, followed by the
+ * same explicit barriers as fsync mode. This does not bypass the page cache:
+ * Node buffers do not guarantee the address alignment required by O_DIRECT.
+ * There is no asynchronous buffered fallback if O_SYNC or a barrier fails.
  *
  * Requires a SUPA-2 block-framed payload (`frameJsonlRecord`); a bare line
  * append to a direct-mode namespace is a programming error and throws
- * DURABILITY_DIRECT_FRAME_ERROR rather than handing the kernel an unaligned
- * buffer it would reject mid-write. A filesystem that cannot do O_DIRECT
- * (tmpfs, overlayfs) fails LOUD (DURABILITY_UNSUPPORTED) — no byte is ever
- * silently written under buffered semantics.
+ * DURABILITY_DIRECT_FRAME_ERROR.
  *
  * @param filePath - Full path to the JSONL file
  * @param record - Framed payload (see `frameJsonlRecord`)
@@ -393,7 +392,7 @@ export function appendJsonlDirect(
     // O_APPEND keeps every write at end-of-file, which stays block-aligned
     // because every framed payload is a whole number of blocks.
     fs.constants.O_APPEND |
-    fs.constants.O_DIRECT;
+    fs.constants.O_SYNC;
 
   let fd: number;
   try {
@@ -404,7 +403,7 @@ export function appendJsonlDirect(
       if (code && FS_UNSUPPORTED_OP_CODES.has(code)) {
         throw new DurabilityError(
           "DURABILITY_UNSUPPORTED",
-          `O_DIRECT is not supported on this filesystem for ${targetPath} — ` +
+          `O_SYNC is not supported on this filesystem for ${targetPath} — ` +
             `write NOT acknowledged, no bytes written: ${errnoDetail(error)}`,
         );
       }
@@ -416,13 +415,16 @@ export function appendJsonlDirect(
 
     try {
       try {
-        fs.writeSync(fd, record.buffer, 0, record.buffer.length, null);
+        const written = fs.writeSync(fd, record.buffer, 0, record.buffer.length, null);
+        if (written !== record.buffer.length) {
+          throw new Error(`short write: ${written} of ${record.buffer.length} bytes`);
+        }
       } catch (error) {
         const code = (error as { code?: string } | null)?.code;
         if (code && FS_UNSUPPORTED_OP_CODES.has(code)) {
           throw new DurabilityError(
             "DURABILITY_UNSUPPORTED",
-            `O_DIRECT write rejected on ${targetPath} (${errnoDetail(error)}) — ` +
+            `O_SYNC write rejected on ${targetPath} (${errnoDetail(error)}) — ` +
               "write NOT acknowledged, no buffered fallback taken",
           );
         }
@@ -436,8 +438,8 @@ export function appendJsonlDirect(
       fs.closeSync(fd);
     }
   } catch (error) {
-    // QA-DUCKBRAIN-003: when the filesystem rejects O_DIRECT the kernel
-    // honors O_CREAT BEFORE the EINVAL lands, so a failed direct-mode append
+    // QA-DUCKBRAIN-003: the kernel may honor O_CREAT before a synchronous
+    // open/write fails, so a failed direct-mode append
     // (open or first write) can leave the freshly-created target behind as
     // an empty file. Remove that residue — but ONLY a file this call would
     // have created (`!fileExisted`); a pre-existing target is never touched,

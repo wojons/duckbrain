@@ -19,7 +19,7 @@ import { z } from "zod";
  * - `fsync` — `fdatasync` on the JSONL file plus `fsync` on the containing
  *   directory (when a file/dir was created) BEFORE the 2xx. RPO = 0 for acked
  *   writes on a single node.
- * - `direct` — `O_DIRECT` I/O bypassing the page cache over SUPA-2
+ * - `direct` — `O_SYNC` synchronous I/O (page cache not bypassed) over SUPA-2
  *   block-framed records, with the same fsync-before-ack commit protocol.
  *
  * Defined here (not in `src/storage/durability.ts`) so the storage layer can

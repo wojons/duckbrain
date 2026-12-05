@@ -104,7 +104,7 @@ afterEach(() => {
  * Capture the real fs functions BEFORE spying so mock implementations can call
  * through (the assertions must observe real syscalls, not stubs).
  */
-function spyFs(options: { translateDirectOpen?: boolean } = {}) {
+function spyFs() {
   const realOpenSync = fs.openSync.bind(fs);
   const realFdatasyncSync = fs.fdatasyncSync.bind(fs);
   const realFsyncSync = fs.fsyncSync.bind(fs);
@@ -115,20 +115,7 @@ function spyFs(options: { translateDirectOpen?: boolean } = {}) {
 
   const openSpy = vi.spyOn(fs, "openSync");
   openSpy.mockImplementation(((p: any, flags: any, mode?: any) => {
-    // `translateDirectOpen` test seam: when the kernel refuses an O_DIRECT
-    // open, retry the REAL open without the flag so the downstream code path
-    // (write, barriers, readability) still runs on every filesystem. The
-    // spy's recorded calls keep the REQUESTED flags, so mechanism assertions
-    // can still prove direct mode asked for O_DIRECT. See the direct-mode
-    // describe block for why capability gating on a live O_DIRECT write is
-    // not deterministic.
-    const openFlags =
-      options.translateDirectOpen &&
-      typeof flags === "number" &&
-      (Number(flags) & fs.constants.O_DIRECT) !== 0
-        ? Number(flags) & ~fs.constants.O_DIRECT
-        : flags;
-    const fd = realOpenSync(p, openFlags, mode);
+    const fd = realOpenSync(p, flags, mode);
     const isDir = String(flags) === "r";
     fdPath.set(fd, String(p));
     fdIsDir.set(fd, isDir);
@@ -314,37 +301,30 @@ describe("SUPA-1 buffered mode (honest contract)", () => {
 });
 
 describe("SUPA-1 direct mode", () => {
-  /**
-   * Why the direct-mode success path cannot be gated on a live O_DIRECT
-   * capability probe (measured 2026-11-30, RELEASE-2026-11-16-001):
-   * an EINVAL from an O_DIRECT write does NOT prove the filesystem rejects
-   * O_DIRECT. On the affected host class (ext4), a 4096-byte-aligned buffer
-   * (posix_memalign) writes fine through O_DIRECT, while every heap-allocated
-   * 4096-byte buffer — glibc malloc() and V8's Buffer backing stores alike —
-   * lands at `addr % 4096 = 16` and the kernel rejects the WRITE with EINVAL.
-   * So an open-probe / write-probe built on `Buffer.alloc(4096)` measures
-   * ALLOCATION ALIGNMENT LUCK, not filesystem capability, and the outcome can
-   * flip between probe and append or between runs (the production append
-   * succeeded 1 in 20 attempts in a controlled loop while the probe failed
-   * 20 in 20 — an aligned-buffer coin flip, not fs capability). That
-   * divergence red-ed main on unchanged trees: CI runs 46445693838 and
-   * 46445354594 reached the "filesystem rejects O_DIRECT" assertion while the
-   * real append had just succeeded.
-   *
-   * Therefore this test asserts the MECHANISM only, deterministically on
-   * every filesystem: (a) direct mode REQUESTS O_DIRECT — checked against the
-   * requested open flags, before any kernel behavior; (b) the fsync commit
-   * protocol (fdatasync on the data fd, fsync on the parent dir) runs inside
-   * the call; (c) the block-framed payload stays readable by the normal JSONL
-   * reader. When the kernel refuses O_DIRECT the `translateDirectOpen` test
-   * seam opens buffered instead, so the real downstream code path still
-   * exercises end to end. The filesystem-rejection contract itself
-   * (DURABILITY_UNSUPPORTED, zero bytes acknowledged, no residue) is covered
-   * deterministically by the mocked-EINVAL tests below, which force the
-   * rejection regardless of the host's real capability.
-   */
-  it("opens the target with fs.constants.O_DIRECT and honors the fsync commit protocol", () => {
-    const { openSpy, events } = spyFs({ translateDirectOpen: true });
+  it("writes 100 framed records on ext4 with O_SYNC", (ctx) => {
+    if (process.platform !== "linux" || fs.statfsSync(tmpDir).type !== 0xef53) {
+      ctx.skip();
+      return;
+    }
+    const filePath = path.join(tmpDir, "event", "2026-09", "current.jsonl");
+    const records = Array.from({ length: 100 }, (_, i) => makeRecord(i));
+    let successes = 0;
+    const errors: string[] = [];
+    for (const record of records) {
+      try {
+        successes += appendJsonlDirect(filePath, frameJsonlRecord(record));
+      } catch (error) {
+        errors.push(String(error));
+      }
+    }
+    console.log(`ext4 direct-mode append loop: ${successes}/100; errors: ${errors.length}`);
+    expect(errors, errors.join("\n")).toHaveLength(0);
+    expect(successes).toBe(100);
+    expect(readFromJsonl(filePath)).toEqual(records);
+  });
+
+  it("opens the target with fs.constants.O_SYNC and honors the fsync commit protocol", () => {
+    const { openSpy, events } = spyFs();
     const filePath = path.join(tmpDir, "event", "2026-09", "current.jsonl");
     const record = makeRecord(8);
     const framed = frameJsonlRecord(record);
@@ -354,14 +334,14 @@ describe("SUPA-1 direct mode", () => {
     const written = appendJsonlDirect(filePath, framed);
 
     expect(written).toBe(1);
-    // Mechanism assertion: direct mode REQUESTS O_DIRECT (the spy records the
+    // Mechanism assertion: direct mode REQUESTS O_SYNC (the spy records the
     // requested flags even when the open is translated, so this proves the
     // writer's ask, not the kernel's temper).
     const flags = openSpy.mock.calls
       .map((call) => call[1])
       .find(
         (f) =>
-          typeof f === "number" && (Number(f) & fs.constants.O_DIRECT) !== 0,
+          typeof f === "number" && (Number(f) & fs.constants.O_SYNC) !== 0,
       );
     expect(flags).toBeDefined();
     // Same commit protocol as fsync mode.
@@ -373,11 +353,20 @@ describe("SUPA-1 direct mode", () => {
     expect(read[0]).toEqual(record);
   });
 
-  it("fails loud with DURABILITY_UNSUPPORTED when the filesystem rejects O_DIRECT and writes no bytes", () => {
+  it("does not acknowledge a short framed write", () => {
+    const filePath = path.join(tmpDir, "event", "2026-09", "current.jsonl");
+    const writeSpy = vi.spyOn(fs, "writeSync").mockImplementation((() => 1) as typeof fs.writeSync);
+    const barrier = vi.spyOn(fs, "fdatasyncSync");
+    expect(() => appendJsonlDirect(filePath, frameJsonlRecord(makeRecord(1)))).toThrow(/short write/);
+    expect(writeSpy).toHaveBeenCalled();
+    expect(barrier).not.toHaveBeenCalled();
+  });
+
+  it("fails loud with DURABILITY_UNSUPPORTED when the filesystem rejects O_SYNC and writes no bytes", () => {
     const realOpenSync = fs.openSync.bind(fs);
     const openSpy = vi.spyOn(fs, "openSync");
     openSpy.mockImplementation(((p: any, flags: any, mode?: any) => {
-      if (typeof flags === "number" && (flags & fs.constants.O_DIRECT) !== 0) {
+      if (typeof flags === "number" && (flags & fs.constants.O_SYNC) !== 0) {
         const error: NodeJS.ErrnoException = new Error(
           "invalid argument, open",
         );
@@ -434,18 +423,18 @@ describe("SUPA-1 direct mode", () => {
     );
   });
 
-  // QA-DUCKBRAIN-003 AC-1: on a filesystem that rejects O_DIRECT the kernel
+  // QA-DUCKBRAIN-003 AC-1: on a filesystem that rejects O_SYNC the kernel
   // honors O_CREAT BEFORE the open fails with EINVAL — the freshly-created
   // empty target used to be left behind as residue. The open mock below
   // reproduces exactly that observed create-then-EINVAL shape so the
   // failure path is exercised on every filesystem.
-  it("leaves no created file behind when the O_DIRECT open fails after O_CREAT", () => {
+  it("leaves no created file behind when the O_SYNC open fails after O_CREAT", () => {
     const realOpenSync = fs.openSync.bind(fs);
     const openSpy = vi.spyOn(fs, "openSync");
     openSpy.mockImplementation(((p: any, flags: any, mode?: any) => {
-      if (typeof flags === "number" && (flags & fs.constants.O_DIRECT) !== 0) {
+      if (typeof flags === "number" && (flags & fs.constants.O_SYNC) !== 0) {
         // Kernel semantics: the O_CREAT name is created first, THEN the
-        // O_DIRECT rejection lands. Recreate that residue setup.
+        // O_SYNC rejection lands. Recreate that residue setup.
         try {
           realOpenSync(p, fs.constants.O_WRONLY | fs.constants.O_CREAT, 0o644);
         } catch {
@@ -493,7 +482,7 @@ describe("SUPA-1 direct mode", () => {
     const openSpy = vi.spyOn(fs, "openSync");
     openSpy.mockImplementation(((p: any, flags: any, mode?: any) => {
       const fd = realOpenSync(p, flags, mode);
-      if (typeof flags === "number" && (flags & fs.constants.O_DIRECT) !== 0) {
+      if (typeof flags === "number" && (flags & fs.constants.O_SYNC) !== 0) {
         directFd = fd;
       }
       return fd;

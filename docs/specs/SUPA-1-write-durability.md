@@ -1,5 +1,11 @@
 # SUPA-1 — Write Path v2: fsync-before-ack Durability + Pluggable Sync Modes
 
+Implementation update (QA-DUCKBRAIN-050): the historical O_DIRECT design below
+is superseded by O_SYNC for direct-mode framed writes. O_SYNC does not bypass the
+page cache; the existing fdatasync and directory fsync barriers remain. The
+change avoids Node buffer address alignment failures and retains fail-loud
+synchronous writes, but does not provide the original cache-bypass property.
+
 - **Board row:** DB-SUPA-1 (P0, complexity 3)
 - **Spec row:** DB-SUPA-9 (SPEC SET A)
 - **Status:** pending implementation — contract for the build

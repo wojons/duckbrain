@@ -285,15 +285,15 @@ describe("SUPA-1/SUPA-2: direct mode is framed through the serializer", () => {
 
     const res = await postMemory(DIRECT_NS, "/supa1/http/direct");
 
-    // Accept either outcome based on host O_DIRECT capability
+    // Accept either outcome based on host O_SYNC capability
     if (res.status === 201) {
-      // Host supports O_DIRECT - happy path
+      // Host supports O_SYNC - happy path
       expect(res.headers["x-durability"]).toBe("direct");
       expect(readNamespaceRecords(DIRECT_NS)).toHaveLength(1);
     } else if (res.status === 500) {
-      // Host does not support O_DIRECT - verify the refusal is correct
+      // Host does not support O_SYNC - verify the refusal is correct
       expect(res.body?.code).toBe("DURABILITY_UNSUPPORTED");
-      expect(String(res.body?.error)).toContain("O_DIRECT");
+      expect(String(res.body?.error)).toContain("O_SYNC");
       // Verify no bytes were written (the refusal was clean)
       expect(readNamespaceRecords(DIRECT_NS)).toHaveLength(0);
       // Verify no buffered fallback was taken (the refusal was loud)
@@ -306,9 +306,9 @@ describe("SUPA-1/SUPA-2: direct mode is framed through the serializer", () => {
   // QA-DUCKBRAIN-003 AC-3: a durability failure that surfaces through the
   // HTTP error envelope must carry its machine-readable DURABILITY_* code,
   // never the generic INTERNAL_ERROR. The open mock reproduces the kernel's
-  // O_DIRECT rejection (EINVAL after O_CREAT) so the failure path runs on
+  // O_SYNC rejection (EINVAL after O_CREAT) so the failure path runs on
   // every filesystem.
-  it("surfaces the DURABILITY_* code through the HTTP error envelope on a rejected O_DIRECT write", async () => {
+  it("surfaces the DURABILITY_* code through the HTTP error envelope on a rejected O_SYNC write", async () => {
     writeConfig({
       durability: {
         defaultMode: "buffered",
@@ -319,7 +319,7 @@ describe("SUPA-1/SUPA-2: direct mode is framed through the serializer", () => {
     const realOpenSync = fs.openSync.bind(fs);
     const openSpy = vi.spyOn(fs, "openSync");
     openSpy.mockImplementation(((p: any, flags: any, mode?: any) => {
-      if (typeof flags === "number" && (flags & fs.constants.O_DIRECT) !== 0) {
+      if (typeof flags === "number" && (flags & fs.constants.O_SYNC) !== 0) {
         try {
           realOpenSync(p, fs.constants.O_WRONLY | fs.constants.O_CREAT, 0o644);
         } catch {

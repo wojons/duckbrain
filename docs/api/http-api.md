@@ -318,7 +318,7 @@ operator believes they are.
 |---|---|---|---|
 | `buffered` (default) | `appendFileSync` — page cache | none | Process-kill safe (the page cache outlives the process). **OS crash / power loss: the loss window is unbounded — recent acked writes can be lost.** |
 | `fsync` | `open`/`write`/`fdatasync`/`close` + `fsync` on the parent directory when a file or directory was created | file `fdatasync` **and** directory `fsync` complete | **0** on a single node: survives process kill, OS crash and power loss |
-| `direct` | `O_DIRECT` append (page cache bypassed) over SUPA-2 block-framed records, same commit protocol as `fsync` | same as `fsync` | **0** |
+| `direct` | `O_SYNC` append over SUPA-2 block-framed records, same commit protocol as `fsync`; does not bypass the page cache | same as `fsync` | **0** |
 
 **RPO to git / S3:** unchanged in every mode. Git commits stay debounced by
 `gitBatching.maxSeconds` (default **30 s**), and with `s3.pushOnCommit` the
@@ -346,7 +346,7 @@ never a silent downgrade):
 
 | Code | Meaning |
 |---|---|
-| `DURABILITY_UNSUPPORTED` | The filesystem rejects `O_DIRECT` (tmpfs, overlayfs). No byte is written. |
+| `DURABILITY_UNSUPPORTED` | The filesystem rejects the requested synchronous operation. The write is not acknowledged; no asynchronous fallback is taken. |
 | `DURABILITY_DIRECT_FRAME_ERROR` | A bare (unframed) append to a `direct`-mode namespace; SUPA-2 block framing is required. |
 | `DURABILITY_FSYNC_FAILED` | `fdatasync`/`fsync` failed (e.g. `EIO`). The record may or may not be on disk; it is **never acknowledged**. |
 | `DURABILITY_DIR_FSYNC_UNSUPPORTED` | Directory `fsync` unsupported (some NFS mounts return `EINVAL`). Acked RPO would be a lie, so the write fails. |
