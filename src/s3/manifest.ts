@@ -52,13 +52,58 @@ export function loadManifest(
   namespacesPath: string,
   ns: string,
 ): S3SyncManifest | null {
+  const state = readManifestState(namespacesPath, ns);
+  return state.status === "ok" ? state.manifest : null;
+}
+
+/**
+ * S3-PULL-MANIFEST-GUARD-001: read the manifest WITHOUT collapsing distinct
+ * states. loadManifest maps missing/corrupt/unusable to `null`, which is the
+ * right input for delta computation but the WRONG input for a safety guard:
+ * a torn manifest (crash mid-write) reads as "no guard" and silently disarms
+ * the pull staleness gates. The pull guard needs to tell these apart:
+ *
+ *   missing — no manifest file. A legitimate fresh state (first pull).
+ *   corrupt — a file exists but is not a usable manifest: unparseable JSON,
+ *             valid JSON of the wrong shape/version, or an unreadable file.
+ *   ok      — a manifest of the current version.
+ */
+export type ManifestReadState =
+  | { status: "ok"; manifest: S3SyncManifest }
+  | { status: "missing" }
+  | { status: "corrupt"; error: string };
+
+export function readManifestState(
+  namespacesPath: string,
+  ns: string,
+): ManifestReadState {
+  const file = manifestFilePath(namespacesPath, ns);
+  let raw: string;
   try {
-    const raw = fs.readFileSync(manifestFilePath(namespacesPath, ns), "utf-8");
+    raw = fs.readFileSync(file, "utf-8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+      return { status: "missing" };
+    }
+    return {
+      status: "corrupt",
+      error: `unreadable: ${(err as Error).message}`,
+    };
+  }
+  try {
     const parsed = JSON.parse(raw) as S3SyncManifest;
-    if (parsed.version !== MANIFEST_VERSION) return null;
-    return parsed;
-  } catch {
-    return null;
+    if (parsed.version !== MANIFEST_VERSION) {
+      return {
+        status: "corrupt",
+        error: `unsupported manifest version (${JSON.stringify((parsed as { version?: unknown })?.version)})`,
+      };
+    }
+    return { status: "ok", manifest: parsed };
+  } catch (err) {
+    return {
+      status: "corrupt",
+      error: `JSON parse failed: ${(err as Error).message}`,
+    };
   }
 }
 
@@ -69,7 +114,41 @@ export function saveManifest(
   const dir = stateDir(namespacesPath);
   fs.mkdirSync(dir, { recursive: true });
   const file = manifestFilePath(namespacesPath, manifest.ns);
-  fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n", "utf-8");
+  /**
+   * S3-PULL-MANIFEST-GUARD-001: a torn manifest is worse than no manifest —
+   * it reads as "guard disabled" and used to hand the pull decision to the
+   * ETag tier. Write tmp (SAME directory) → fsync file → rename → fsync the
+   * directory (same pattern as src/storage/durability.ts rewriteTextDurable
+   * and src/storage/manifest.ts writeManifestAtomic), so a crash leaves
+   * either the previous manifest or the new one, never a half-written one.
+   * The tmp name is deterministic, so a residue tmp from an earlier crash is
+   * overwritten (truncated) on the next save, not accumulated.
+   */
+  const tmp = `${file}.tmp`;
+  const payload = JSON.stringify(manifest, null, 2) + "\n";
+  const fd = fs.openSync(tmp, "w");
+  try {
+    fs.writeSync(fd, payload);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, file);
+  // fsync the directory so the rename's directory entry itself reaches
+  // stable storage. Unsupported on some filesystems (e.g. some NFS mounts
+  // return EINVAL): the rename already succeeded, so the manifest is crash-
+  // atomic (tmp+rename) regardless — this barrier only strengthens the
+  // durability of the NAME, so it must not fail an otherwise-complete sync.
+  try {
+    const dirFd = fs.openSync(dir, "r");
+    try {
+      fs.fsyncSync(dirFd);
+    } finally {
+      fs.closeSync(dirFd);
+    }
+  } catch {
+    // tolerated; see above
+  }
 }
 
 export function makeManifest(

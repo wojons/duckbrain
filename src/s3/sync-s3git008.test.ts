@@ -344,6 +344,17 @@ describe("pushNamespace failed-PUT manifest integrity (S3-GIT-008)", () => {
 describe("pullNamespace same-length repair (S3-GIT-008)", () => {
   it("BUG 1 — a same-length remote update is downloaded and repairs local bytes", async () => {
     write("doc.jsonl", A10);
+    // S3-PULL-MANIFEST-GUARD-001: a tree with local data and NO manifest is
+    // refused up front (the manifest is the staleness guard), so the repair
+    // runs on a synced tree — a pre-008 metadata-only record for the local
+    // bytes, exactly as the "never fabricated" block below builds one.
+    const local = walkLocal(nsDir);
+    saveManifest(
+      makeManifest("testns", {
+        "doc.jsonl": { size: 10, mtimeMs: local.get("doc.jsonl")!.mtimeMs },
+      }),
+      nsRoot,
+    );
     // Remote holds the same number of bytes but different content, no ETag.
     fake.objects.set(remoteKeyFor(cfg(), "testns", "doc.jsonl"), {
       size: 10,
@@ -360,6 +371,15 @@ describe("pullNamespace same-length repair (S3-GIT-008)", () => {
 
   it("the pull after a repair is a no-op (manifest identity converges)", async () => {
     write("doc.jsonl", A10);
+    // S3-PULL-MANIFEST-GUARD-001: seed the sync record so the first pull is a
+    // repair on a synced tree (an unrecorded tree with local data refuses).
+    const local = walkLocal(nsDir);
+    saveManifest(
+      makeManifest("testns", {
+        "doc.jsonl": { size: 10, mtimeMs: local.get("doc.jsonl")!.mtimeMs },
+      }),
+      nsRoot,
+    );
     fake.objects.set(remoteKeyFor(cfg(), "testns", "doc.jsonl"), {
       size: 10,
       body: Buffer.from(B10, "utf8"),
@@ -380,6 +400,15 @@ describe("pullNamespace same-length repair (S3-GIT-008)", () => {
     // the shape that can NEVER be compared as a checksum).
     const multipartEtag = `"${md5(A10)}-3"`;
     fake.objects.get(key)!.etag = multipartEtag;
+    // S3-PULL-MANIFEST-GUARD-001: seed the sync record — an unrecorded tree
+    // with local data is refused up front, so pass 1 runs on a synced tree.
+    const local = walkLocal(nsDir);
+    saveManifest(
+      makeManifest("testns", {
+        "doc.jsonl": { size: 10, mtimeMs: local.get("doc.jsonl")!.mtimeMs },
+      }),
+      nsRoot,
+    );
     await pullNamespace(cfg(), "testns", nsRoot);
     expect(loadManifest(nsRoot, "testns")!.files["doc.jsonl"].etag).toBe(
       multipartEtag,

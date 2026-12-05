@@ -210,11 +210,8 @@ describe("s3 pull completeness — ledger-listed but absent remotely (S3-PULL-CO
   });
 
   it("does not touch or delete an existing local file whose object went missing", async () => {
-    const key = await pushThenLoseObject(MISSING_REL);
+    await pushThenLoseObject(MISSING_REL);
     const dstRoot = path.join(root, "dst");
-    // An incremental pull onto a tree that still has the file (the remote lost
-    // the object, the local copy is fine): the local bytes are not evidence of
-    // a complete backup, so the gap is still reported — and nothing is deleted.
     const local = path.join(dstRoot, NS, MISSING_REL);
     fs.mkdirSync(path.dirname(local), { recursive: true });
     fs.writeFileSync(local, "local copy, untouched\n");
@@ -223,8 +220,15 @@ describe("s3 pull completeness — ledger-listed but absent remotely (S3-PULL-CO
 
     const stats = await pullNamespace(CFG, NS, dstRoot);
 
+    // S3-PULL-MANIFEST-GUARD-001: this tree holds syncable data but has no
+    // sync manifest, so the pull refuses up front — the manifest is the
+    // staleness guard and without it a pull could overwrite newer local files
+    // with an older mirror. The refusal satisfies this test's core invariant:
+    // the local file is untouched, and nothing is downloaded or deleted.
     expect(stats.failed).toBe(1);
-    expect(stats.failures[0]).toMatchObject({ key, kind: "missing" });
+    expect(stats.downloaded).toBe(0);
+    expect(stats.failures[0]).toMatchObject({ ns: NS, kind: "stale" });
+    expect(stats.failures[0].detail).toContain("MISSING");
     expect(fs.readFileSync(local, "utf-8")).toBe("local copy, untouched\n");
   });
 

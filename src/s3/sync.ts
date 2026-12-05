@@ -27,6 +27,8 @@ import {
   loadManifest,
   saveManifest,
   makeManifest,
+  manifestFilePath,
+  readManifestState,
   type S3SyncManifest,
   type FileMeta,
 } from "./manifest";
@@ -991,6 +993,80 @@ export async function pullNamespace(
   ]);
   const contents = readLocalContents(nsDir, local);
   const deltas = computeDeltas(cfg, ns, local, remote, manifest, contents);
+  /**
+   * S3-PULL-MANIFEST-GUARD-001 — both staleness gates below are gated on a
+   * readable local sync record (`if (manifest && ...)` / `manifest ? ... :
+   * []`). loadManifest collapses three different states into `null`: no file
+   * (a legitimate fresh state), a torn/corrupt file, an unusable one. A null
+   * manifest silently DISARMS both gates and hands the decision to the ETag
+   * tier, where a locally appended, newer JSONL (different md5 than the
+   * older remote object) classifies as "transfer" and is overwritten —
+   * silent data loss with exit 0. A torn manifest is exactly what a crash
+   * mid-write used to produce (saveManifest was a bare writeFileSync), so
+   * the pull refuses up front instead:
+   *
+   *   corrupt — the file exists but is not a usable manifest: hard refusal
+   *             naming the path, never falls through to the ETag tier.
+   *   missing — no record at all. An empty tree is the normal first-pull and
+   *             still restores (a restore must work on a machine that has
+   *             nothing). A tree that HOLDS syncable data has no way to
+   *             prove the mirror is not older than it, so it refuses like
+   *             the staleness gates do.
+   *
+   * No override flag: this follows the S3-SYNC-STOPPED-001 precedent of
+   * "observable, refusing" — the CLI's only --yes conventions guard
+   * destructive verbs (clear, ghosts --sweep), and every way out here
+   * (fresh-restore from an empty tree, re-establishing the manifest with a
+   * push) is an explicit operator action in either direction.
+   */
+  const manifestState = readManifestState(namespacesPath, ns);
+  const manifestGuardFailures: SyncFailure[] = [];
+  if (manifestState.status === "corrupt") {
+    const manifestFile = manifestFilePath(namespacesPath, ns);
+    const detail = `sync manifest at ${manifestFile} is corrupt (${manifestState.error}) — it is the staleness guard for this tree, and without it a pull would decide by ETag alone and could overwrite newer local files with an older remote object; nothing was downloaded or overwritten`;
+    console.error(
+      `[S3] pull ${ns}: REFUSED — ${detail}. Restore the manifest file; or, if THIS tree is the one you want to keep, run \`s3 sync ${ns} push\` to re-establish the manifest; or, if the mirror is the authority, move the local namespace dir aside and pull into an empty tree.`,
+    );
+    manifestGuardFailures.push({
+      ns,
+      key: manifestFile,
+      relPath: manifestFile,
+      kind: "stale",
+      detail,
+    });
+  } else if (manifestState.status === "missing" && local.size > 0) {
+    const manifestFile = manifestFilePath(namespacesPath, ns);
+    const detail = `sync manifest at ${manifestFile} is MISSING while ${local.size} local synced file(s) exist under ${nsDir} — the manifest is the staleness guard, and without it a pull would decide by ETag alone and could overwrite newer local files with an older remote object; nothing was downloaded or overwritten`;
+    console.error(
+      `[S3] pull ${ns}: REFUSED — ${detail}. To restore from the mirror, move the local namespace dir aside (or delete it) so the tree is empty and pull again; to keep this tree, run \`s3 sync ${ns} push\` first to re-establish the manifest.`,
+    );
+    manifestGuardFailures.push({
+      ns,
+      key: manifestFile,
+      relPath: manifestFile,
+      kind: "stale",
+      detail,
+    });
+  }
+  if (manifestGuardFailures.length > 0) {
+    // Terminal pre-flight verdict, same shape as the staleness refusal below:
+    // no download, no plan hook, no manifest refresh (a refused pull must not
+    // record the local tree as synced — or rewrite the corrupt file itself).
+    return {
+      ns,
+      direction: "pull",
+      uploaded: 0,
+      downloaded: 0,
+      skipped: deltas.skipped,
+      durationMs: Date.now() - start,
+      verified: 0,
+      unverified: 0,
+      unverifiedKeys: [],
+      failed: manifestGuardFailures.length,
+      failures: manifestGuardFailures,
+      checksumLedger: ledger ? "present" : "absent",
+    };
+  }
   /**
    * S3-PULL-COMPLETENESS-001: everything above verifies bytes that ARRIVE. A
    * path whose object was deleted (or never landed) remotely produces no
