@@ -1,0 +1,78 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-05-09-07-31",
+  "tick_id": "duckbrain-foreman-2026-12-05-09-07-31",
+  "created_at": "2026-12-05T14:08:00Z",
+  "finished_at": null,
+  "project": "duckbrain",
+  "workdir": "/home/kara/duckbrain",
+  "base_ref": "origin/main",
+  "base_sha": "04d4d593",
+  "block": "DB-009",
+  "slots": 5,
+  "wave_size": 3,
+  "wave_budget": 12,
+  "slots_reason": "16 cores, 1-min load 10.14 -> ceil 11 -> min(6, 16-11)=5. Block DB-009 has six ready rows; three are mutually independent by file seam and bounded enough for this tick.",
+  "plan_review": {
+    "reviewer": "fresh COS Hermes, skills coding-hermes-cos,coding-hermes-writing",
+    "ruling": "plan-unreviewed",
+    "attempts": 2,
+    "errors": [
+      "default model: turn stopped while a tool result was pending with no follow-up text",
+      "gpt-6.2-astra/openai-codex: every provider in the fallback chain kept failing over"
+    ],
+    "time": "2026-12-05T14:06:00Z",
+    "plan_file": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/plan-review-request.md"
+  },
+  "workers": [
+    {
+      "id": "DB-3",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-3",
+      "branch": "wt/DB-3",
+      "base_sha": "04d4d593",
+      "seam": ["session-start hook", "journal hook", "install script", "hook tests"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-3.md",
+      "outcome": "pending"
+    },
+    {
+      "id": "DB-8",
+      "priority": "P3",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-8",
+      "branch": "wt/DB-8",
+      "base_sha": "04d4d593",
+      "seam": ["src/http/routes/memories.ts", "src/mcp/tools/recall.ts", "API compatibility tests"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-8.md",
+      "outcome": "pending"
+    },
+    {
+      "id": "DB-009",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-009",
+      "branch": "wt/DB-009",
+      "base_sha": "04d4d593",
+      "seam": ["chunk scan cache", "plain-list total cache", "fixture test"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-09-07-31/brief-DB-009.md",
+      "outcome": "pending"
+    }
+  ],
+  "rows": [
+    {"id": "DB-3", "worktree": "/home/kara/worktrees/duckbrain-DB-3", "branch": "wt/DB-3"},
+    {"id": "DB-8", "worktree": "/home/kara/worktrees/duckbrain-DB-8", "branch": "wt/DB-8"},
+    {"id": "DB-009", "worktree": "/home/kara/worktrees/duckbrain-DB-009", "branch": "wt/DB-009"}
+  ],
+  "excluded": {
+    "JUDGE-TIER2-001": "row is deferred=true, owner decision; gitreins repo plus owner-gated pipx deploy",
+    "REST-PK-AMBIGUITY-001": "prior foreman tick verified premise already implemented; evidence close, no dispatch",
+    "DB-7": "prior foreman tick verified fsync/durability premise already satisfied; verify and close on evidence",
+    "DB-4": "README seam collision with DB-5 and onboarding scope overlaps DB-3",
+    "DB-5": "README seam collision with DB-4 and broad adoption migration",
+    "DF-BOARDWAKE-002": "boardctl/central-board repo work outside duckbrain",
+    "DF-CENTRAL-BOARD-001": "boardctl/central-board repo work outside duckbrain",
+    "DF-SKILL-LOCK-001": "skills repo work outside duckbrain",
+    "DF-MCP-HTTP-001": "live config/process flip is owner-gated",
+    "DUCKBRAIN-001": "live credential/auth mutation requires owner authority"
+  },
+  "worker_model": "gpt-6.2-astra",
+  "worker_provider": "openai-codex",
+  "merge_policy": "serial; worker commits in its worktree only; foreman verifies diff and acceptance, then rebases/merges one at a time with gates on the merged tree, pushes, and verifies 0 unpushed"
+}

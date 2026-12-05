@@ -4220,3 +4220,31 @@ tasks:
   status: complete
   created_at: '2026-12-05T07:22:52.116217+00:00'
   completed_at: '2026-12-05T08:44:30.121279+00:00'
+- id: DB-3
+  title: Session-start memory hooks for non-Hermes agents
+  criteria:
+  - 'PROOF: The added focused hook tests and pnpm test:run exit 0; tests cover snapshot
+    builder with env-based auth, journal capture, repeatable install path, and silent
+    no-op when the daemon is down. FAILIF: Any hook blocks agent start, uses a pasted
+    key, or the degraded-path test is absent or failing.'
+  status: in_progress
+  created_at: '2026-12-05T09:12:28.291379+00:00'
+- id: DB-8
+  title: API exact-key compatibility and MCP stdio retry
+  criteria:
+  - 'PROOF: The API compatibility and MCP stdio retry tests exit 0; exact key request
+    returns the documented exact match, a dropped stdio subprocess gets one retry,
+    and the API reference test agrees with the implementation. FAILIF: Exact key still
+    returns 400 without a documented parameter error, or recall drops a stdio subprocess
+    without retry.'
+  status: in_progress
+  created_at: '2026-12-05T09:12:30.853712+00:00'
+- id: DB-009
+  title: Invalidate caches on same-size same-mtime chunk rewrite
+  criteria:
+  - 'PROOF: A fixture test rewrites one chunk in place at unchanged size and mtime
+    and asserts the next plain-list call serves the new content; pnpm test:run exits
+    0. FAILIF: The rewrite serves the old cached total or no detector fires, unless
+    a written owner decision closes the row with append-only rationale.'
+  status: in_progress
+  created_at: '2026-12-05T09:12:32.801377+00:00'

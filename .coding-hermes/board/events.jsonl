@@ -1790,3 +1790,6 @@
 {"id":8958,"task_id":"PERF-019","event_type":"task_completed","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"a245cca9\"}","tick_number":null,"timestamp":"2026-12-05T08:35:48Z","actor":"foreman"}
 {"id":8959,"task_id":"DDL-TYPES-001","event_type":"task_completed","detail":"{\"status\":\"complete\",\"evidence_run_id\":\"c66d22f0\"}","tick_number":null,"timestamp":"2026-12-05T08:38:57Z","actor":"foreman"}
 {"id":8960,"task_id":"PERF-019","event_type":"audit","detail":"{\"block\":\"PERF-019\",\"wave_id\":\"duckbrain-foreman-2026-12-05-07-18-03\",\"status\":\"complete\",\"rows\":[\"PERF-019\",\"S3-LEDGER-COMPLETENESS-001\",\"QA-DUCKBRAIN-050\",\"REST-AUDIT-ORDER-001\",\"DB-6\",\"DDL-TYPES-001\"],\"merged_tip\":\"baad3f0b\",\"tier2\":\"skipped-429\"}","tick_number":null,"timestamp":"2026-12-05T08:55:14Z","actor":"foreman"}
+{"id":8961,"task_id":"DB-3","event_type":"task_updated","detail":"{\"status\":\"in_progress\"}","tick_number":null,"timestamp":"2026-12-05T09:12:42Z","actor":"foreman"}
+{"id":8962,"task_id":"DB-8","event_type":"task_updated","detail":"{\"status\":\"in_progress\"}","tick_number":null,"timestamp":"2026-12-05T09:13:10Z","actor":"foreman"}
+{"id":8963,"task_id":"DB-009","event_type":"task_updated","detail":"{\"status\":\"in_progress\"}","tick_number":null,"timestamp":"2026-12-05T09:13:11Z","actor":"foreman"}
