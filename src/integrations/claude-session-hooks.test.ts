@@ -832,4 +832,152 @@ describe("installer", () => {
       fs.rmSync(temp, { recursive: true, force: true });
     }
   });
+
+  it("installs twice into one HOME without duplicating hooks or rewriting settings", async () => {
+    // Fresh temp HOME: no --settings/--install-dir, so the installer resolves
+    // $HOME/.claude/settings.json and $HOME/.claude/duckbrain-hooks itself.
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "db3-home-"));
+    const claudeDir = path.join(home, ".claude");
+    fs.mkdirSync(claudeDir, { recursive: true });
+    const settingsPath = path.join(claudeDir, "settings.json");
+    const installDir = path.join(claudeDir, "duckbrain-hooks");
+    const backupPath = `${settingsPath}.duckbrain-backup`;
+
+    const preexisting = {
+      permissions: { allow: ["Bash(ls:*)"] },
+      model: "claude-sonnet-4-5",
+      env: { KEEP_ME: "yes" },
+      hooks: {
+        SessionStart: [
+          {
+            hooks: [
+              { type: "command", command: "echo", args: ["keep-me"] },
+            ],
+          },
+        ],
+      },
+    };
+    fs.writeFileSync(
+      settingsPath,
+      `${JSON.stringify(preexisting, null, 2)}\n`,
+    );
+    const preexistingBytes = fs.readFileSync(settingsPath);
+
+    const env: NodeJS.ProcessEnv = {
+      ...hookEnv(),
+      HOME: home,
+      CLAUDE_CONFIG_DIR: claudeDir,
+    };
+    const installArgs = [
+      "--namespace",
+      "demo",
+      "--url",
+      "http://127.0.0.1:3999",
+      "--journal",
+    ];
+
+    try {
+      const first = await runNode(INSTALLER, installArgs, { env });
+      expect(first.code).toBe(0);
+      expect(first.stderr).toBe("");
+      expect(fs.existsSync(path.join(installDir, ".duckbrain-install.json"))).toBe(
+        true,
+      );
+
+      const afterFirstBytes = fs.readFileSync(settingsPath);
+      const firstHookText = fs.readFileSync(
+        path.join(installDir, "hooks", "duckbrain-session-start.mjs"),
+        "utf8",
+      );
+      const firstConfigText = fs.readFileSync(
+        path.join(installDir, "config.json"),
+        "utf8",
+      );
+      const firstBackupBytes = fs.readFileSync(backupPath);
+
+      // Second run against the SAME HOME.
+      const second = await runNode(INSTALLER, installArgs, { env });
+      expect(second.code).toBe(0);
+      expect(second.stderr).toBe("");
+
+      // (4) idempotent: settings bytes unchanged by the second run, with the
+      // runtime payload and config rewritten to identical content.
+      expect(fs.readFileSync(settingsPath).equals(afterFirstBytes)).toBe(true);
+      expect(
+        fs.readFileSync(
+          path.join(installDir, "hooks", "duckbrain-session-start.mjs"),
+          "utf8",
+        ),
+      ).toBe(firstHookText);
+      expect(
+        fs.readFileSync(path.join(installDir, "config.json"), "utf8"),
+      ).toBe(firstConfigText);
+      // The backup is taken once from the pristine file, never re-taken.
+      expect(fs.readFileSync(backupPath).equals(firstBackupBytes)).toBe(true);
+      expect(firstBackupBytes.equals(preexistingBytes)).toBe(true);
+
+      const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+      const sessionGroups = settings.hooks.SessionStart as Array<{
+        hooks: Array<{ type?: string; command?: string; args?: string[] }>;
+      }>;
+      const stopGroups = settings.hooks.Stop as Array<{
+        hooks: Array<{ type?: string; command?: string; args?: string[] }>;
+      }>;
+      const sessionHooks = sessionGroups.flatMap((group) => group.hooks);
+      const stopHooks = stopGroups.flatMap((group) => group.hooks);
+
+      // (3) exactly one managed entry per event after two installs.
+      const managedSession = sessionHooks.filter((hook) =>
+        (hook.args ?? []).some((arg) =>
+          arg.includes("duckbrain-session-start.mjs"),
+        ),
+      );
+      const managedStop = stopHooks.filter((hook) =>
+        (hook.args ?? []).some((arg) =>
+          arg.includes("duckbrain-journal-stop.mjs"),
+        ),
+      );
+      expect(managedSession).toHaveLength(1);
+      expect(managedStop).toHaveLength(1);
+      expect(
+        sessionGroups.length,
+        "the user's own SessionStart group must not be duplicated either",
+      ).toBe(2);
+
+      // (5) merge, not clobber: unrelated keys and the foreign hook survive.
+      expect(settings.permissions).toEqual(preexisting.permissions);
+      expect(settings.model).toBe(preexisting.model);
+      expect(settings.env).toEqual(preexisting.env);
+      expect(
+        sessionHooks.some((hook) => hook.command === "echo"),
+      ).toBe(true);
+      expect(JSON.stringify(JSON.parse(afterFirstBytes.toString("utf8")))).toBe(
+        JSON.stringify(settings),
+      );
+
+      // (6) the installed command and snapshot script resolve to real files.
+      const [managedHook] = managedSession;
+      expect(managedHook.command).toBe(process.execPath);
+      expect(fs.existsSync(managedHook.command as string)).toBe(true);
+      const hookScript = (managedHook.args ?? [])[0] as string;
+      expect(hookScript).toBe(
+        path.join(installDir, "hooks", "duckbrain-session-start.mjs"),
+      );
+      expect(fs.existsSync(hookScript)).toBe(true);
+      const snapshotScript = path.join(
+        installDir,
+        "lib",
+        "session-snapshot.mjs",
+      );
+      expect(fs.existsSync(snapshotScript)).toBe(true);
+      const journalScript = path.join(
+        installDir,
+        "hooks",
+        "duckbrain-journal-stop.mjs",
+      );
+      expect(fs.existsSync(journalScript)).toBe(true);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
 });
