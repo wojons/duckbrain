@@ -131,7 +131,10 @@ The CLI beyond remember/recall — verified against `--help` on 2026-08-26:
   grants, `--auth-file=<path>` override (DB-GAP-043).
 - **`duckbrain recall --historical`** (RETR-011) — include ALL rows regardless
   of validity window. Default = current view only. Paired with
-  `valid_from`/`valid_until` on writes: a memory written with a validity
+  `valid_from`/`valid_until` on writes — these are **TOP-LEVEL record
+  fields**: set them beside `key`/`content` in the write body, never inside
+  `attributes` (a window nested in `attributes` is inert — the fact stays
+  "current" forever). A memory written with a validity
   window is hidden from the current view before `valid_from` or after
   `valid_until`; `--historical` shows it. `--as-of=<ref>` reads the namespace
   as of a git ref or ISO date (see the as-of section below — verified
@@ -674,8 +677,8 @@ the one env var that overrides the endpoint on BOTH sync and push paths.
    …}` at the top level hides the fact from the current view and surfaces it
    under `?historical=true`; the SAME value nested inside `"attributes"`
    is inert and the fact stays "current" forever, with no warning on write.
-   The API reference says this; `docs/agentic-memory-roadmap.md` calling them
-   "write-side attributes" is wrong until DOC-26 lands.
+   The API reference says this; `docs/agentic-memory-roadmap.md` (T-4) now
+   states the same top-level shape (corrected by DOC-26).
 
 ## HTTP examples quickstart (the working path, 2026-09-26)
 

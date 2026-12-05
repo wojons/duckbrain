@@ -47,8 +47,23 @@ JSONL is git-tracked and S3-mirrored. `recall --as-of <date|commit>` reads parti
 - Semantic fusion: recency tiebreak / decay factor so a 3-day-old memory outranks a 90-day-old one at equal similarity.
 
 ### T-4. Fact versioning convention — Effort S–M ✅ SHIPPED (RETR-011)
-Optional write-side attributes `valid_from` / `valid_until`; recall surfaces `current` vs `historical` views. Lightweight prelude to temporal knowledge — no graph needed. Pairs with T-2 for "what changed and when".
+Optional **top-level record fields** `valid_from` / `valid_until` — set beside `key`/`domain`/`content` in the write body, **not** inside `attributes`; recall surfaces `current` vs `historical` views. Lightweight prelude to temporal knowledge — no graph needed. Pairs with T-2 for "what changed and when". ⚠️ A window carried inside `attributes` is **inert**: recall filtering reads only the top-level fields, so a fact written with an "expired" window nested in `attributes` stays visible in the current view forever.
 *Shipped:* optional ISO-8601 `valid_from`/`valid_until` on remember (MCP + HTTP POST + CLI `--valid-from`/`--valid-until`); recall/`GET /api/memories`/CLI gain `historical` — the default current view excludes expired (past `valid_until`) and not-yet-valid (future `valid_from`) rows; `historical=true` includes every row. Filter applies to the list, keyword (`contains=`), semantic/hybrid (`q=`) and count paths; `as_of` git-state reads are inherently historical and unaffected.
+
+Copy-paste write (HTTP) — the window sits at the top level of the record body, never inside `attributes`:
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/api/memories -H 'Content-Type: application/json' -d '{
+  "key": "/examples/validity-window",
+  "domain": "concept",
+  "content": "Q4 cost snapshot; expires when the quarter does",
+  "attributes": { "author": "alice" },
+  "valid_from": "2026-10-01T00:00:00Z",
+  "valid_until": "2026-12-31T23:59:59Z"
+}'
+```
+
+Field-level details (camelCase aliases, response shape): the validity-window note on `POST /api/memories` in [docs/api/http-api.md](api/http-api.md).
 
 ### T-5. Temporal facets on chat archive — Effort S
 Chat-archive keys are already dated (`/chats/karahermes-set/2026-08-08`). Add `date=` / `since=` filters + "last N days" aggregation to the recall path.
