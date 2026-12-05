@@ -6,7 +6,7 @@
   },
   "docs/api/http-api.md:121": {
     "mode": "execute",
-    "claim": "`GET /health` answers with the health JSON \u2014 `status` plus the documented blocks (embedding, durability, keys_error, deadline_exceeded).",
+    "claim": "`GET /health` answers with the health JSON — `status` plus the documented blocks (embedding, durability, keys_error, deadline_exceeded).",
     "checks": {
       "statusIn": [
         200,
@@ -43,12 +43,22 @@
       ]
     }
   },
-  "docs/api/http-api.md:428": {
+  "docs/api/http-api.md:419": {
+    "mode": "execute",
+    "claim": "`?key=` returns the exact-key list envelope while the single-object key route returns the latest live version for the same key.",
+    "checks": {
+      "status": 200,
+      "stdout": [
+        "myapp/database"
+      ]
+    }
+  },
+  "docs/api/http-api.md:443": {
     "mode": "skip",
     "reason": "NEEDS_EXTERNAL_NETWORK",
     "claim": "`?q=pgbouncer&debug=search` is semantic search: the docs state `?q=` needs a reachable embedding provider and answers 503 EMBEDDINGS_UNAVAILABLE without one, so the documented `searchDebug` object cannot be produced offline."
   },
-  "docs/api/http-api.md:486": {
+  "docs/api/http-api.md:501": {
     "mode": "execute",
     "claim": "`GET /api/memories?domain=concept&limit=10` answers 200 with the documented listing envelope (`items`, `total`).",
     "checks": {
@@ -59,7 +69,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:500": {
+  "docs/api/http-api.md:519": {
     "mode": "execute",
     "claim": "`GET /api/memories/key/:key` returns the latest memory at that key path.",
     "checks": {
@@ -70,7 +80,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:514": {
+  "docs/api/http-api.md:533": {
     "mode": "execute",
     "claim": "`GET /api/memories/:id` returns the memory with that id.",
     "checks": {
@@ -80,7 +90,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:596": {
+  "docs/api/http-api.md:615": {
     "mode": "execute",
     "claim": "`POST /api/memories` answers 201 with the created record (id, effective namespace).",
     "checks": {
@@ -91,14 +101,14 @@
       ]
     }
   },
-  "docs/api/http-api.md:637": {
+  "docs/api/http-api.md:656": {
     "mode": "execute",
     "claim": "`DELETE /api/memories/:id` is a soft delete and answers 204 No Content.",
     "checks": {
       "status": 204
     }
   },
-  "docs/api/http-api.md:687": {
+  "docs/api/http-api.md:706": {
     "mode": "execute",
     "claim": "`GET /api/keys?prefix=/projects/myapp&depth=3` answers 200 with the hierarchical key tree.",
     "checks": {
@@ -109,7 +119,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:777": {
+  "docs/api/http-api.md:796": {
     "mode": "execute",
     "claim": "`GET /api/namespaces` lists the namespaces with their paths and the current namespace.",
     "checks": {
@@ -119,7 +129,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:847": {
+  "docs/api/http-api.md:866": {
     "mode": "execute",
     "claim": "`DELETE /api/namespaces/:name` with `{\"confirm\":true}` removes the namespace and answers 200 with `success` and the removed `path`.",
     "checks": {
@@ -130,7 +140,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:872": {
+  "docs/api/http-api.md:891": {
     "mode": "execute",
     "claim": "`GET /api/events/:namespace` is a `text/event-stream` and its first frame is the `connected` event (bounded with --max-time so the example terminates).",
     "checks": {
@@ -147,7 +157,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:990": {
+  "docs/api/http-api.md:1009": {
     "mode": "execute",
     "claim": "`GET /api/reads` aggregates the ledger over a window, scopes by namespace, and answers 400 for a malformed `from` bound (\"never a silent narrowing\").",
     "checks": {
@@ -161,7 +171,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1072": {
+  "docs/api/http-api.md:1091": {
     "mode": "execute",
     "claim": "`duckbrain tables declare` writes the SUPA-6 persistent schema at `namespaces/<ns>/schema.json`.",
     "checks": {
@@ -173,7 +183,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1098": {
+  "docs/api/http-api.md:1117": {
     "mode": "execute",
     "claim": "An insert into the declared table answers 201, and reading rows plus the generated OpenAPI answer 200.",
     "checks": {
@@ -184,7 +194,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1138": {
+  "docs/api/http-api.md:1157": {
     "mode": "execute",
     "claim": "`POST /api/ns/:ns/tables/:table/declare` answers with the declaration echo; re-declaring the identical contract is the documented `replacedExisting: false` no-op.",
     "checks": {
@@ -195,7 +205,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1167": {
+  "docs/api/http-api.md:1186": {
     "mode": "execute",
     "claim": "`GET /api/ns/:ns/tables` lists the namespace's declarations with their columns and primary key.",
     "checks": {
@@ -207,14 +217,14 @@
       ]
     }
   },
-  "docs/api/http-api.md:1208": {
+  "docs/api/http-api.md:1227": {
     "mode": "execute",
     "claim": "`select=id` returns objects whose only key is `id` (the block asserts this with python3).",
     "checks": {
       "status": 200
     }
   },
-  "docs/api/http-api.md:1324": {
+  "docs/api/http-api.md:1343": {
     "mode": "execute",
     "claim": "`Range: 10-19` answers Content-Range `10-19/*`, and with `Prefer: count=exact` the exact `10-19/120` plus `X-Total-Count: 120`.",
     "checks": {
@@ -229,7 +239,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1357": {
+  "docs/api/http-api.md:1376": {
     "mode": "execute",
     "claim": "Filter+order+page with `Prefer: count=exact` answers 200 with `X-Total-Count: 12`, and the same filter with `Accept: text/csv` is served as text/csv.",
     "checks": {
@@ -243,7 +253,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1385": {
+  "docs/api/http-api.md:1404": {
     "mode": "execute",
     "claim": "Both documented insert bodies (single JSON object and `application/x-ndjson` batch) answer 201.",
     "checks": {
@@ -253,7 +263,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1434": {
+  "docs/api/http-api.md:1453": {
     "mode": "execute",
     "claim": "`PATCH ?pk=eq.2` answers `{\"updated\":1}` and `DELETE ?pk=eq.2` answers `{\"deleted\":1}`.",
     "checks": {
@@ -267,7 +277,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1466": {
+  "docs/api/http-api.md:1485": {
     "mode": "execute",
     "claim": "`Idempotency-Key` on table writes: the first POST answers 201 and inserts one row; an identical replay with the same key answers 201 with the same body and writes nothing; reusing the key with a different body is refused with 409 IDEMPOTENCY_CONFLICT.",
     "checks": {
@@ -281,7 +291,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1528": {
+  "docs/api/http-api.md:1547": {
     "mode": "execute",
     "claim": "`GET /api/ns/:ns/openapi.json` answers a generated OpenAPI 3.1 document.",
     "checks": {
@@ -292,7 +302,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1566": {
+  "docs/api/http-api.md:1585": {
     "mode": "execute",
     "claim": "`POST /api/ns/:ns/query` runs the read-only SELECT and answers the `{namespace, columns, rows}` shape.",
     "checks": {
@@ -304,7 +314,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1636": {
+  "docs/api/http-api.md:1655": {
     "mode": "execute",
     "claim": "`GET /api/ns/:ns/changes` answers 200 `text/event-stream` whose first frame is `duckbrain.ready.v1` (bounded with --max-time).",
     "checks": {
@@ -321,7 +331,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1643": {
+  "docs/api/http-api.md:1662": {
     "mode": "execute",
     "claim": "The `?tables=`/`?ops=` subscription grammar is accepted and the stream opens `duckbrain.ready.v1` (bounded with --max-time).",
     "checks": {
@@ -338,7 +348,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:1702": {
+  "docs/api/http-api.md:1721": {
     "mode": "execute",
     "claim": "Both resume forms (query param and Last-Event-ID) reject a non-canonical cursor with 400 `INVALID_CURSOR`.",
     "checks": {
@@ -351,22 +361,22 @@
       ]
     }
   },
-  "docs/api/http-api.md:1785": {
+  "docs/api/http-api.md:1804": {
     "mode": "skip",
     "reason": "INTERACTIVE_TTY",
     "claim": "Two-terminal subscribe-then-resume walkthrough: terminal 1 pipes an endless stream into tee and terminal 2 greps the persisted id out of that log. It is an interactive multi-terminal workflow whose cursor placeholder cannot be produced by a bounded single run."
   },
-  "docs/api/http-api.md:1932": {
+  "docs/api/http-api.md:1951": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`GET /api/ns/:ns/s3` reports object-store state (remote listing, drift, last push) and needs a configured bucket and credentials."
   },
-  "docs/api/http-api.md:1959": {
+  "docs/api/http-api.md:1978": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`POST /api/ns/:ns/s3/sync` runs a real object-store push through the S3 engine and needs a configured bucket and credentials."
   },
-  "docs/api/http-api.md:2047": {
+  "docs/api/http-api.md:2066": {
     "mode": "execute",
     "claim": "`GET /api/compaction/stats` answers 200 with the success envelope and a stats block.",
     "checks": {
@@ -377,7 +387,7 @@
       ]
     }
   },
-  "docs/api/http-api.md:2100": {
+  "docs/api/http-api.md:2119": {
     "mode": "execute",
     "claim": "`POST /api/compaction/squash` with `{\"dryRun\":true}` previews without writing (200).",
     "checks": {
@@ -387,27 +397,27 @@
       ]
     }
   },
-  "docs/api/http-api.md:2142": {
+  "docs/api/http-api.md:2161": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Daemon startup menu for `--auth-file` / `DUCKBRAIN_AUTH_FILE`: each line starts an apikey daemon against a scratch auth store (a long-running foreground service), so there is nothing to execute beyond the flag precedence the prose states."
   },
-  "docs/api/http-api.md:2161": {
+  "docs/api/http-api.md:2180": {
     "mode": "skip",
     "reason": "PLACEHOLDER_CREDENTIAL",
-    "claim": "API-key walkthrough: it starts an apikey daemon, seeds a redacted `\u00abredacted:sk-\u2026\u00bb` key into the auth store and sends `X-API-Key: ***`; the harness daemon runs --auth=none, so the documented credential cannot be produced."
+    "claim": "API-key walkthrough: it starts an apikey daemon, seeds a redacted `«redacted:sk-…»` key into the auth store and sends `X-API-Key: ***`; the harness daemon runs --auth=none, so the documented credential cannot be produced."
   },
-  "docs/api/http-api.md:2209": {
+  "docs/api/http-api.md:2228": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Menu of alternative `duckbrain token` grant spellings that all mint the name `agent-alpha`; run as a sequence the second call is the documented duplicate-name failure, so the lines are alternatives rather than a script."
   },
-  "docs/api/http-api.md:2231": {
+  "docs/api/http-api.md:2250": {
     "mode": "skip",
     "reason": "NON_EXECUTABLE_PSEUDOCODE",
     "claim": "Menu of `--role` spellings (`=` and space form) that mints `agent-pipeline` twice; as a sequence the second mint is the documented duplicate-name failure."
   },
-  "docs/api/http-api.md:2283": {
+  "docs/api/http-api.md:2302": {
     "mode": "skip",
     "reason": "PLACEHOLDER_CREDENTIAL",
     "claim": "Basic-auth example needs a bcrypt `passwordHash` in the auth store and a daemon running `--auth=basic`; the harness daemon runs --auth=none."
@@ -524,7 +534,7 @@
   "docs/guide/cli-reference.md:382": {
     "mode": "skip",
     "reason": "REMOTE_GIT",
-    "claim": "`remote add` configures a git remote at `git@github.com:\u2026` \u2014 a remote host this suite must not contact."
+    "claim": "`remote add` configures a git remote at `git@github.com:…` — a remote host this suite must not contact."
   },
   "docs/guide/cli-reference.md:401": {
     "mode": "skip",
@@ -654,7 +664,7 @@
   "docs/guide/cli-reference.md:714": {
     "mode": "skip",
     "reason": "REMOTE_GIT",
-    "claim": "Namespace workflow ending in `remote add git@github.com:\u2026` plus `push` \u2014 a remote git host."
+    "claim": "Namespace workflow ending in `remote add git@github.com:…` plus `push` — a remote git host."
   },
   "docs/guide/cli-reference.md:724": {
     "mode": "execute",
