@@ -1,0 +1,21 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-05-13-45-13",
+  "tick": "duckbrain-foreman-2026-12-05-13-45-13",
+  "block": "JUDGE-TIER2-001",
+  "path": "verification-serial",
+  "reason": "block_drive top DRIVE block has exactly 1 ready row and its implementation already landed in the gitreins repo (5ffae52c, ancestor of github/main) — evidence-only closeout, no worker dispatch. Wave budget 12 unused (no second independent row in the block).",
+  "slots_available": 6,
+  "workers": [],
+  "rows": [
+    {
+      "id": "JUDGE-TIER2-001",
+      "status_before": "pending",
+      "action": "evidence-only close: tier-2 tracked test files 25/25, full gitreins suite 4101 passed/17 skipped, merge-base receipt, pipx/SDK-PARITY-001 recorded UNVERIFIED per AC; evidence file evidence-JUDGE-TIER2-001-20261205.txt (33bba5f5); gitreins run dbc96c0f graded for this row id (passed=true, pass_class=degraded)"
+    }
+  ],
+  "merged": [],
+  "blocked": [],
+  "evidence_commit": "33bba5f5",
+  "close_commit": "89b8ba7a",
+  "bind_commit": "b0152f12"
+}

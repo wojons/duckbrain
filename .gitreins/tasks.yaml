@@ -4250,3 +4250,18 @@ tasks:
   status: complete
   created_at: '2026-12-05T09:12:32.801377+00:00'
   completed_at: '2026-12-05T10:57:59.453630+00:00'
+- id: JUDGE-TIER2-001
+  title: Verify the landed gitreins judge hardening (non-UTF-8 tool line + iteration-cap
+    partial verdicts + per-criterion cost) against the gitreins repo
+  criteria:
+  - 'PROOF: ''cd /home/kara/gitreins && .venv/bin/python -m pytest tests/test_judge_tier2_grading.py
+    tests/test_tier2_aggregation.py -q'' exits 0. PROOF: ''cd /home/kara/gitreins
+    && .venv/bin/python -m pytest -q'' exits 0 with at least 4000 tests. PROOF: ''cd
+    /home/kara/gitreins && git merge-base --is-ancestor 5ffae52c github/main'' exits
+    0, proving the fix commit is on the published main. PROOF: /home/kara/duckbrain/.coding-hermes/board/evidence-JUDGE-TIER2-001-20261205.txt
+    exists and records the deployed pipx engine upgrade and the SDK-PARITY-001 re-judge
+    as UNVERIFIED per the board AC. FAILIF: any focused tier-2 test fails, or the
+    full gitreins suite fails, or 5ffae52c is not an ancestor of github/main.'
+  status: complete
+  created_at: '2026-12-05T13:52:20.024410+00:00'
+  completed_at: '2026-12-05T14:01:34.592512+00:00'
