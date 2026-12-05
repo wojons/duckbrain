@@ -163,6 +163,8 @@ export interface S3StatusRow {
   lastPushAt?: string | null;
   lastPushAgeSeconds?: number | null;
   lastPushOk?: boolean | null;
+  /** Last ledger published by this host, not a live remote check. */
+  ledgerComplete?: boolean | null;
   /** Local syncable files not covered by the last clean push (names in JSON). */
   unpushed?: number;
   unpushedSample?: string[];
@@ -586,6 +588,7 @@ export async function collectS3StatusReport(
         ? Math.max(0, Math.round((nowMs - Date.parse(push.lastPushAt)) / 1000))
         : null,
       lastPushOk: push?.lastPushOk ?? null,
+      ledgerComplete: push?.ledgerComplete ?? null,
       ...(freshness === null
         ? {}
         : {
@@ -776,7 +779,7 @@ export async function s3Status(
         ? `objects=${row.remote} (verified sample: ${row.verify?.listed ?? 0}/${row.verify?.requested ?? 0} listed in ${row.verify?.elapsedMs ?? 0}ms${row.verify?.truncated ? ", prefix holds more" : ""})`
         : `objects=${row.objectsRecorded ?? "?"}${row.bytesRecorded === null || row.bytesRecorded === undefined ? "" : ` ${formatBytes(row.bytesRecorded)}`} (recorded${row.lastSync ? ` ${row.lastSync}` : ", never pushed"})`;
     console.log(
-      `  ${row.ns}: ${local} ${objects} lastSync=${row.lastSync ?? "never"} ${push}${row.registered ? "" : " (on-disk only — no config mapping)"}`,
+      `  ${row.ns}: ${local} ${objects} lastSync=${row.lastSync ?? "never"} ${push} ledger=${row.ledgerComplete === true ? "complete" : row.ledgerComplete === false ? "INCOMPLETE" : "unknown/legacy"} (last published by this host, not verified remotely)${row.registered ? "" : " (on-disk only — no config mapping)"}`,
     );
     if (row.verify && row.verify.drift > 0) {
       console.log(

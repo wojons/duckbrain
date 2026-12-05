@@ -332,6 +332,9 @@ export interface ChecksumLedger {
   version: 1;
   ns: string;
   generatedAt: string;
+  /** Missing means legacy/unknown, not complete. */
+  complete?: boolean;
+  unbackedPaths?: string[];
   files: Record<string, LedgerEntry>;
 }
 
@@ -370,6 +373,9 @@ export function parseLedger(raw: Buffer, ns: string): ChecksumLedger | null {
     if (parsed.version !== 1) return null;
     if (parsed.ns !== undefined && parsed.ns !== ns) return null;
     if (!parsed.files || typeof parsed.files !== "object") return null;
+    if (parsed.complete !== undefined && typeof parsed.complete !== "boolean") return null;
+    if (parsed.complete === false && (!Array.isArray(parsed.unbackedPaths) ||
+        !parsed.unbackedPaths.every((p) => typeof p === "string" && p.length > 0))) return null;
     return parsed;
   } catch {
     return null;
@@ -818,9 +824,15 @@ export async function pushNamespace(
   const failures: SyncFailure[] = [];
   let checksumLedger: "pushed" | "absent" = "absent";
   const key = ledgerKey(cfg, ns);
+  // Every planned path needs a confirmed identity, including skipped files and
+  // files that disappeared between the walk and the read.
+  const unbackedPaths = [...local.keys()]
+    .filter((rel) => syncedFiles[rel]?.sha256 === undefined)
+    .sort();
+  const ledgerComplete = unbackedPaths.length === 0 && failedUploads === 0;
   try {
     const payload = Buffer.from(
-      JSON.stringify(buildLedger(ns, syncedFiles)),
+      JSON.stringify({ ...buildLedger(ns, syncedFiles), complete: ledgerComplete, unbackedPaths }),
       "utf-8",
     );
     await putObject(client, cfg.bucket, key, payload, "application/json", signal);
@@ -848,7 +860,7 @@ export async function pushNamespace(
    * checksum ledger published); a dirty pass records the attempt and keeps the
    * previous clean time, which is exactly what "how stale is the mirror" means.
    */
-  const clean = failedUploads === 0 && failures.length === 0;
+  const clean = ledgerComplete && failures.length === 0;
   const attemptedAt = new Date().toISOString();
   const previousPush = loadPushState(namespacesPath, ns);
   savePushState(namespacesPath, {
@@ -861,6 +873,7 @@ export async function pushNamespace(
     skipped: deltas.skipped,
     failedUploads,
     failures: failures.length,
+    ledgerComplete: checksumLedger === "pushed" ? ledgerComplete : (previousPush?.ledgerComplete ?? null),
   });
 
   return {
@@ -995,6 +1008,9 @@ export async function pullNamespace(
         .filter((rel) => rel !== LEDGER_REL_PATH && !remote.has(`${prefix}${rel}`))
         .sort()
     : [];
+  if (ledger && ledger.complete === undefined) {
+    console.warn(`[S3] pull ${ns}: legacy checksum ledger — push completeness is unknown; this pull CANNOT claim completeness.`);
+  }
   if (!ledger) {
     console.warn(
       `[S3] pull ${ns}: no usable checksum ledger — the remote listing is the only evidence available, so this pull CANNOT claim completeness (a remote object that is absent is indistinguishable from one that was never pushed). Re-push the namespace to publish one.`,
@@ -1102,6 +1118,14 @@ export async function pullNamespace(
   // report only `downloaded`, so a rejected/corrupt object was invisible in
   // the summary and the CLI said "0 failed".
   const failures: SyncFailure[] = [...stalenessFailures];
+  if (ledger?.complete === false) {
+    const paths = ledger.unbackedPaths!.length ? ledger.unbackedPaths! : [LEDGER_REL_PATH];
+    for (const relPath of paths) {
+      const detail = "published checksum ledger marks this backup incomplete; planned path was not backed up";
+      failures.push({ ns, key: `${prefix}${relPath}`, relPath, kind: "missing", detail });
+      logObjectFailure(`${ns}/${relPath} FAILED (missing): ${detail}`);
+    }
+  }
   const unverifiedKeys: string[] = [];
   let verified = 0;
   let unverified = 0;

@@ -53,6 +53,8 @@ export interface PushState {
   failedUploads: number;
   /** Object-mode failures (e.g. the checksum ledger could not be published). */
   failures: number;
+  /** Last ledger published by this host; null or absent means unknown. */
+  ledgerComplete?: boolean | null;
 }
 
 /** `.s3state/<ns>.push.json` */

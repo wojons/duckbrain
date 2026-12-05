@@ -184,6 +184,22 @@ async function captureStdout(
   return { stdout: lines.join("\n"), lines };
 }
 
+describe("ledger status", () => {
+  it.each([true, false, null])("reports recorded completeness %s", async (value) => {
+    writeConfig();
+    seedNamespace();
+    const statePath = path.join(nsRoot, ".s3state", "ns-a.push.json");
+    const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
+    if (value !== null) state.ledgerComplete = value;
+    fs.writeFileSync(statePath, JSON.stringify(state));
+    const report = await collectS3StatusReport(tmpDir, "ns-a");
+    expect(report.namespaces[0].ledgerComplete).toBe(value);
+    const output = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await s3Status(tmpDir, "ns-a");
+    expect(output.mock.calls.flat().join(" ")).toContain(value === true ? "ledger=complete" : value === false ? "ledger=INCOMPLETE" : "ledger=unknown/legacy");
+  });
+});
+
 describe("S3-STATUS-SCALE-001: recorded state answers status; listings are bounded samples", () => {
   it("DEFAULT status lists NOTHING and answers with the recorded count, labelled recorded", async () => {
     writeConfig();

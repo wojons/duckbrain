@@ -29,7 +29,9 @@ import {
   pullNamespace,
   syncAllNamespacesResult,
   ledgerKey,
+  parseLedger,
 } from "./sync";
+import { loadPushState } from "./freshness";
 import { DEFAULT_S3_CONFIG, type S3Config } from "./config";
 
 const md5 = (b: Buffer | string): string =>
@@ -40,7 +42,8 @@ const fake = vi.hoisted(() => {
   const FAKE_CLIENT = { __fakeS3Client: true } as unknown;
   const objects = new Map<string, { body: Buffer; etag?: string }>();
   const failGetKeys = new Set<string>();
-  return { FAKE_CLIENT, objects, failGetKeys };
+  const failPutKeys = new Set<string>();
+  return { FAKE_CLIENT, objects, failGetKeys, failPutKeys };
 });
 
 vi.mock("./client", () => ({
@@ -72,6 +75,7 @@ vi.mock("./client", () => ({
     key: string,
     body: Buffer,
   ): Promise<string> => {
+    if (fake.failPutKeys.has(key)) throw new Error(`stubbed PUT failure: ${key}`);
     const etag = `"${md5(body)}"`;
     fake.objects.set(key, { body: Buffer.from(body), etag });
     return etag;
@@ -121,11 +125,36 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "s3pull002-"));
   fake.objects.clear();
   fake.failGetKeys.clear();
+  fake.failPutKeys.clear();
 });
 
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
   vi.restoreAllMocks();
+});
+
+describe("partial push ledger", () => {
+  it("treats legacy completeness as unknown", () => {
+    const ledger = parseLedger(Buffer.from(JSON.stringify({ version: 1, ns: NS, files: {} })), NS);
+    expect(ledger).not.toBeNull();
+    expect(ledger?.complete).toBeUndefined();
+  });
+
+  it.each([true, false])("failed PUT=%s is reflected in a fresh restore", async (fail) => {
+    const srcRoot = path.join(root, "src");
+    seedNamespace(path.join(srcRoot, NS));
+    if (fail) fake.failPutKeys.add(`${NS_PREFIX}${MISSING_REL}`);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await pushNamespace(CFG, NS, srcRoot);
+    const ledger = JSON.parse(fake.objects.get(ledgerKey(CFG, NS))!.body.toString());
+    expect(ledger.complete).toBe(!fail);
+    expect(loadPushState(srcRoot, NS)?.ledgerComplete).toBe(!fail);
+    expect(ledger.unbackedPaths).toEqual(fail ? [MISSING_REL] : []);
+    const result = await syncAllNamespacesResult(CFG, path.join(root, "empty"), "pull");
+    expect(result.failed).toBe(fail ? 1 : 0);
+    if (fail) expect(result.failures[0].error).toContain(MISSING_REL);
+  });
 });
 
 describe("s3 pull completeness — ledger-listed but absent remotely (S3-PULL-COMPLETENESS-001)", () => {
