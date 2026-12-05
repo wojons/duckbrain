@@ -1,0 +1,48 @@
+{
+  "tick": "duckbrain-foreman-2026-12-05-22-45-54",
+  "project": "duckbrain",
+  "block": "DOC",
+  "resumed_from": "duckbrain-foreman-2026-12-05-20-50-07",
+  "resume_reason": "prior tick stranded by dead worker-dispatch plane after DOC-25 landed; DOC-26 + S3-PULL-MANIFEST-GUARD-001 still ready with valid worktrees/briefs; S3-ENGINE-INTEGRATION-TEST-001 now has an unmerged implementation commit (902645d7) => verify-recovery leg, not a dispatch",
+  "block_state": "DOC block 54/61 done (DOC-25 landed 00140b18, closed event 8977); 4 ready rows remain",
+  "mode": "wave (2 dispatch slots) + 1 foreman verify-recovery leg",
+  "wave_budget": 12,
+  "slots": 2,
+  "slots_arithmetic": "nproc=16, load1=13.36 -> 16 - ceil(13.36)=14 -> max(1, min(6, 2)) = 2; loaded box means fewer workers, never idle",
+  "base_sha": "6cdd8d5d (worktree branches)",
+  "origin_main_at_manifest": "a5b90b1d",
+  "dispatch_channel": "delegate_task in-process subagents",
+  "dispatch_channel_reason": "gateway session.create plane dead (measured 22:47-22:52Z: /health 200 in 12ms but 6458 journal lines/25min hot loop, 13 'session.create storage failure' today, state.db 57G; hermes -z probe -> 'Gateway connection failed; no local fallback'; hermes chat same class per prior tick 25+ failures 21:44-22:26Z). Gateway restart owner-gated (DISPATCH-GATEWAY-001). Fallback per coding-hermes-foreman-duckbrain ops skill: in-process subagents bound to same worktrees/briefs.",
+  "seat_deviation": "configured worker model morph-kimik31@morph is unreachable through the dead CLI dispatch plane; children inherit parent seat (glm-5.3-flash@custom). Disclosed on rows at closeout.",
+  "workers": [
+    {
+      "row": "DOC-26",
+      "worktree": "/home/kara/worktrees/duckbrain-DOC-26",
+      "branch": "wt/DOC-26",
+      "brief": "/home/kara/.hermes/cache/scratch/brief-DOC-26-wf2051.txt",
+      "kind": "docs"
+    },
+    {
+      "row": "S3-PULL-MANIFEST-GUARD-001",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-PULL-MANIFEST-GUARD-001",
+      "branch": "wt/S3-PULL-MANIFEST-GUARD-001",
+      "brief": "/home/kara/.hermes/cache/scratch/brief-S3-PULL-MANIFEST-GUARD-001-wf2051.txt",
+      "kind": "code"
+    }
+  ],
+  "recovery_leg": {
+    "row": "S3-ENGINE-INTEGRATION-TEST-001",
+    "worktree": "/home/kara/worktrees/duckbrain-S3-ENGINE-INTEGRATION-TEST-001",
+    "branch": "wt/S3-ENGINE-INTEGRATION-TEST-001",
+    "implementation_commit": "902645d7",
+    "plan": "foreman verifies in-tree (integration suite via docker MinIO + tsc), merges with gates, judges from canonical, closes per class-level close order"
+  },
+  "not_dispatched": [
+    {
+      "row": "S3-READ-AMPLIFICATION-001",
+      "seam": "excluded by slots (2 < 3 dispatchable) AND seam collision: compact verb edits src/s3/sync.ts + src/s3/cli.ts, the same files as in-flight PULL-MANIFEST-GUARD (pullNamespace region); repopulate next tick"
+    }
+  ],
+  "independence_check": "DOC-26 touches docs/agentic-memory-roadmap.md + skills/duckbrain-usage/SKILL.md only; PULL-MANIFEST-GUARD touches src/s3/manifest.ts + pullNamespace region of src/s3/sync.ts + new test file. Disjoint file sets, disjoint seams. Recovery leg (tests/ only) predates the wave and merges first.",
+  "previous_tick_failure": "ticks 20-18-51 and 20-50-07 both stranded by the same dispatch-plane class; this tick probes the plane first, records fresh evidence, and routes around it instead of re-dispatching into the dead channel."
+}
