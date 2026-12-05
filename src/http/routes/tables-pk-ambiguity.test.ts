@@ -150,7 +150,7 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
     expect(other.body[0].name).toBe("two");
   });
 
-  it("PATCH whose predicate matches >1 row refuses 409 PK_AMBIGUOUS — never {updated:2}", async () => {
+  it("PATCH whose predicate matches >1 row refuses 409 AMBIGUOUS_PK — never {updated:2}", async () => {
     const app = createHttpServer({ authType: "none" });
     const res = await request(app, "PATCH", `${dupe}?pk=eq.1`, {
       name: "fan-out",
@@ -169,7 +169,7 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
     ]);
   });
 
-  it("DELETE whose predicate matches >1 row refuses 409 PK_AMBIGUOUS", async () => {
+  it("DELETE whose predicate matches >1 row refuses 409 AMBIGUOUS_PK", async () => {
     const app = createHttpServer({ authType: "none" });
     const res = await request(app, "DELETE", `${dupe}?pk=eq.1`);
     expect(res.status).toBe(409);
@@ -188,7 +188,7 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
     expect(gone.body).toHaveLength(0);
   });
 
-  it("PUT /:table/:pk whose pk matches >1 row refuses 409 PK_AMBIGUOUS — never replaces both", async () => {
+  it("PUT /:table/:pk whose pk matches >1 row refuses 409 AMBIGUOUS_PK — never replaces both", async () => {
     const app = createHttpServer({ authType: "none" });
     const res = await request(app, "PUT", `${dupe}/1`, { name: "replaced" });
     expect(res.status).toBe(409);
