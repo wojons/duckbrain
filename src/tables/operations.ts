@@ -152,7 +152,24 @@ function admitKeyedWrite(
       replay: { status: admission.status, body: admission.body },
     };
   }
+  // A reservation is durable before mutation. An interrupted or unaudited
+  // write must fail closed on retry, including after a process restart.
+  const pending = admitIdempotentWrite(ns, { ...idempotency, scope: `pending:${idempotency.scope}` });
+  if (pending.kind === "conflict") return pending;
+  if (pending.kind === "replay") return { kind: "replay", replay: { status: pending.status, body: pending.body } };
   return { kind: "proceed" };
+}
+
+async function reserveKeyedWrite(ns: string, request?: IdempotentWriteRequest): Promise<void> {
+  if (!request) return;
+  await recordIdempotentResult(ns, `pending:${request.scope}`, request.key, request.bodyHash, 503, {
+    code: "AUDIT_APPEND_FAILED",
+    error: "The keyed mutation is pending or its audit could not be confirmed; manual reconciliation is required",
+  });
+}
+
+async function finishKeyedWrite(ns: string, request: IdempotentWriteRequest | undefined, status: number, body: unknown): Promise<void> {
+  if (request) await recordIdempotentResult(ns, request.scope, request.key, request.bodyHash, status, body);
 }
 
 /** View a schema.json declaration through the legacy TableDeclaration shape. */
@@ -942,6 +959,7 @@ export async function insertTableRows(
         }
         if (admission.kind === "replay") return { replay: admission.replay } as const;
         assertNoDuplicatePrimaryKeys(namespaceDir(ns), declaration, coerced);
+        await reserveKeyedWrite(ns, idempotency);
       } finally {
         releaseNamespaceWriteLock(checkLock);
       }
@@ -1043,18 +1061,8 @@ export async function insertTableRows(
       };
     }
     assertNoDuplicatePrimaryKeys(nsDirAbs, declaration, coerced);
+    await reserveKeyedWrite(ns, idempotency);
     appended = appendRowsToTable(nsDirAbs, declaration, coerced, configured);
-    if (idempotency) {
-      // fsync-before-ack: the binding is durable before the 201 leaves.
-      await recordIdempotentResult(
-        ns,
-        idempotency.scope,
-        idempotency.key,
-        idempotency.bodyHash,
-        201,
-        { inserted: appended.inserted },
-      );
-    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
@@ -1100,6 +1108,8 @@ export async function insertTableRows(
       );
     }
   }
+  // Only publish success after every required audit append has completed.
+  await finishKeyedWrite(ns, idempotency, 201, { inserted: appended.inserted });
   return {
     inserted: appended.inserted,
     durability: { configured, achieved: appended.achieved },
@@ -1179,6 +1189,7 @@ export async function mutateFilteredTableRows(
       }
       candidates.push({ value, location, patch });
     }
+    await reserveKeyedWrite(ns, idempotency);
     for (const candidate of candidates) {
       const outcome = patchBody
         ? patchRowsByPk(nsDir, declaration, col, candidate.value, candidate.patch, { mode: configured })
@@ -1190,18 +1201,6 @@ export async function mutateFilteredTableRows(
         locations.push(location);
       }
     }
-    if (idempotency) {
-      // fsync-before-ack, inside the namespace write lock: the binding names
-      // the row count this request produced, so a retry replays it.
-      await recordIdempotentResult(
-        ns,
-        idempotency.scope,
-        idempotency.key,
-        idempotency.bodyHash,
-        200,
-        patchBody ? { updated: locations.length } : { deleted: locations.length },
-      );
-    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
@@ -1211,6 +1210,7 @@ export async function mutateFilteredTableRows(
       targetPath: namespaceRelativePath(nsDir, location.filePath), dataLine: location.line, row: location.row,
     });
   }
+  await finishKeyedWrite(ns, idempotency, 200, patchBody ? { updated: locations.length } : { deleted: locations.length });
   return { affected: locations.length, durability: { configured, achieved } };
 }
 
@@ -1335,6 +1335,7 @@ export async function updateTableRows(
         ...patchBody,
       });
       for (const key of Object.keys(patchBody)) coercedBody[key] = merged[key];
+      await reserveKeyedWrite(ns, idempotency);
       patchOutcome = patchRowsByPk(
         nsDir,
         declaration,
@@ -1361,19 +1362,7 @@ export async function updateTableRows(
         location = findRowLineByPk(nsDir, declaration, col, lookupValue);
       }
     }
-    if (idempotency) {
-      // fsync-before-ack, inside the namespace write lock: the binding names
-      // the result this request produced ({updated: N} — zero included), so a
-      // retry returns the SAME answer instead of re-applying the patch.
-      await recordIdempotentResult(
-        ns,
-        idempotency.scope,
-        idempotency.key,
-        idempotency.bodyHash,
-        200,
-        { updated: mutated },
-      );
-    }
+    if (existing === null) await reserveKeyedWrite(ns, idempotency);
   } catch (error) {
     if (!(error instanceof PolicyRefusal)) throw error;
   } finally {
@@ -1390,6 +1379,7 @@ export async function updateTableRows(
   }
   // No matching row: nothing was written and there is nothing to audit.
   if (mutated === 0) {
+    if (policyDenial === null) await finishKeyedWrite(ns, idempotency, 200, { updated: 0 });
     return { updated: 0, durability: { configured, achieved: configured } };
   }
   if (location === null) {
@@ -1410,6 +1400,7 @@ export async function updateTableRows(
       row: location.row,
     },
   );
+  await finishKeyedWrite(ns, idempotency, 200, { updated: mutated });
   return {
     updated: mutated,
     durability: {
@@ -1511,24 +1502,15 @@ export async function deleteTableRows(
     }
   }
   try {
+    await reserveKeyedWrite(ns, idempotency);
     deleteOutcome = deleteRowsByPk(nsDir, declaration, col, value, configured);
     removed = deleteOutcome.mutated;
-    if (idempotency) {
-      // fsync-before-ack, inside the namespace write lock.
-      await recordIdempotentResult(
-        ns,
-        idempotency.scope,
-        idempotency.key,
-        idempotency.bodyHash,
-        200,
-        { deleted: removed },
-      );
-    }
   } finally {
     releaseNamespaceWriteLock(lock);
   }
   // Nothing matched: no tombstone to record, nothing was deleted.
   if (removed === 0) {
+    await finishKeyedWrite(ns, idempotency, 200, { deleted: 0 });
     return { deleted: 0, durability: { configured, achieved: configured } };
   }
   if (location === null) {
@@ -1549,6 +1531,7 @@ export async function deleteTableRows(
       row: location.row,
     },
   );
+  await finishKeyedWrite(ns, idempotency, 200, { deleted: removed });
   return {
     deleted: removed,
     durability: { configured, achieved: deleteOutcome?.achieved ?? configured },
