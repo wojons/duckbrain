@@ -1,0 +1,48 @@
+JUDGE-TIER2-001 evidence — collected 2026-12-05T13:49:15Z
+
+== gitreins repo state ==
+a10a9ef27225791bb5460bea21501f76c1de05cf
+a10a9ef27225791bb5460bea21501f76c1de05cf
+0
+
+== merge-base receipt (AC) ==
+5ffae52c IS ancestor of github/main: OK
+5ffae52cfcc7c2e3afda07c6bb2f566941dd08d0 fix(judge): a non-UTF-8 tool line cannot kill a grading; a cap names its criteria (JUDGE-TIER2-001)
+
+== tracked tier-2 test files ==
+[gw3] [  4%] PASSED tests/test_judge_tier2_grading.py::TestCapVerdictNamesCriteria::test_no_graded_criteria_still_yields_one_item_each 
+[gw3] [  8%] PASSED tests/test_judge_tier2_grading.py::TestGradingCostIsVisible::test_each_graded_criterion_carries_its_own_spend 
+[gw3] [ 12%] PASSED tests/test_judge_tier2_grading.py::TestGradingCostIsVisible::test_progress_line_is_logged_before_the_cap 
+[gw3] [ 16%] PASSED tests/test_judge_tier2_grading.py::TestUsageRowOnFailedRun::test_row_written_when_evaluate_raises 
+[gw0] [ 20%] PASSED tests/test_judge_tier2_grading.py::TestUndecodableOutput::test_control_strict_decode_still_raises 
+[gw0] [ 24%] PASSED tests/test_judge_tier2_grading.py::TestCapVerdictNamesCriteria::test_cap_verdict_is_never_bare_incomplete 
+[gw0] [ 28%] PASSED tests/test_judge_tier2_grading.py::TestUsageRowOnFailedRun::test_cap_error_is_not_double_punctuated 
+[gw3] [ 32%] PASSED tests/test_judge_tier2_grading.py::TestUsageRowOnFailedRun::test_row_written_when_a_verdict_lands 
+[gw3] [ 36%] PASSED tests/test_judge_tier2_grading.py::TestUsageRowOnFailedRun::test_ephemeral_run_still_writes_nothing 
+[gw2] [ 40%] PASSED tests/test_judge_tier2_grading.py::TestUndecodableOutput::test_evaluator_tool_result_carries_replacement_char 
+[gw1] [ 44%] PASSED tests/test_judge_tier2_grading.py::TestUndecodableOutput::test_run_bounded_returns_replacement_char 
+[gw2] [ 48%] PASSED tests/test_judge_tier2_grading.py::TestCapVerdictNamesCriteria::test_task_without_criteria_does_not_invent_items 
+[gw1] [ 52%] PASSED tests/test_judge_tier2_grading.py::TestCapVerdictNamesCriteria::test_graded_and_ungraded_are_both_named 
+[gw0] [ 56%] PASSED tests/test_judge_tier2_grading.py::TestUnparseableVerdictRetry::test_parseable_first_reply_is_not_retried 
+[gw2] [ 60%] PASSED tests/test_judge_tier2_grading.py::TestReviewScopeSummarySnapshot::test_scope_line_snapshot[repo-read] 
+[gw1] [ 64%] PASSED tests/test_judge_tier2_grading.py::TestReviewScopeSummarySnapshot::test_scope_line_snapshot[diff-only] 
+[gw1] [ 68%] PASSED tests/test_tier2_aggregation.py::test_all_pass_zero_ungraded_overrides_stale_incomplete_label 
+[gw2] [ 72%] PASSED tests/test_judge_tier2_grading.py::TestReviewScopeSummarySnapshot::test_excluding_scope_snapshot 
+[gw1] [ 76%] PASSED tests/test_tier2_aggregation.py::test_empty_item_list_does_not_pass 
+[gw1] [ 80%] PASSED tests/test_tier2_aggregation.py::test_degraded_skipped_marker_remains_readable_downstream 
+[gw2] [ 84%] PASSED tests/test_tier2_aggregation.py::test_pipeline_normalizes_filed_stage_outcome_and_summary 
+[gw3] [ 88%] PASSED tests/test_judge_tier2_grading.py::TestUnparseableVerdictRetry::test_both_replies_unparseable_terminal_incomplete 
+[gw0] [ 92%] PASSED tests/test_judge_tier2_grading.py::TestUnparseableVerdictRetry::test_unparseable_reply_is_retried_once_and_retry_wins 
+tests/test_tier2_aggregation.py::test_one_failed_item_does_not_pass 
+[gw0] [ 96%] PASSED tests/test_tier2_aggregation.py::test_one_failed_item_does_not_pass 
+[gw3] [100%] PASSED tests/test_judge_tier2_grading.py::TestUnparseableVerdictRetry::test_retry_transport_error_degrades_to_incomplete 
+============================== 25 passed in 2.36s ==============================
+
+== full suite ==
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4101 passed, 17 skipped, 2 warnings in 112.53s (0:01:52)
+
+== deployed pipx engine (recorded as UNVERIFIED upgrade per AC) ==
+    - git-filter-repo
+   package gitreins 0.23.0, installed using Python 3.14.4
+NOTE: fix marker NOT present in deployed pipx copy
