@@ -1173,8 +1173,20 @@ export async function mutateFilteredTableRows(
     const candidates: Array<{ value: string; location: RowLineLocation; patch: Record<string, unknown> }> = [];
     for (const row of rows) {
       const value = String(row[col.name]);
-      if (countAmbiguousPkMatches(nsDir, declaration, col, value) > 1) {
-        throw new ApiError(`Primary key '${value}' is ambiguous`, 409, "PK_AMBIGUOUS");
+      const ambiguousMatches = countAmbiguousPkMatches(
+        nsDir,
+        declaration,
+        col,
+        value,
+      );
+      if (ambiguousMatches > 1) {
+        throw new ApiError(
+          `pk ${col.name}=${value} matches ${ambiguousMatches} rows of table ` +
+            `'${declaration.name}'; refusing the ambiguous filtered mutation ` +
+            `(a primary key must address exactly one row)`,
+          409,
+          "AMBIGUOUS_PK",
+        );
       }
       const location = findRowLineByPk(nsDir, declaration, col, value);
       if (!location) throw new ApiError("Matching row could not be located", 500, "AUDIT_APPEND_FAILED");
@@ -1288,15 +1300,21 @@ export async function updateTableRows(
   // INSIDE the namespace write lock so the count cannot interleave with
   // another writer. Versioned (current.jsonl) tables are never ambiguous
   // (countAmbiguousPkMatches folds their images to one logical row).
-  if (countAmbiguousPkMatches(nsDir, declaration, col, value) > 1) {
+  const ambiguousMatches = countAmbiguousPkMatches(
+    nsDir,
+    declaration,
+    col,
+    value,
+  );
+  if (ambiguousMatches > 1) {
     releaseNamespaceWriteLock(lock);
     throw new ApiError(
-      `pk=eq.${value} matches more than one row of '${declaration.name}'; ` +
-        `refusing the ambiguous PATCH (pk must address exactly one row). ` +
-        `Resolve the duplicate rows first — this table predates the ` +
-        `duplicate-PK refusal.`,
+      `pk ${col.name}=${value} matches ${ambiguousMatches} rows of table ` +
+        `'${declaration.name}'; refusing the ambiguous PATCH (a primary ` +
+        `key must address exactly one row). Resolve the duplicate legacy ` +
+        `rows first — this table predates the duplicate-PK refusal.`,
       409,
-      "PK_AMBIGUOUS",
+      "AMBIGUOUS_PK",
     );
   }
   try {
@@ -1446,16 +1464,22 @@ export async function deleteTableRows(
   }
   // REST-PK-UNIQUENESS-001 AC3: same single-row guarantee as PATCH — a
   // pk predicate matching >1 physical row (legacy data) is refused 409
-  // PK_AMBIGUOUS instead of deleting every match.
-  if (countAmbiguousPkMatches(nsDir, declaration, col, value) > 1) {
+  // AMBIGUOUS_PK instead of deleting every match.
+  const ambiguousMatches = countAmbiguousPkMatches(
+    nsDir,
+    declaration,
+    col,
+    value,
+  );
+  if (ambiguousMatches > 1) {
     releaseNamespaceWriteLock(lock);
     throw new ApiError(
-      `pk=eq.${value} matches more than one row of '${declaration.name}'; ` +
-        `refusing the ambiguous DELETE (pk must address exactly one row). ` +
-        `Resolve the duplicate rows first — this table predates the ` +
-        `duplicate-PK refusal.`,
+      `pk ${col.name}=${value} matches ${ambiguousMatches} rows of table ` +
+        `'${declaration.name}'; refusing the ambiguous DELETE (a primary ` +
+        `key must address exactly one row). Resolve the duplicate legacy ` +
+        `rows first — this table predates the duplicate-PK refusal.`,
       409,
-      "PK_AMBIGUOUS",
+      "AMBIGUOUS_PK",
     );
   }
   let removed = 0;
@@ -1735,17 +1759,23 @@ export async function upsertTableRow(
   }
   // REST-PK-UNIQUENESS-001 AC3: same single-row guarantee as PATCH/DELETE —
   // a pk predicate matching >1 physical row (legacy data) is refused 409
-  // PK_AMBIGUOUS instead of replacing every match. The lock is released on
+  // AMBIGUOUS_PK instead of replacing every match. The lock is released on
   // the throw path; everything below runs under it.
-  if (countAmbiguousPkMatches(nsDir, declaration, col, value) > 1) {
+  const ambiguousMatches = countAmbiguousPkMatches(
+    nsDir,
+    declaration,
+    col,
+    value,
+  );
+  if (ambiguousMatches > 1) {
     releaseNamespaceWriteLock(lock);
     throw new ApiError(
-      `pk=eq.${value} matches more than one row of '${declaration.name}'; ` +
-        `refusing the ambiguous PUT (pk must address exactly one row). ` +
-        `Resolve the duplicate rows first — this table predates the ` +
-        `duplicate-PK refusal.`,
+      `pk ${col.name}=${value} matches ${ambiguousMatches} rows of table ` +
+        `'${declaration.name}'; refusing the ambiguous PUT (a primary ` +
+        `key must address exactly one row). Resolve the duplicate legacy ` +
+        `rows first — this table predates the duplicate-PK refusal.`,
       409,
-      "PK_AMBIGUOUS",
+      "AMBIGUOUS_PK",
     );
   }
 

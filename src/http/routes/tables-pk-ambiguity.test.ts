@@ -1,6 +1,6 @@
 /**
  * REST-PK-UNIQUENESS-001 AC3 — a pk-addressed mutation touches EXACTLY ONE
- * row, and refuses with 409 `PK_AMBIGUOUS` when the predicate would match
+ * row, and refuses with 409 `AMBIGUOUS_PK` when the predicate would match
  * more than one.
  *
  * AC1 (tables-write-uniqueness.test.ts) keeps duplicate primary keys out
@@ -156,8 +156,9 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
       name: "fan-out",
     });
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe("PK_AMBIGUOUS");
-    expect(res.body.error).toContain("more than one row");
+    expect(res.body.code).toBe("AMBIGUOUS_PK");
+    expect(res.body.error).toContain("matches 2 rows");
+    expect(res.body.error).toContain("id=1");
 
     // NEITHER legacy row was mutated: the refusal is pre-write, all-or-nothing.
     const rows = await request(app, "GET", `${dupe}?pk=eq.1`);
@@ -172,7 +173,7 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
     const app = createHttpServer({ authType: "none" });
     const res = await request(app, "DELETE", `${dupe}?pk=eq.1`);
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe("PK_AMBIGUOUS");
+    expect(res.body.code).toBe("AMBIGUOUS_PK");
 
     // Both rows survive the refusal.
     const rows = await request(app, "GET", `${dupe}?pk=eq.1`);
@@ -191,8 +192,9 @@ describe("REST-PK-UNIQUENESS-001 AC3: pk mutations touch exactly one row", () =>
     const app = createHttpServer({ authType: "none" });
     const res = await request(app, "PUT", `${dupe}/1`, { name: "replaced" });
     expect(res.status).toBe(409);
-    expect(res.body.code).toBe("PK_AMBIGUOUS");
-    expect(res.body.error).toContain("more than one row");
+    expect(res.body.code).toBe("AMBIGUOUS_PK");
+    expect(res.body.error).toContain("matches 2 rows");
+    expect(res.body.error).toContain("id=1");
 
     // NEITHER legacy row was replaced: the refusal is pre-write, all-or-nothing.
     const rows = await request(app, "GET", `${dupe}?pk=eq.1`);
