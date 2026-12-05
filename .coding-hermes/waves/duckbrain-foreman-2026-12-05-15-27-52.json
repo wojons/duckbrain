@@ -1,0 +1,22 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-05-15-27-52",
+  "tick": "duckbrain-foreman-2026-12-05-15-27-52",
+  "block": "DF-BOARDWAKE-002",
+  "mode": "serial",
+  "serial_reason": "block is a singleton (1 ready row); all top DRIVE blocks are singletons; wave budget 12 unused; slots=6 by load formula (16 cores, loadavg 8.17) but only 1 ready row in the chosen block",
+  "workers": [],
+  "rows": [
+    {
+      "id": "DF-BOARDWAKE-002",
+      "disposition": "closed evidence-only (JUDGE-TIER2-001 precedent)",
+      "worktree": null,
+      "branch": null,
+      "product_commit": "coding-hermes/skills@61815596c91c334bd9bdd97550ffd96bea14f4be",
+      "evidence_run_id": "dfboardwake002-local",
+      "tier2": "skipped+disclosed (deliverable is locked-repo skill text, not a duckbrain code diff; gitreins run here would grade an empty diff)"
+    }
+  ],
+  "closed": ["DF-BOARDWAKE-002"],
+  "open": [],
+  "notes": "AC3 runtime-conditional: zero board_wake events in gateway.log since arming; clause armed, first zero-ready wake exercises it. CI: 15:02Z run failed (16 unclassified docs-examples blocks from REST-PK-AMBIGUITY-001 close), already fixed at HEAD by f2bb66ed; 15:13Z run success."
+}
