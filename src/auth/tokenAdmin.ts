@@ -212,7 +212,7 @@ function normalizeNamespaces(raw: unknown): string[] | undefined {
 }
 
 function normalizeRoles(raw: unknown): Role[] {
-  if (raw === undefined) return ["admin"];
+  if (raw === undefined) return ["analyst"];
   if (!Array.isArray(raw)) fail("roles must be an array.", "INVALID_REQUEST");
   const roles: Role[] = [];
   for (const value of raw) {
@@ -227,7 +227,7 @@ function normalizeRoles(raw: unknown): Role[] {
   if (roles.length === 0) {
     fail(
       "A token with an empty role list can do nothing; omit roles to mint an " +
-        "admin token or name at least one role.",
+        "analyst token or name at least one role.",
       "INVALID_REQUEST",
     );
   }
@@ -398,7 +398,7 @@ export function generateTokenSecret(): string {
 export function summarizeEntry(entry: ApiKeyEntry): TokenSummary {
   const summary: TokenSummary = {
     name: entry.name,
-    roles: (entry.roles ?? ["admin"]) as Role[],
+    roles: (entry.roles ?? ["analyst"]) as Role[],
     ...(entry.namespaces ? { namespaces: [...entry.namespaces] } : {}),
     ...(entry.tableGrants ? { tableGrants: { ...entry.tableGrants } } : {}),
     ...(entry.sql ? { sql: { ...entry.sql } } : {}),

@@ -113,7 +113,7 @@ const AUTH_CONFIG = {
   type: "apikey" as const,
   apiKeys: [
     { key: "unrestricted-key", name: "unrestricted-agent" },
-    { key: "scoped-key", name: "scoped-agent", namespaces: ["a"] },
+    { key: "scoped-key", name: "scoped-agent", namespaces: ["a"], roles: ["writer" as const] },
   ],
 };
 

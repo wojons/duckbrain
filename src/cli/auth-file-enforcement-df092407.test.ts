@@ -122,7 +122,7 @@ function writeScratchAuthFile(dir: string): string {
     JSON.stringify({
       users: [],
       apiKeys: [
-        { key: KEY, name: "df092407-scratch" },
+        { key: KEY, name: "df092407-scratch", roles: ["writer"] },
         {
           key: OTHER_NS_KEY,
           name: "df092407-scoped",

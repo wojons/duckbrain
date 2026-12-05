@@ -2254,7 +2254,7 @@ async function squashCommand(args: string[]): Promise<void> {
  *
  * TOKEN-ROLES-001: --role=<r> grants — repeatable, `=`-form and space form
  * (same raw-args scan). Valid: admin, writer, analyst, uploader. Absent =
- * ["admin"] (backward-compat default). Unknown roles are a fatal error.
+ * ["analyst"] (read-only default). Unknown roles are a fatal error.
  *
  * DF-2026-29 (memory-fabric): --table-grant=<table>=<grant> (repeatable),
  * --expires-at=<ISO> / --expires-in=<dur> (scalar), and the --fabric-writer
@@ -2525,7 +2525,7 @@ async function tokenCommand(args: string[]): Promise<void> {
       roleGrants.push(trimmed);
     }
   }
-  const grantedRoles = roleGrants.length > 0 ? roleGrants : ["admin"];
+  const grantedRoles = roleGrants.length > 0 ? roleGrants : ["analyst"];
 
   // DF-2026-29: explicit per-table grants, token expiry, and the
   // --fabric-writer preset. All of it is validated BEFORE the random token is
@@ -2651,7 +2651,7 @@ async function tokenCommand(args: string[]): Promise<void> {
   }
 
   // Add new token — namespaces carries the grants when scoped; roles carries
-  // the SUPA-4 role grants (default ["admin"] for back-compat).
+  // the SUPA-4 role grants (default ["analyst"]).
   // TOKEN-NAME-001: --name accepts BOTH spellings, exactly like --namespace,
   // --role and --auth-file above. This is not cosmetic. parseArgs turns a
   // bare `--name` into the literal string "true", and a token's name IS the

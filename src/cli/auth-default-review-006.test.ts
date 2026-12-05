@@ -125,7 +125,7 @@ function writeScratchAuthFile(dir: string): string {
     authFile,
     JSON.stringify({
       users: [],
-      apiKeys: [{ key: SCRATCH_KEY, name: "review-006-scratch" }],
+      apiKeys: [{ key: SCRATCH_KEY, name: "review-006-scratch", roles: ["writer"] }],
     }),
   );
   return authFile;

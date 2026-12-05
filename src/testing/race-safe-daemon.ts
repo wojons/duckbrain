@@ -369,7 +369,7 @@ export function mintScratchToken(dataDir: string): {
   token: string;
 } {
   const authFile = path.join(dataDir, "scratch-auth.json");
-  const res = spawnSync(process.execPath, [BIN_PATH, "token", "--name=test"], {
+  const res = spawnSync(process.execPath, [BIN_PATH, "token", "--name=test", "--role=writer"], {
     env: { ...process.env, DUCKBRAIN_AUTH_FILE: authFile },
     encoding: "utf-8",
   });

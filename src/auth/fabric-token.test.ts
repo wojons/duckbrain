@@ -727,7 +727,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
     expect(entry.expiresAt).toBe("2030-06-01T00:00:00.000Z");
   });
 
-  it("leaves the historical default entry byte-shape unchanged", async () => {
+  it("mints the default entry with an analyst role", async () => {
     const scratch = scratchAuthFile("fabric-token-default-");
     const { exitCode, stdout, stderr } = await runToken([
       "--name=fabric-token-default",
@@ -736,7 +736,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
 
     expect(stderr).toBe("");
     expect(exitCode ?? 0).toBe(0);
-    expect(stdout).toContain("Roles: admin");
+    expect(stdout).toContain("Roles: analyst");
     expect(stdout).toContain("Namespace grants: all namespaces (unrestricted)");
     expect(stdout).not.toContain("Table grants:");
     expect(stdout).not.toContain("Expires:");
@@ -748,7 +748,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
     expect(entry).toEqual({
       keyHash: hashApiKey(token),
       name: "fabric-token-default",
-      roles: ["admin"],
+      roles: ["analyst"],
     });
   });
 
@@ -767,7 +767,7 @@ describe("DF-2026-29 explicit --table-grant / --expires-* minting", () => {
       "name",
       "roles",
     ]);
-    expect(entry.roles).toEqual(["admin"]);
+    expect(entry.roles).toEqual(["analyst"]);
     expect(entry.expiresAt).toBeDefined();
   });
 });

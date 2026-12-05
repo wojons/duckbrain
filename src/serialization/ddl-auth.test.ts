@@ -157,8 +157,7 @@ describe("SUPA-6 DDL authorization", () => {
     expect(evolved.ok).toBe(true);
     expect(evolved.schemaVersion).toBe(2);
 
-    // `auth.mode = none` (no principal) keeps local deployments working, and a
-    // pre-SUPA-4 token shape (roles undefined) stays admin-equivalent.
+    // Local auth=none remains supported; legacy tokens cannot perform DDL.
     const anonymous = await addColumn(
       NS,
       {
@@ -168,14 +167,13 @@ describe("SUPA-6 DDL authorization", () => {
       { namespacesPath: root, scheduleCommit: () => undefined },
     );
     expect(anonymous.ok).toBe(true);
-    const legacyToken = await addColumn(
+    await expect(addColumn(
       NS,
       {
         table: "scores",
         column: { name: "legacy", type: "string", nullable: true },
       },
       options(root, principal(undefined)),
-    );
-    expect(legacyToken.ok).toBe(true);
+    )).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
   });
 });

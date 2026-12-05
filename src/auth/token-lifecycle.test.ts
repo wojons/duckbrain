@@ -155,19 +155,22 @@ describe("SUPA-4 token lifecycle", () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining("legacy-agent"));
   });
 
-  it("legacy no-role token stays admin-equivalent and logs deprecation by name", async () => {
+  it("legacy no-role token logs the previous admin-default count at startup", async () => {
     const token = "d".repeat(32);
     writeStore(file, {
       apiKeys: [{ keyHash: hashApiKey(token), name: "old-agent" }],
     });
+    const before = fs.readFileSync(file, "utf-8");
     const log = vi.fn();
     const backend = createAuthBackend({
       type: "apikey",
       store: new FileAuthStore(file, { log }),
     });
     const principal = await backend.authenticate(requestWithKey(token));
+    expect(fs.readFileSync(file, "utf-8")).toBe(before);
     expect(principal?.roles).toBeUndefined();
     expect(log).toHaveBeenCalledWith(expect.stringContaining("old-agent"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("1 API key(s) previously used the legacy admin-by-default"));
     expect(log.mock.calls.flat().join(" ")).not.toContain(token);
   });
 

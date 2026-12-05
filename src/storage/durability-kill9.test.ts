@@ -75,7 +75,7 @@ async function makeFixture(): Promise<Fixture> {
     authFilePath,
     JSON.stringify({
       users: [],
-      apiKeys: [{ key: SCRATCH_KEY, name: "kill9-scratch" }],
+      apiKeys: [{ key: SCRATCH_KEY, name: "kill9-scratch", roles: ["writer"] }],
     }),
     "utf-8",
   );

@@ -193,7 +193,7 @@ describe("TOKEN-ROLES-001 token command --role scoping", () => {
     expect(parsed.apiKeys).toEqual([]);
   });
 
-  it("no --role keeps the back-compat default [admin]", async () => {
+  it("no --role defaults to analyst", async () => {
     const scratch = scratchAuthStore("token-roles-dflt-");
 
     const { exitCode, stdout, stderr } = await runTokenInProcess([
@@ -204,8 +204,8 @@ describe("TOKEN-ROLES-001 token command --role scoping", () => {
     expect(stderr).not.toContain("unknown role");
     expect(exitCode ?? 0).toBe(0);
     const token = mintedToken(stdout);
-    expect(stdout).toContain("Roles: admin");
-    expectScratchRoles(scratch, token, "token-roles-dflt", ["admin"]);
+    expect(stdout).toContain("Roles: analyst");
+    expectScratchRoles(scratch, token, "token-roles-dflt", ["analyst"]);
   });
 
   it("repeated identical roles are deduped", async () => {

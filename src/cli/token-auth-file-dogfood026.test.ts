@@ -122,7 +122,7 @@ function expectScratchHasToken(
   );
   expect(entry).toBeDefined();
   expect(entry.name).toBe(name);
-  expect(entry.roles).toEqual(["admin"]);
+  expect(entry.roles).toEqual(["analyst"]);
   expect(entry).not.toHaveProperty("key");
   expect(fs.readFileSync(authFile, "utf-8")).not.toContain(token);
 }

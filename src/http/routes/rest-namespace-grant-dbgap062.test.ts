@@ -80,8 +80,8 @@ const AUTH_CONFIG = {
   type: "apikey" as const,
   auditDenial: AUDIT,
   apiKeys: [
-    { key: "unrestricted-key", name: "unrestricted-agent" },
-    { key: "scoped-a-key", name: "scoped-agent", namespaces: ["a"] },
+    { key: "unrestricted-key", name: "unrestricted-agent", roles: ["admin" as const] },
+    { key: "scoped-a-key", name: "scoped-agent", namespaces: ["a"], roles: ["admin" as const] },
     { key: "scoped-ab-key", name: "scoped-ab-agent", namespaces: ["a", "b"] },
     {
       key: "scoped-default-key",

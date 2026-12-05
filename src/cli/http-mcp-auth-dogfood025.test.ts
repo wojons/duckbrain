@@ -62,7 +62,7 @@ function writeScratchAuthFile(dir: string): string {
     authFile,
     JSON.stringify({
       users: [],
-      apiKeys: [{ key: SCRATCH_KEY, name: SCRATCH_TOKEN_NAME }],
+      apiKeys: [{ key: SCRATCH_KEY, name: SCRATCH_TOKEN_NAME, roles: ["writer"] }],
     }),
   );
   return authFile;

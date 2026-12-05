@@ -161,15 +161,15 @@ describe("SUPA-4 role grants", () => {
     expect(capAudit).toHaveBeenCalledTimes(1);
   });
 
-  it("legacy principals without roles remain admin-equivalent within namespace scope", () => {
+  it("legacy principals without roles are read-only within namespace scope", () => {
     const legacy = principal("legacy", undefined, { namespaces: ["alpha"] });
     expect(
       authorizeTableAccess(legacy, "alpha", "anything", "write").allowed,
-    ).toBe(true);
+    ).toBe(false);
     expect(authorizeRawSql(legacy, "alpha", "read").allowed).toBe(true);
     expect(authorizeRawSql(legacy, "alpha", "write")).toMatchObject({
       allowed: false,
-      reason: "sql_flag",
+      reason: "role",
     });
   });
 });

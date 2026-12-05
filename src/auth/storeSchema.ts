@@ -262,6 +262,10 @@ export class FileAuthStore implements AuthStoreSource {
     this.snapshot = readValidated(this.file);
     this.observedFingerprint = fingerprint(this.file);
     this.logLegacyTokens(this.snapshot);
+    const legacyAdminCount = this.snapshot.apiKeys.filter((entry) => entry.roles === undefined).length;
+    if (legacyAdminCount > 0) {
+      this.log(`[duckbrain] WARNING: ${legacyAdminCount} API key(s) previously used the legacy admin-by-default policy; they now have read-only access. Explicit admin promotion requires owner approval.`);
+    }
     activeAuthStore = this;
   }
 
@@ -399,7 +403,7 @@ export class FileAuthStore implements AuthStoreSource {
       if (this.deprecated.has(entry.name)) continue;
       this.deprecated.add(entry.name);
       this.log(
-        `[duckbrain] Deprecated legacy API token '${entry.name}' has no roles/tableGrants; treating it as admin-equivalent within namespace scope`,
+        `[duckbrain] Deprecated legacy API token '${entry.name}' has no roles/tableGrants; treating it as read-only within namespace scope`,
       );
     }
   }

@@ -87,6 +87,7 @@ function seedAuthFile(): void {
       users: [],
       apiKeys: [
         { name: "root", keyHash: hashApiKey(ADMIN_KEY), roles: ["admin"] },
+        { name: "legacy-db6", keyHash: hashApiKey("legacy-db6-key") },
       ],
     }),
     "utf-8",
@@ -180,6 +181,37 @@ afterAll(async () => {
 
 beforeEach(() => {
   invalidateTableRegistry();
+});
+
+describe("DB-6 legacy key transition", () => {
+  it("defaults to read-only and explicitly rotates to admin with an audit actor", async () => {
+    const read = await request("GET", `/api/ns/${NS}/tables/cards`, { key: "legacy-db6-key" });
+    const write = await request("POST", `/api/ns/${NS}/tables/cards`, {
+      key: "legacy-db6-key", body: { id: "db6-denied" },
+    });
+    expect(read.status).toBe(200);
+    expect(write.status).toBe(403);
+    const namespace = await request("POST", "/api/namespaces", {
+      key: "legacy-db6-key", body: { name: "db6-forbidden" },
+    });
+    expect(namespace.status).toBe(403);
+    expect(fs.existsSync(path.join(root, "db6-forbidden"))).toBe(false);
+    expect((await request("DELETE", `/api/namespaces/${NS}`, {
+      key: "legacy-db6-key", body: { confirm: true },
+    })).status).toBe(403);
+    console.log(`DB-6 default key: read=${read.status}, write=${write.status} (read-only)`);
+    const promotion = await request("POST", "/api/admin/tokens", {
+      key: ADMIN_KEY, body: { name: "legacy-db6", roles: ["admin"], replace: true },
+    });
+    expect(promotion.status).toBe(201);
+    expect(promotion.body.summary.roles).toEqual(["admin"]);
+    expect((await request("GET", "/api/admin/tokens", { key: promotion.body.token })).status).toBe(200);
+    expect((await request("GET", "/api/admin/tokens", { key: "legacy-db6-key" })).status).toBe(401);
+    await flushTokenAuditsForTests();
+    const audit = readTokenAuditRows(root).find((row) => row.op === "token.mint" && row.token === "legacy-db6" && row.outcome === "accepted");
+    expect(audit?.principal).toBe("root");
+    console.log(`DB-6 explicit promotion audit actor: ${audit?.principal}`);
+  });
 });
 
 describe("AUTH-TOKEN-MINT-001 HTTP: admin mint, enforcement, audit", () => {

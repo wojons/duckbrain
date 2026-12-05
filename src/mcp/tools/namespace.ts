@@ -22,11 +22,26 @@ import path from "path";
 import { deleteNamespace } from "../../namespaces/delete";
 import { logLifecycle } from "../../namespaces/lifecycle";
 import { censusOnDiskNamespaces } from "../../namespaces/census";
+import { hasAnyRole } from "../../auth/roles";
 import {
   enforceNamespaceScope,
+  resolveToolDenialAuditor,
   resolveToolPrincipal,
   type McpToolContext,
 } from "./shared";
+
+function namespaceWriteDenial(context: McpToolContext, namespace: string) {
+  const principal = resolveToolPrincipal(context);
+  if (!principal || hasAnyRole(principal, ["admin", "writer"])) return undefined;
+  const auditor = resolveToolDenialAuditor(context);
+  try {
+    if (auditor) void Promise.resolve(auditor({
+      ts: new Date().toISOString(), ns: namespace, op: "require_role:admin,writer",
+      principal: principal.name, outcome: "denied", reason: "role",
+    })).catch(() => undefined);
+  } catch { /* Audit is best-effort. */ }
+  return { success: false as const, code: "FORBIDDEN", error: "Forbidden: namespace mutation requires a writer role" };
+}
 
 /**
  * Create namespace tool input schema
@@ -163,6 +178,8 @@ export async function createNamespaceTool(
     // directory or config write — and audits the refusal (SUPA-4).
     const scopeViolation = enforceNamespaceScope(context, input.name);
     if (scopeViolation) return scopeViolation;
+    const roleDenial = namespaceWriteDenial(context, input.name);
+    if (roleDenial) return roleDenial;
 
     // GAP-062: the namespace root comes from the config file's own directory,
     // never the caller's cwd — a create from an unrelated checkout must not
@@ -378,6 +395,8 @@ export async function switchNamespaceTool(
     // audited before the config is touched (SUPA-4).
     const scopeViolation = enforceNamespaceScope(context, input.name);
     if (scopeViolation) return scopeViolation;
+    const roleDenial = namespaceWriteDenial(context, input.name);
+    if (roleDenial) return roleDenial;
 
     const config = getConfig(".");
     const previous = config.defaultNamespace;
@@ -466,6 +485,8 @@ export async function deleteNamespaceTool(
       return scopeViolation;
     }
 
+    const roleDenial = namespaceWriteDenial(context, input.name);
+    if (roleDenial) return roleDenial;
     const result = deleteNamespace(input.name, input.confirm);
 
     // DF-0923-02: the shared core writes no audit line — MCP delete was a

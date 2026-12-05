@@ -76,9 +76,8 @@ export type RawSqlAuthorization =
   | { allowed: false; reason: DenialReason; message: string };
 
 function effectiveRoles(principal: GrantPrincipal): readonly Role[] {
-  // A missing roles field is the pre-SUPA-4 token shape. It remains
-  // admin-equivalent for backward compatibility; an explicit [] grants none.
-  return principal.roles === undefined ? ["admin"] : principal.roles;
+  // Legacy entries are read-only; explicit roles (including []) are unchanged.
+  return principal.roles === undefined ? ["analyst"] : principal.roles;
 }
 
 function namespaceDecision(
@@ -97,6 +96,8 @@ function namespaceDecision(
 }
 
 function roleHas(principal: GrantPrincipal, action: ResourceAction): boolean {
+  // Analyst may opt into SQL writes, but an implicit legacy role must not.
+  if (principal.roles === undefined && action === "sql.write") return false;
   return effectiveRoles(principal).some((role) =>
     ROLE_GRANTS[role].includes(action),
   );
