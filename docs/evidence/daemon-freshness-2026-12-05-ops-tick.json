@@ -1,0 +1,70 @@
+{
+  "tick": "duckbrain-ops-2026-12-05-19-44-51",
+  "row": "RELEASE-2026-12-01-001",
+  "actor": "duckbrain-ops",
+  "measured_at_utc": "2026-12-05T20:32:52Z",
+  "reentry_gate": {
+    "base_at_tick_start": "e0f3de26d3daccaf1bd0f664c0c199fad5ef6244",
+    "slug_count_in_published_events": 0,
+    "slug_count_in_published_tasks": 0,
+    "verdict": "fresh tick, not a re-entry"
+  },
+  "published_base": "6cdd8d5da1e0bced602588a3519e3e93e6fd5dba",
+  "published_base_note": "e0f3de26 advanced to 6cdd8d5d mid-tick by sibling lane duckbrain-pm-2026-12-05-19-53-23 (board-only: 8/8 .coding-hermes/board/tasks.jsonl). This event is published on 6cdd8d5d.",
+  "arms": [
+    {
+      "arm": "build",
+      "criterion": "`npm run build:cli` (tsc -p tsconfig.build.json) exits 0 and rewrites dist/bin/duckbrain.js with an advanced mtime",
+      "status": "PASS",
+      "command": "cd /home/kara/duckbrain && npm run build:cli",
+      "exit_code": 0,
+      "stdout_tail": "> duckbrain@1.2.0 build:cli\n> tsc -p tsconfig.build.json",
+      "dist_mtime_before": "2026-12-05 05:04 -0500",
+      "dist_mtime_after": "2026-12-05 15:05:14.727620859 -0500"
+    },
+    {
+      "arm": "freshness-relation",
+      "criterion": "`find src bin -name '*.ts' -newer dist/bin/duckbrain.js` prints no lines after the build",
+      "status": "PASS",
+      "newer_count_before": 9,
+      "newer_count_after": 0,
+      "newer_files_before": [
+        "src/integrations/claude-session-hooks.test.ts",
+        "src/http/routes/tables.ts",
+        "src/http/routes/fabric-binding.test.ts",
+        "src/http/routes/tables-pk-ambiguity.test.ts",
+        "src/http/routes/tables-write-ambiguity.test.ts",
+        "src/duckdb/queries-inplace-rewrite-db009.test.ts",
+        "src/duckdb/queries.ts",
+        "src/storage/corruption.ts",
+        "src/tables/operations.ts"
+      ],
+      "recheck": "re-measured at 2026-12-05T20:32:52Z after the sibling board-only advance 6cdd8d5d: still 0"
+    },
+    {
+      "arm": "restart-and-health",
+      "criterion": "`systemctl --user restart duckbrain-http.service`, ExecMainStartTimestamp later than dist mtime, /health 200",
+      "status": "DEFERRED",
+      "reason": "in-flight sibling tick duckbrain-pm-2026-12-05-19-53-23 (status=running, heartbeat 2026-12-05T15:33:24-05:00) was actively calling the :3000 daemon at 2026-12-05T15:14:25-05:00 (journal: [recall] keyPrefix=/pm-tick/duckbrain/2026-12-05/duckbrain-pm-2026-12-05-19-53-23/cycle-1 namespace=coding-hermes) through 109 journal lines in the 2 minutes before this measurement. Restarting the shared daemon would abort a live lane's MCP calls; the ops charter forbids restarting a service with an in-flight tick.",
+      "deferred_not_failed": true
+    }
+  ],
+  "daemon_before_restart": {
+    "unit": "duckbrain-http.service",
+    "MainPID": 1737933,
+    "ActiveState": "active",
+    "SubState": "running",
+    "ExecMainStartTimestamp": "Tue 2026-12-01 02:02:31 -05",
+    "NRestarts": 1,
+    "result": "success",
+    "health_http_code": 200
+  },
+  "observed_extra": "dist mtime was already 2026-12-05 05:04 -05 before this tick (row recorded 2026-11-30 16:56:33 -05), i.e. some lane rebuilt the CLI ~10h earlier but the daemon was never restarted - the restart leg, not the build, is the recurring miss.",
+  "next_fire_contract": [
+    "systemctl --user restart duckbrain-http.service",
+    "systemctl --user show duckbrain-http.service -p ExecMainStartTimestamp --value must be LATER than `stat -c %y dist/bin/duckbrain.js` (2026-12-05 15:05:14 -05 unless rebuilt again)",
+    "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health == 200",
+    "only then close RELEASE-2026-12-01-001 with --evidence-run-id"
+  ],
+  "worktree_state": "build wrote only gitignored dist/; `git status --porcelain` in the canonical checkout carries no dist lines"
+}
