@@ -2074,6 +2074,8 @@ function createTableRoutes(): Router {
         res.json({ updated: result.affected });
         return;
       }
+      // REST-PK-AMBIGUITY-001: a pk matching >1 physical row (legacy data) is
+      // refused 409 AMBIGUOUS_PK by updateTableRows — never a silent fan-out.
       const { updated, durability, replay } = await updateTableRows(
         ns,
         tableName,
@@ -2123,6 +2125,8 @@ function createTableRoutes(): Router {
         res.json({ deleted: result.affected });
         return;
       }
+      // REST-PK-AMBIGUITY-001: a pk matching >1 physical row (legacy data) is
+      // refused 409 AMBIGUOUS_PK by deleteTableRows — never a partial delete.
       const { deleted, durability, replay } = await deleteTableRows(
         ns,
         tableName,
