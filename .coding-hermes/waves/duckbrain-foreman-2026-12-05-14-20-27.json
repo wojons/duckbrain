@@ -14,10 +14,21 @@
       "worktree": "/home/kara/worktrees/duckbrain-REST-PK-AMBIGUITY-001",
       "branch": "wt/REST-PK-AMBIGUITY-001",
       "brief": "/home/kara/.hermes/cache/scratch/brief-REST-PK-AMBIGUITY-001-20261205.md",
-      "model": "morph-kimik31",
-      "provider": "morph"
+      "model_requested": "morph-kimik31",
+      "provider_requested": "morph",
+      "model_served": "hf:zai-org/GLM-5.3-Flash @ https://api.synthetic.new/v1/ (silent fallback, 26 calls, session local-f101ae)",
+      "outcome": "closed complete at graded tip 5a05e1c7; verdict bf202c5a PASS (pass_class=degraded, z.ai tier2 429); task complete 023b7d38 PASS"
+    }
+  ],
+  "extra_rows_closed": [
+    {
+      "row": "QA-DUCKBRAIN-053",
+      "reason": "full-suite merge gate hit the known ENOTEMPTY afterAll cleanup race in fabric-binding.test.ts; teardown-only fix landed 5a05e1c7 same tick; verdict f3039d5b PASS (degraded); task complete 703fe5bc PASS"
     }
   ],
   "excluded_rows": [],
-  "created_at": "2026-12-05T19:25:00Z"
+  "created_at": "2026-12-05T19:25:00Z",
+  "finished_at": "2026-12-05T20:05:00Z",
+  "final_main_sha_before_closeout_commit": "5a05e1c7d641d49188bbcac0bb8f64ef13b78eb6",
+  "status": "closed"
 }

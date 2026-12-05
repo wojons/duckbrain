@@ -4277,5 +4277,17 @@ tasks:
     \ for duplicate legacy pk values; PROOF: npx vitest run src/http/routes/ exits\
     \ 0 and pnpm tsc --noEmit exits 0; FAILIF: any pk-addressed write path silently\
     \ mutates more than one row"
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T14:22:16.396012+00:00'
+  completed_at: '2026-12-05T14:50:39.727792+00:00'
+- id: QA-DUCKBRAIN-053
+  title: Drain async namespace commits before fabric-binding teardown (QA-DUCKBRAIN-053)
+  criteria:
+  - 'PROOF: src/http/routes/fabric-binding.test.ts contains an async afterAll that
+    awaits drainAsyncCommits() before fs.rmSync of the temp root; PROOF: three consecutive
+    solo runs of src/http/routes/fabric-binding.test.ts exit 0; PROOF: one full pnpm
+    test:run at the fixed tree exits 0 with zero failed test files; FAILIF: any assertion
+    or product source was weakened to reach green'
+  status: complete
+  created_at: '2026-12-05T14:53:51.547371+00:00'
+  completed_at: '2026-12-05T14:57:43.952063+00:00'
