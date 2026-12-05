@@ -1468,6 +1468,31 @@ curl -X DELETE "http://localhost:3000/api/ns/my-ns/tables/items?pk=eq.2"
 > accepted: the only filter a mutation honours is the primary-key equality
 > above.
 
+#### Duplicate legacy primary keys — `409 AMBIGUOUS_PK` (REST-PK-AMBIGUITY-001)
+
+A `pk=eq.<value>` mutation must address EXACTLY ONE row. Fresh duplicates are
+already refused on insert (`409 DUPLICATE_KEY`), but a table whose data
+predates that gate can still hold two or more physical rows with the same pk
+value. On such a table a `PATCH`, `DELETE` or `PUT /:table/:pk` whose pk
+value matches more than one row is **refused before anything is written** —
+no row is mutated or removed, and the row count and contents are unchanged.
+
+```json
+{
+  "error": "pk id=1 matches 2 rows of table 'widgets'; refusing the ambiguous PATCH (a primary key must address exactly one row). Resolve the duplicate legacy rows first — this table predates the duplicate-PK refusal.",
+  "code": "AMBIGUOUS_PK"
+}
+```
+
+- The error names the pk **column, the value and the number of matching
+  rows**, so the duplicates can be located directly.
+- The refusal is checked inside the namespace write lock, before the rewrite
+  — a pk-addressed write can never fan out over several rows.
+- A pk value with exactly one match keeps working normally: `PATCH` updates
+  exactly that row, `DELETE` removes exactly that row.
+- Clean-up path: remove or de-duplicate the legacy rows, then retry the
+  mutation. There is no "update all matches" form by design.
+
 #### Idempotent writes — `Idempotency-Key` (REST-IDEMPOTENCY-001)
 
 `POST`, `PATCH` and `DELETE` on `/api/ns/:ns/tables/:table` (and
