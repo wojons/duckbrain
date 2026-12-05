@@ -30,6 +30,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import express, { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import fs from "fs";
+import { drainAsyncCommits } from "../../git/autocommit";
 import os from "os";
 import path from "path";
 import { createServer, type Server } from "http";
@@ -229,9 +230,13 @@ beforeEach(() => {
   invalidateNamespaceSchema();
 });
 
-afterAll(() => {
+// QA (ENOTEMPTY cleanup race, off-by-one class node-vitest-temp-git-enotempty-
+// cleanup-race, answer 5961/1695): drain the namespace auto-commit chain BEFORE
+// the recursive remove — the writes commit off the event loop and race rmSync.
+afterAll(async () => {
   if (previousRoot === undefined) delete process.env.DUCKBRAIN_NAMESPACES_PATH;
   else process.env.DUCKBRAIN_NAMESPACES_PATH = previousRoot;
+  await drainAsyncCommits();
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 });
 
