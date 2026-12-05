@@ -1,0 +1,141 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-05-07-18-03",
+  "tick_id": "duckbrain-foreman-2026-12-05-07-18-03",
+  "created_at": "2026-12-05T12:35:00Z",
+  "finished_at": "2026-12-05T08:45:00Z",
+  "project": "duckbrain",
+  "workdir": "/home/kara/duckbrain",
+  "base_ref": "origin/main",
+  "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+  "block": "PERF-019",
+  "slots": 6,
+  "wave_size": 6,
+  "wave_budget": 12,
+  "slots_reason": "16 cores, 1-min load 7.73 -> ceil 8 -> min(6, 16-8)=6. PERF-019 block has one ready row, so five independent ready rows fill the remaining slots under foreman clause 17.",
+  "plan_review": {
+    "reviewer": "fresh COS Hermes, skills coding-hermes-cos,coding-hermes-writing",
+    "ruling": "plan-unreviewed",
+    "attempts": 2,
+    "errors": [
+      "default fallback chain: No reply: every provider in the fallback chain kept failing over",
+      "deepseek-v4-flash/deepseek retry: No reply: every provider in the fallback chain kept failing over"
+    ],
+    "time": "2026-12-05T12:33:00Z",
+    "plan_file": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/plan-review.md"
+  },
+  "workers": [
+    {
+      "id": "PERF-019",
+      "priority": "P1",
+      "block_anchor": true,
+      "worktree": "/home/kara/worktrees/duckbrain-PERF-019",
+      "branch": "wt/PERF-019",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "existing_branch_commit": "3d298cc1",
+      "seam": ["src/duckdb/query-surface.ts", "src/duckdb/query-index.ts", "src/duckdb/query-index-perf019.test.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-PERF-019.md",
+      "outcome": "merged_and_pushed",
+      "commit": "eaa6e2d758dabd4647ec6aec8ae911ddfd7ec715",
+      "gate": "tier1 PASS; full suite 333/2887; perf 2.42-2.80s / 847-856MB scheduler, 0.87-1.02s / 320-329MB coding-hermes; count parity 951729"
+    },
+    {
+      "id": "S3-LEDGER-COMPLETENESS-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-LEDGER-COMPLETENESS-001",
+      "branch": "wt/S3-LEDGER-COMPLETENESS-001",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "seam": ["src/s3/manifest.ts", "src/s3/sync.ts", "src/s3/cli.ts", "src/s3/*ledger*test.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-S3-LEDGER-COMPLETENESS-001.md",
+      "outcome": "merged_and_pushed",
+      "commit": "77bc4855a6f03316593ceb6d090892a90b94ccaf",
+      "gate": "tier1 PASS; full suite 333/2887"
+    },
+    {
+      "id": "QA-DUCKBRAIN-050",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-QA-DUCKBRAIN-050",
+      "branch": "wt/QA-DUCKBRAIN-050",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "seam": ["src/storage/durability.ts", "src/storage/durability.test.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-QA-DUCKBRAIN-050.md",
+      "outcome": "merged_and_pushed",
+      "commit": "2857b6c81239b11fbc012c4602234dc1d3870ff2",
+      "gate": "tier1 PASS; full suite 333/2887"
+    },
+    {
+      "id": "REST-AUDIT-ORDER-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-REST-AUDIT-ORDER-001",
+      "branch": "wt/REST-AUDIT-ORDER-001",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "seam": ["src/tables/operations.ts", "src/http/routes/tables-*audit*test.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-REST-AUDIT-ORDER-001.md",
+      "outcome": "merged_and_pushed",
+      "commit": "1447f9641b6873c31ab4ba5342b8c42b786ea74c",
+      "gate": "tier1 PASS; full suite 333/2887"
+    },
+    {
+      "id": "DB-6",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-6",
+      "branch": "wt/DB-6",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "seam": ["src/auth/roles.ts", "src/auth/*test.ts", "src/auth/middleware.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-DB-6.md",
+      "outcome": "merged_and_pushed",
+      "commit": "f3ee56c9e8054870951a8c69cd31a51ced8e3406",
+      "gate": "tier1 PASS; full suite 333/2887"
+    },
+    {
+      "id": "DDL-TYPES-001",
+      "priority": "P3",
+      "worktree": "/home/kara/worktrees/duckbrain-DDL-TYPES-001",
+      "branch": "wt/DDL-TYPES-001",
+      "base_sha": "5061717d8f29831c9c5d86b04d874e8ddc6d7051",
+      "seam": ["src/cli/tables.ts", "src/http/routes/tables.ts", "src/mcp/tools/tables.ts", "docs/api/http-api.md", "src/http/routes/tables-declare-types.test.ts"],
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-05-07-18-03/brief-DDL-TYPES-001.md",
+      "outcome": "merged_and_pushed",
+      "commit": "b7a4384c2519275b5c580fc5c6f52d8165b7d6a4",
+      "gate": "tier1 PASS; full suite 333/2887"
+    }
+  ],
+  "rows": [
+    {"id": "PERF-019", "worktree": "/home/kara/worktrees/duckbrain-PERF-019", "branch": "wt/PERF-019"},
+    {"id": "S3-LEDGER-COMPLETENESS-001", "worktree": "/home/kara/worktrees/duckbrain-S3-LEDGER-COMPLETENESS-001", "branch": "wt/S3-LEDGER-COMPLETENESS-001"},
+    {"id": "QA-DUCKBRAIN-050", "worktree": "/home/kara/worktrees/duckbrain-QA-DUCKBRAIN-050", "branch": "wt/QA-DUCKBRAIN-050"},
+    {"id": "REST-AUDIT-ORDER-001", "worktree": "/home/kara/worktrees/duckbrain-REST-AUDIT-ORDER-001", "branch": "wt/REST-AUDIT-ORDER-001"},
+    {"id": "DB-6", "worktree": "/home/kara/worktrees/duckbrain-DB-6", "branch": "wt/DB-6"},
+    {"id": "DDL-TYPES-001", "worktree": "/home/kara/worktrees/duckbrain-DDL-TYPES-001", "branch": "wt/DDL-TYPES-001"}
+  ],
+  "excluded": {
+    "REST-PK-AMBIGUITY-001": "premise satisfied at HEAD: PK_AMBIGUOUS implemented for PATCH/DELETE/PUT and tables-pk-ambiguity.test.ts covers legacy duplicate rows; verify and close on evidence",
+    "DB-7": "premise appears satisfied by fsync-before-ack/binding path and durability headers; verify before dispatch",
+    "INT-CI-042": "fix landed at 7397c527 and manifest synced 329/2858; verification/close row",
+    "JUDGE-TIER2-001": "owner-deferred (repo/library deploy decision)",
+    "DUCKBRAIN-001": "live credential/auth.json mutation requires owner/live-host authority",
+    "DF-MCP-HTTP-001": "live config and per-session process flip requires owner/live-host authority",
+    "DF-BOARDWAKE-002": "boardctl/central-board repo work, not this product repo",
+    "DF-CENTRAL-BOARD-001": "boardctl/central-board repo work, not this product repo",
+    "DF-SKILL-LOCK-001": "skills repo work, not this product repo",
+    "S3-DR-HISTORY-001": "S3 seam collision with selected S3-LEDGER row",
+    "S3-HISTORY-COVERAGE-001": "S3 seam collision with selected S3-LEDGER row",
+    "S3-PULL-MANIFEST-GUARD-001": "S3 seam collision with selected S3-LEDGER row",
+    "S3-ENGINE-INTEGRATION-TEST-001": "S3 seam collision with selected S3-LEDGER row"
+  },
+  "worker_model": "gpt-6.1-terra",
+  "worker_provider": "9router",
+  "worker_model_reason": "configured seat gpt-6.2-astra@openai-codex refused for no credits; the same model via 9router returned model_not_found (Codex ChatGPT account does not support it); gpt-6.1-terra@9router passed a live OK probe.",
+  "verification": {
+    "merged_tip": "972cc788560187c8217933e2088aae386924adbd",
+    "pushed": true,
+    "origin_main_parity": "0/0",
+    "full_suite": "333 files / 2887 tests passed",
+    "tsc": "PASS",
+    "build_cli": "PASS",
+    "docs_check": "OK",
+    "sdk_check": "OK",
+    "guard_full": "PASS",
+    "tier2": "skipped: z.ai glm-5.3-flash returned 429 after 3 attempts; criteria were verified by full-suite and targeted tests"
+  },
+  "merge_policy": "serial; rebase on origin/main, verify diff and gates on merged tree, push, verify origin/main..HEAD count 0; regenerate test-counts.json on the merged tree before final push"
+}

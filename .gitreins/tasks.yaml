@@ -4134,8 +4134,9 @@ tasks:
     on base 52323a78 and passes at tip; read-only rejection and LIMIT 1000 behavior
     are unchanged. FAILIF: count mismatch, any timing or memory run exceeds its limit,
     the test does not fail on base, or dist/ is committed.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-04T01:25:36.073071+00:00'
+  completed_at: '2026-12-05T08:47:59.925289+00:00'
 - id: DF-2026-41
   title: 'Scoped durable memory record API: create, revision-checked update, tombstone,
     recall and delete receipts'
@@ -4163,3 +4164,59 @@ tasks:
   status: complete
   created_at: '2026-12-05T05:53:29.860103+00:00'
   completed_at: '2026-12-05T06:46:42.812851+00:00'
+- id: S3-LEDGER-COMPLETENESS-001
+  title: S3 ledger must record completeness and pull must refuse an incomplete backup
+  criteria:
+  - 'PROOF: published ledger carries complete:true|false plus unbacked planned paths
+    (or is absent when dirty); pull exits nonzero naming unbacked paths when complete:false
+    even if downloaded bytes verify; s3 status exposes last-ledger completeness; a
+    forced PUT failure then empty-root pull exits nonzero naming that path, while
+    a clean control exits 0. FAILIF: a partial push produces a ledger a later pull
+    treats as a clean restore.'
+  status: complete
+  created_at: '2026-12-05T07:22:50.134389+00:00'
+  completed_at: '2026-12-05T08:39:01.470988+00:00'
+- id: QA-DUCKBRAIN-050
+  title: Fix unaligned O_DIRECT buffer in appendJsonlDirect
+  criteria:
+  - 'PROOF: CI=1 pnpm vitest run src/storage/durability.test.ts exits 0 with the SUPA-1
+    direct-mode suite collected; direct append uses a guaranteed block-aligned payload
+    or O_SYNC/pwritev2 RWF_DSYNC; a 100-append ext4 direct loop succeeds >=99/100;
+    existing fsync/frame-integrity contract stays green. FAILIF: direct mode still
+    EINVALs on V8 backing-store addresses or tests do not run.'
+  status: complete
+  created_at: '2026-12-05T07:22:50.633798+00:00'
+  completed_at: '2026-12-05T08:40:54.899461+00:00'
+- id: REST-AUDIT-ORDER-001
+  title: Keyed table write cannot acknowledge success before its audit append
+  criteria:
+  - 'PROOF: an injected recordTableMutationAudit failure on keyed POST/PATCH/DELETE
+    never yields a 2xx with a durably bound success result; audit is appended before
+    the success binding or repaired/pended in the same write path; a replay does not
+    answer acknowledged success; the real HTTP server is driven and the durable ledger
+    read back. FAILIF: a keyed write can answer 201 while its audit record is missing,
+    or the fix ships without the injected-failure test.'
+  status: complete
+  created_at: '2026-12-05T07:22:51.150364+00:00'
+  completed_at: '2026-12-05T08:42:43.403083+00:00'
+- id: DB-6
+  title: A key without a roles field must not default to admin
+  criteria:
+  - 'PROOF: auth integration test shows a key without roles gets read-only access,
+    explicit promotion records an audit actor, and the existing admin-by-default count/startup
+    warning is printed; no silent live migration or credential grant. FAILIF: a missing
+    roles field still grants admin.'
+  status: complete
+  created_at: '2026-12-05T07:22:51.624888+00:00'
+  completed_at: '2026-12-05T08:46:16.006782+00:00'
+- id: DDL-TYPES-001
+  title: Accept SUPA-6 declared type vocabulary across HTTP, MCP and CLI
+  criteria:
+  - 'PROOF: declare surfaces accept string/int64/float64/bytes alongside legacy aliases;
+    bytes round-trips unpadded base64url and rejects padded base64 with 422; OpenAPI
+    enumerates the same canonical set; TABLES_DECLARE_USAGE, MCP description and http-api.md
+    agree; varchar remains byte-identical. FAILIF: type string or bytes still 400s,
+    or the three accepted sets differ.'
+  status: complete
+  created_at: '2026-12-05T07:22:52.116217+00:00'
+  completed_at: '2026-12-05T08:44:30.121279+00:00'
