@@ -1890,10 +1890,10 @@ config plus one row per namespace. Query parameters:
   against the push manifest; `sample=N` sets its size (default 1000) and
   `allowManyObjects=true` lifts the 5000-object budget. A sample over budget is
   a `400` that names the flag.
-- default — **recorded state only**, no bucket listing: each row carries
+- default — **recorded data state only**, no data-prefix listing: each row carries
   `objectsRecorded`/`bytesRecorded` and `countSource: "recorded"`, and `remote`
-  is `null`. A status GET used to LIST every object in the namespace, which for
-  scheduler (258,578 objects) meant it could not answer (S3-STATUS-SCALE-001).
+  is `null`. History coverage separately lists the bundle prefix and reports
+  `history.status` and `history.ageSeconds` (`unknown` on inspection failure).
 
 #### `POST /api/ops/consolidate`
 

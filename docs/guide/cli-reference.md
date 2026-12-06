@@ -421,7 +421,7 @@ duckbrain s3 ghosts [--sweep --yes --requested-by=<who>]
 
 #### `s3 status`
 
-Prints the effective S3 configuration and per-namespace sync state.
+Prints effective config and namespace sync state. Each row includes `history.status` (`absent`, `current`, `stale` over 48h, or `unknown`) and `history.ageSeconds` in JSON. History inspection lists the bundle prefix even without `--verify`; use `--full` for every text row. Run `duckbrain s3 history wire <ns>` or `duckbrain s3 history wire --all` to add missing `s3daily` remotes without overwriting different ones; wiring does not push history.
 
 **Safety:** read-only.
 

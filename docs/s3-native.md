@@ -497,9 +497,8 @@ of the tree reached the mirror).
 
 **Status answers from the record first (S3-STATUS-SCALE-001).** The object
 count and bytes come from the manifest the last push wrote (`objects=… (recorded
-…)`); the default path makes no bucket request at all (`s3 status scheduler`:
-258,696 recorded objects, 0.8s — the same command never returned pre-fix). A
-comparison with the bucket is a bounded SAMPLE the caller asks for:
+…)`); the default data path makes no bucket request. History status separately lists
+bundle prefixes and may take longer. A data comparison with the bucket is a bounded SAMPLE the caller asks for:
 
 ```
 duckbrain s3 status scheduler --verify --sample 100

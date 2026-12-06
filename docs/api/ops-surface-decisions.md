@@ -41,7 +41,7 @@ are pinned by the MCP ops test.
 |------|-------|-------|
 | `squash` | `POST /api/compaction/squash` | Admin role. Dry run unless `dryRun: false` **and** `confirm: true`. One lifecycle-ledger line per run. |
 | `namespaces prune` | `POST /api/ops/namespaces/prune` | Admin role. Dry run unless `dryRun: false` and `confirm: true`. `residueOnly` supported. Reports mappings before/after, removed count and manifests pruned. |
-| `s3 status` | `GET /api/ops/s3/status` | Admin role. Same collector as `s3 status --json` (`collectS3StatusReport`), so the two surfaces cannot disagree. `probe=false` skips the bucket listing. |
+| `s3 status` | `GET /api/ops/s3/status` | Admin role. Same collector as `s3 status --json` (`collectS3StatusReport`), so the two surfaces cannot disagree. `probe=false` skips data sampling; history coverage still lists bundle prefixes. |
 | `consolidate` | `POST /api/ops/consolidate` | Admin role. Read-only analysis: per-namespace delta/dedup counts plus the digest text. `date` defaults to yesterday (UTC). |
 | `s3 sync` | `POST /api/ns/:ns/s3/sync` | Admin or writer role plus the namespace grant (SURFACE-S3-001). Same `syncNamespace()` engine, lock and deadline watchdog as the CLI. A concurrent trigger is `409 SYNC_IN_PROGRESS`; the response carries the CLI's counts and any per-object failures. |
 | `s3 clear` | `POST /api/ns/:ns/s3/clear` | Admin role. Destructive remote-object delete: dry run by default, then `dryRun: false` + `confirm: true` + a `reason`. Disk untouched. |

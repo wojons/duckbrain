@@ -17,6 +17,7 @@ import { deleteNamespace } from "../../namespaces/delete";
 import { logLifecycle } from "../../namespaces/lifecycle";
 import { resolveNamespacesPath } from "../../config/index";
 import { censusOnDiskNamespaces } from "./namespace-census";
+import { historyRemote } from "../../s3/history";
 import { asyncHandler, ApiError } from "../middleware/errorHandler";
 import { NamespaceListResponse, NamespaceResponse } from "../types/api";
 import { requireNamespaceGrant, requireRole, getPrincipal } from "../../auth/middleware";
@@ -238,7 +239,15 @@ router.post(
       isDefault: setDefault ?? false,
     };
 
-    res.status(201).json(namespace);
+    let historyWarning: string | undefined;
+    try {
+      if (!historyRemote(result.path!)?.startsWith("s3://")) {
+        historyWarning = `Git history is not wired; run duckbrain s3 history wire ${name}`;
+      }
+    } catch {
+      historyWarning = `Git history remote could not be checked; run duckbrain s3 history wire ${name}`;
+    }
+    res.status(201).json({ ...namespace, ...(historyWarning ? { historyWarning } : {}) });
   }),
 );
 

@@ -18,6 +18,7 @@
 import path from "path";
 import { getConfig, resolveDuckbrainRoot, resolveNamespacesPath } from "../config";
 import { safeJsonStringify } from "../utils/serialize";
+import { historyCoverage, wireHistory, type HistoryCoverage } from "./history";
 import { S3ConfigSchema, resolveEffectiveEndpoint } from "./config";
 import { loadManifest } from "./manifest";
 import {
@@ -51,10 +52,8 @@ import type { S3Client } from "@aws-sdk/client-s3";
 import type { S3Config } from "./config";
 
 /**
- * S3-STATUS-SCALE-001: the S3 SDK is imported LAZILY. `s3 status` without
- * `--verify` makes no bucket request, so loading @aws-sdk/client-s3 (~150ms of
- * startup on this host) on the recorded path was pure cost against the 2s
- * budget the row sets.
+ * The S3 SDK is imported lazily for bucket operations. History coverage
+ * lists bundle objects for namespaces with an S3 history remote.
  */
 type S3ClientModule = typeof import("./client.js");
 
@@ -147,6 +146,7 @@ export interface S3VerifySample {
 /** One per-namespace status row (the shape both the text and JSON paths use). */
 export interface S3StatusRow {
   ns: string;
+  history: HistoryCoverage;
   /**
    * Live syncable files on disk. `null` when the tree was not walked because
    * its recorded population exceeds S3_LOCAL_WALK_MAX — `localOmitted` says so
@@ -190,9 +190,10 @@ export interface S3StatusRow {
   listError?: string;
 }
 
-const S3_USAGE = `duckbrain s3 — native S3 sync/query (status|sync|query|config|clear|ghosts).
+const S3_USAGE = `duckbrain s3 — native S3 sync/query (status|sync|query|config|clear|ghosts|history).
 
 Usage:
+  duckbrain s3 history wire <ns> | --all — wire missing history remotes
   duckbrain s3 status [ns] [--full] [--json]
                                     — effective config + per-ns sync state
                                       (default: first ${STATUS_ROW_LIMIT} namespaces + a
@@ -201,7 +202,8 @@ Usage:
   duckbrain s3 status [ns] --verify [--sample=N] [--allow-many-objects]
                                     — compare a BOUNDED remote sample against
                                       the push manifest and report drift.
-                                      Default path never lists the bucket;
+                                      Default data check does not list the bucket;
+                                      history coverage lists the bundle prefix;
                                       --sample defaults to ${S3_VERIFY_SAMPLE_DEFAULT},
                                       above ${S3_VERIFY_SAMPLE_MAX} requires --allow-many-objects
   duckbrain s3 status [ns] --deep    — also walk the live local tree for
@@ -589,6 +591,7 @@ export async function collectS3StatusReport(
     }
     rows.push({
       ns,
+      history: await historyCoverage(cfg.namespaceMappings[ns] ? path.resolve(configRoot(configDir), cfg.namespaceMappings[ns]) : path.join(nsRoot, ns), s3, nowMs),
       local: localFiles ? localFiles.size : null,
       remote: remoteCount,
       lastSync: manifest?.lastSyncAt ?? null,
@@ -742,7 +745,7 @@ export async function s3Status(
     console.log(
       report.verifyPlan
         ? `  remote check: bounded sample of ${report.verifyPlan.sample} object(s) per namespace (--verify)`
-        : `  remote check: recorded state only, no bucket listing (pass --verify --sample=${S3_VERIFY_SAMPLE_DEFAULT} to compare a sample)`,
+        : `  remote data check: recorded state only, no bucket listing for data (pass --verify --sample=${S3_VERIFY_SAMPLE_DEFAULT} to compare a sample); history prefixes are listed separately`,
     );
   }
 
@@ -793,6 +796,7 @@ export async function s3Status(
     console.log(
       `  ${row.ns}: ${local} ${objects} lastSync=${row.lastSync ?? "never"} ${push} ledger=${row.ledgerComplete === true ? "complete" : row.ledgerComplete === false ? "INCOMPLETE" : "unknown/legacy"} (last published by this host, not verified remotely)${row.registered ? "" : " (on-disk only — no config mapping)"}`,
     );
+    console.log(`    history=${row.history.status} age=${formatAge(row.history.ageSeconds)}${row.history.error ? ` error=${row.history.error}` : ""}`);
     if (row.verify && row.verify.drift > 0) {
       console.log(
         `    drift: ${row.verify.drift}/${row.verify.listed} sampled objects disagree with the record (unrecorded=${row.verify.unrecorded}, size-changed=${row.verify.mismatched}): ${row.verify.examples.join(", ")}${row.verify.drift > row.verify.examples.length ? ", …" : ""}`,
@@ -1190,6 +1194,30 @@ export async function s3Command(
     return;
   }
   switch (sub) {
+    case "history": {
+      const rest = args.slice(1);
+      if (rest[0] !== "wire" || rest.length !== 2 || (rest[1].startsWith("-") && rest[1] !== "--all")) {
+        throw new Error("Usage: duckbrain s3 history wire <ns> | --all");
+      }
+      const cfg = getConfig(configRoot(configDir));
+      const s3 = requireEnabled(configDir);
+      const root = namespacesPath(configDir);
+      const names = rest[1] === "--all"
+        ? unionNamespaceList(Object.keys(cfg.namespaceMappings), [...censusOnDiskNamespaces(root).keys()])
+        : [rest[1]];
+      let failed = false;
+      for (const ns of names) {
+        try {
+          const repo = cfg.namespaceMappings[ns] ? path.resolve(configRoot(configDir), cfg.namespaceMappings[ns]) : path.join(root, ns);
+          console.log(`${ns}: ${wireHistory(repo, ns, s3)}`);
+        } catch (err) {
+          failed = true;
+          console.error(`${ns}: ${(err as Error).message}`);
+        }
+      }
+      if (failed) process.exitCode = 1;
+      break;
+    }
     case "status": {
       // S3-STATUS-001: `status` takes an optional namespace plus display
       // flags. Parsing here (not `args[1]`) keeps `s3 status --full` from
