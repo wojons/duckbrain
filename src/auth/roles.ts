@@ -81,6 +81,33 @@ export type RawSqlAuthorization =
   | { allowed: true; policy: ResolvedSqlPolicy }
   | { allowed: false; reason: DenialReason; message: string };
 
+/**
+ * Effective roles for grant evaluation.
+ *
+ * POLICY (DB-6, owner-approved, merged f3ee56c9 2026-12-05): a principal
+ * WITHOUT explicit roles is implicitly `analyst` — read-only. SUPA-4 AC-8
+ * originally pinned legacy tokens as admin-equivalent pass-through, but DB-6
+ * measured every live key inheriting that blanket grant ("2/2 live keys are
+ * admin, 0 use table grants") and deliberately demoted the default; explicit
+ * promotion is the sanctioned migration path, and the startup log warns
+ * about each legacy key (src/auth/storeSchema.ts logLegacyTokens).
+ *
+ * MIGRATION NOTE (FIND-001, 2026-12-06): the auth-store rewrite of
+ * 2026-12-06T05:05Z carried principals role-aware but left lane tokens
+ * (e.g. `token-1787620243982`) with `roles` undefined, so on the daemon
+ * restart they flipped from the old pass-through behavior to checked
+ * analyst — every HTTP lane write began 403-ing with `reason: "role"`.
+ * Re-issue lane principals IN PLACE with `duckbrain token grant <name>
+ * --role writer` (grantTokenRolesInFile, src/auth/tokenAdmin.ts): the
+ * secret is preserved, so the lane's configured token keeps working, and
+ * the change is live on the next auth-store reload. Restoring blanket
+ * pass-through for roles-undefined principals was considered and REJECTED —
+ * see the FIND-001 foreman note ("do not restore blanket legacy write
+ * access without authorization").
+ *
+ * Explicit `roles: []` stays explicit: an entry that deliberately carries an
+ * empty role list gets no implicit analyst grants.
+ */
 function effectiveRoles(principal: GrantPrincipal): readonly Role[] {
   // Legacy entries are read-only; explicit roles (including []) are unchanged.
   return principal.roles === undefined ? ["analyst"] : principal.roles;

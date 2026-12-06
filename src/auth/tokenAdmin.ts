@@ -544,3 +544,57 @@ export function revokeTokenInFile(file: string, name: string): TokenSummary {
   });
   return summarizeEntry(target);
 }
+
+/**
+ * FIND-001 — grant roles to an EXISTING token IN PLACE, without rotating its
+ * secret. This is the explicit-promotion path DB-6 requires: legacy tokens
+ * (no `roles` field) were demoted to read-only analyst, but the only way to
+ * promote them was `token create --replace`, which mints a NEW secret and
+ * breaks every lane whose env still carries the old plaintext. This helper
+ * merges the roles into the entry and preserves `keyHash` (or a legacy
+ * plaintext `key`) and every other field byte-for-byte, so the token keeps
+ * authenticating and gains explicit grants. Idempotent: re-granting a role
+ * the entry already holds is a no-op that does not rewrite the store.
+ *
+ * Deliberately NOT touched here: namespace scope, tableGrants, sql policy
+ * and expiry. Re-scoping a credential is a rotate decision
+ * (`token create --replace`), not a side effect of a role promotion.
+ */
+export function grantTokenRolesInFile(
+  file: string,
+  name: string,
+  roles: Role[],
+): TokenSummary {
+  if (roles.length === 0) {
+    fail(
+      "No roles to grant — pass at least one --role=<role>.",
+      "INVALID_REQUEST",
+    );
+  }
+  const unknown = roles.filter((role) => !TOKEN_ROLES.includes(role));
+  if (unknown.length > 0) {
+    fail(
+      `Unknown role: ${unknown.join(", ")}. Valid roles: ${TOKEN_ROLES.join(", ")}.`,
+      "UNKNOWN_ROLE",
+    );
+  }
+  const store = readAuthStoreLoose(file);
+  const target = store.apiKeys.find((entry) => entry.name === name);
+  if (!target) fail(`No token named '${name}'.`, "TOKEN_NOT_FOUND");
+  const merged = [...(target.roles ?? [])];
+  let changed = false;
+  for (const role of roles) {
+    if (!merged.includes(role)) {
+      merged.push(role);
+      changed = true;
+    }
+  }
+  if (!changed) return summarizeEntry(target);
+  writeAuthStoreFile(file, {
+    users: store.users.map((user) => ({ ...user })),
+    apiKeys: store.apiKeys.map((entry) =>
+      entry.name === name ? { ...entry, roles: merged } : { ...entry },
+    ),
+  });
+  return summarizeEntry({ ...target, roles: merged });
+}

@@ -56,12 +56,14 @@ import {
 } from "../ssh/client";
 import { createTunnel, listTunnels } from "../ssh/tunnel";
 import { resolveAuthStorePath } from "./http";
+import type { Role } from "../auth/roles";
 import { hashApiKey, writeAuthStoreFile } from "../auth/storeSchema";
 // AUTH-TOKEN-MINT-001: shared mint/list/revoke contract (also used by the HTTP
 // route and the MCP tools) — no second code path for grants or validation.
 import {
   SQL_SCOPE_GRANTS,
   TokenAdminError,
+  grantTokenRolesInFile,
   listTokensInFile,
   normalizeNamespacePrefixes,
   revokeTokenInFile,
@@ -2485,6 +2487,7 @@ async function tokenCommand(args: string[]): Promise<void> {
     console.log(
       `Usage: duckbrain token [create] [--name=<token-name>] [--namespace=<ns>[,<ns>...]] [--auth-file=<path>]
        duckbrain token list   [--auth-file=<path>] [--json]
+       duckbrain token grant <name> --role=<role> [--role=<role>...] [--auth-file=<path>]
        duckbrain token revoke <name> [--auth-file=<path>]
 
   Generate (or list/revoke) an API token for HTTP authentication (--auth=apikey).
@@ -2492,6 +2495,9 @@ async function tokenCommand(args: string[]): Promise<void> {
   Verbs:
     create (default)      Mint a token. Bare \`duckbrain token ...\` is the same.
     list                  Print every token with its scope. Never prints secrets.
+    grant <name>          Grant roles to an EXISTING token without rotating
+                          its secret (FIND-001). Effective on the next
+                          auth-store reload.
     revoke <name>         Remove a token by name.
 
   Options:
@@ -2545,6 +2551,10 @@ async function tokenCommand(args: string[]): Promise<void> {
   switch (leadingWord) {
     case "list": {
       await tokenListCommand(args.slice(1));
+      return;
+    }
+    case "grant": {
+      await tokenGrantCommand(args.slice(1));
       return;
     }
     case "revoke": {
@@ -3040,6 +3050,121 @@ async function tokenListCommand(args: string[]): Promise<void> {
     }
     if (token.legacy) parts.push("legacy=plaintext");
     console.log(`  ${token.name}: ${parts.join(" ")}`);
+  }
+}
+
+/**
+ * `duckbrain token grant <name> --role=<r>` — promote an EXISTING token in
+ * place (FIND-001): merge roles into the entry WITHOUT rotating the secret,
+ * so a lane token's configured plaintext keeps working while it gains the
+ * explicit grants DB-6 requires. Effective on the daemon's next auth-store
+ * reload — no restart. Namespace scope, table grants, SQL policy and expiry
+ * are deliberately never touched by this verb (see grantTokenRolesInFile).
+ */
+async function tokenGrantCommand(args: string[]): Promise<void> {
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(
+      `Usage: duckbrain token grant <name> --role=<role> [--role=<role>...] [--auth-file=<path>] [--json]
+
+  Grant roles to an EXISTING token WITHOUT rotating its secret (FIND-001).
+
+  The entry keeps its keyHash, so the token a lane already has configured
+  keeps authenticating — it now carries explicit roles and is enforced like
+  any role-aware token. The change is picked up on the daemon's next
+  auth-store reload, no restart required.
+
+  Options:
+    --role=<role>         Role to grant — repeatable, =-form or space form
+                          (admin, writer, analyst, uploader). Required at
+                          least once. Granting a role the token already
+                          holds is an idempotent no-op.
+    --auth-file=<path>    Edit PATH instead of the default store
+                          (env: DUCKBRAIN_AUTH_FILE).
+    --json                Print the result as one JSON line.
+
+  Least privilege: this verb NEVER changes the token's namespace scope,
+  per-table grants, SQL policy or expiry. To re-scope or rotate the
+  credential itself, mint a replacement with \`duckbrain token create
+  --replace --name=<name> --role=<role> --namespace=<ns>\`.`,
+    );
+    return;
+  }
+  // --role parsing mirrors the mint path (TOKEN-ROLES-001): =-form and space
+  // form, repeatable, deduped. Positional arguments that are not flag values
+  // are the token name (exactly one).
+  const roles: string[] = [];
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    let value: string | undefined;
+    if (arg === "--role") {
+      value = args[i + 1];
+      i++;
+    } else if (arg.startsWith("--role=")) {
+      value = arg.slice("--role=".length);
+    } else if (!arg.startsWith("-")) {
+      positional.push(arg);
+      continue;
+    } else {
+      continue; // other flags (--auth-file, --json) handled below
+    }
+    if (value === undefined || value.trim() === "" || value.startsWith("-")) {
+      console.error(
+        "Usage: duckbrain token grant <name> --role=<role> — --role requires a role value.",
+      );
+      process.exitCode = 2;
+      return;
+    }
+    const trimmed = value.trim();
+    if (!roles.includes(trimmed)) {
+      roles.push(trimmed);
+    }
+  }
+  if (!positional[0]) {
+    console.error(
+      "Usage: duckbrain token grant <name> --role=<role> [--auth-file=<path>] — a name is required.",
+    );
+    process.exitCode = 2;
+    return;
+  }
+  if (positional.length > 1) {
+    console.error(
+      `Usage: duckbrain token grant <name> --role=<role> — exactly one token name expected (got: ${positional.join(" ")}).`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+  if (roles.length === 0) {
+    console.error(
+      "Usage: duckbrain token grant <name> --role=<role> — at least one --role is required.",
+    );
+    process.exitCode = 2;
+    return;
+  }
+  const name = positional[0];
+  const { authFilePath } = resolveAuthStorePath(rawAuthFileFlag(args));
+  try {
+    const summary = grantTokenRolesInFile(
+      authFilePath,
+      name,
+      roles as Role[],
+    );
+    if (args.includes("--json")) {
+      console.log(
+        JSON.stringify({
+          granted: roles,
+          tokenFile: authFilePath,
+          token: summary,
+        }),
+      );
+      return;
+    }
+    console.log(
+      `Granted ${roles.join(", ")} to token ${summary.name} in ${authFilePath}. Roles now: ${summary.roles.join(",") || "-"}. Effective on the daemon's next auth-store reload.`,
+    );
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
   }
 }
 
