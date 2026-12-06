@@ -62,6 +62,17 @@ describe("history push stall", () => {
     expect(result?.failed).toBe(0);
     expect(fake.objects.has(bundleKey(tip))).toBe(true);
     expect(fake.historyPuts).toBe(1);
+    const bundle = path.join(root, "restored.bundle");
+    fs.writeFileSync(bundle, fake.objects.get(bundleKey(tip))!.body);
+    expect(git("bundle", "list-heads", bundle)).toBe(`${tip} refs/heads/main`);
+    await syncNamespace(cfg, "hermes", root, "push", { withHistory: true });
+    expect(fake.historyPuts).toBe(1);
+  });
+  it("refuses missing git repositories and history remotes", async () => {
+    git("remote", "remove", "s3daily");
+    await expect(syncNamespace(cfg, "hermes", root, "push", { withHistory: true })).rejects.toThrow(/hermes.*history REFUSED/);
+    fs.rmSync(path.join(repo, ".git"), { recursive: true, force: true });
+    await expect(syncNamespace(cfg, "hermes", root, "push", { withHistory: true })).rejects.toThrow(/hermes.*no \.git/);
   });
   it("does not upload an unchanged tip", async () => {
     await syncNamespace(cfg, "hermes", root, "push", { withHistory: true });

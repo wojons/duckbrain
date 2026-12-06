@@ -801,6 +801,37 @@ export async function listRemoteGitHistory(
   return [...newest.values()].sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
+/** Publish the checked-out branch in the git-remote-s3 bundle layout. */
+async function pushGitHistory(
+  client: S3Client, cfg: S3Config, ns: string, nsDir: string, signal?: AbortSignal,
+): Promise<void> {
+  try {
+    if (!fs.existsSync(path.join(nsDir, ".git"))) throw new Error("no .git repository");
+    const remote = await gitIn(nsDir, ["remote", "get-url", "s3daily"]);
+    const expected = `s3://${cfg.bucket}/${gitHistoryLayerPrefix(cfg, ns).replace(/\/$/, "")}`;
+    if (remote !== expected) throw new Error(`history remote mismatch: expected ${expected}, got ${remote}`);
+    const ref = await gitIn(nsDir, ["symbolic-ref", "HEAD"]);
+    if (!ref.startsWith("refs/heads/")) throw new Error(`unsupported HEAD ref: ${ref}`);
+    const tip = await gitIn(nsDir, ["rev-parse", "--verify", `${ref}^{commit}`]);
+    const refs = await listRemoteGitHistory(client, cfg, ns, signal);
+    if (refs.some((item) => item.ref === ref && item.tipSha === tip)) return;
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "s3history-push-"));
+    try {
+      const file = path.join(tmp, "history.bundle");
+      await gitIn(nsDir, ["bundle", "create", file, ref]);
+      const heads = await gitIn(nsDir, ["bundle", "list-heads", file]);
+      if (heads !== `${tip} ${ref}`) throw new Error("branch changed while creating history bundle; retry");
+      if (signal?.aborted) throw new Error("history push aborted");
+      const { putObject } = await loadClient();
+      await putObject(client, cfg.bucket, `${gitHistoryLayerPrefix(cfg, ns)}${ref}/${tip}.bundle`, fs.readFileSync(file), "application/octet-stream", signal);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  } catch (error) {
+    throw new Error(`[S3] push ${ns}: history REFUSED — ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 /** "Newer" = LastModified, with a deterministic key tie-break when absent. */
 function newerBundle(
   a: Date | undefined,
@@ -998,11 +1029,14 @@ export async function pushNamespace(
   namespacesPath: string,
   signal?: AbortSignal,
   hooks?: SyncHooks,
+  historyOpts?: PullHistoryOptions,
 ): Promise<SyncStats> {
   const start = Date.now();
   const { buildClient, listRemoteObjects, putObject } = await loadClient();
   const client = buildClient(cfg);
   const nsDir = namespacePath(namespacesPath, ns);
+  // The push branch formerly discarded --with-history, leaving only data mirrored.
+  if (historyOpts?.withHistory) await pushGitHistory(client, cfg, ns, nsDir, signal);
   const prefix = `${cfg.prefix}/${ns}/`;
 
   const [local, remote, manifest] = await Promise.all([
@@ -2014,7 +2048,7 @@ export async function syncNamespace(
     };
     const innerPromise =
       direction === "push"
-        ? pushNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks)
+        ? pushNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts)
         : pullNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts);
     // Losing the race means the transfer is being aborted; its own rejection
     // must not surface as an unhandled rejection.
