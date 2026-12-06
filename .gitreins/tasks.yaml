@@ -4406,8 +4406,9 @@ tasks:
     full pnpm test:run suite passes at the graded tip. FAILIF: an unknown record kind
     is accepted, any file outside the duckbrain repo is modified, the docs enum is
     missing, or coverage is skipped or weakened.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T05:18:29.421607+00:00'
+  completed_at: '2026-12-06T06:55:48.915754+00:00'
 - id: OPS-017
   title: Scheduler namespace git HEAD recovery (backup-first)
   criteria:
@@ -4420,5 +4421,6 @@ tasks:
     history gap is documented in the committed evidence. FAILIF: live record data
     reset or deleted without a validated backup, the live daemon restarted, any namespace
     other than scheduler mutated, or only HTTP health cited as durability proof.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T05:18:30.094839+00:00'
+  completed_at: '2026-12-06T07:03:54.919021+00:00'
