@@ -1,0 +1,44 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-06-16-08-04",
+  "wave_id": "duckbrain-foreman-2026-12-06-16-08-04",
+  "block": "TESTQ-2026-12-06-1 (CI typecheck red at main lineage, run 47647107815) — primary DRIVE; DB-7 second row",
+  "block_strategy": "wave of 2 seam-disjoint rows; slots=4 (nproc=16, loadavg 11.40 -> ceil 12, 16-12=4, capped 6); WAVE_BUDGET=12; wave size 2 limited by file-seam exclusions, not slots",
+  "base_sha": "2bd233ab65f079ae9e91ebb249ae08f9aa69cc93",
+  "worker_seat": {
+    "model": "z-ai/glm-5.3-flashx",
+    "provider": "commandcode",
+    "note": "configured authoritative seat per tick contract; served seat to be verified from state.db session_model_usage after first substantive call; deviation only on actual unavailable/rate-limited failure"
+  },
+  "workers": [
+    {
+      "row": "TESTQ-2026-12-06-1",
+      "worktree": "/home/kara/worktrees/duckbrain-TESTQ-2026-12-06-1",
+      "branch": "wt/TESTQ-2026-12-06-1",
+      "base_sha": "2bd233ab",
+      "brief": "/tmp/brief-TESTQ-2026-12-06-1.md",
+      "status": "pending-dispatch"
+    },
+    {
+      "row": "DB-7",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-7",
+      "branch": "wt/DB-7",
+      "base_sha": "2bd233ab",
+      "brief": "/tmp/brief-DB-7.md",
+      "status": "pending-dispatch"
+    }
+  ],
+  "excluded_rows": [
+    {"row": "FIND-001", "reason": "auth seam collision: likely edits src/auth/roles.ts + roles.test.ts, which TESTQ-2026-12-06-1 owns"},
+    {"row": "DOGFOOD-027-R2", "reason": "cli seam collision: list-keys space-form fix overlaps cli-flag-parity-001.test.ts coverage"},
+    {"row": "README-19", "reason": "complexity 3 native-crash bug; deferred to keep a 2-row wave on a loaded box (loadavg 11.4)"},
+    {"row": "S3-READ-AMPLIFICATION-001", "reason": "remaining arm is owner-gated production compaction per row AC; in-repo arms already landed (2cdc73aa, ancestor rc=0)"},
+    {"row": "DUCKBRAIN-001", "reason": "live production auth-store surgery; prior verdict 09f34938 failed; needs owner-scoped plan"}
+  ],
+  "board_track": [
+    {"row": "DF-MCP-HTTP-001", "action": "close complete: verdict c5a50edd passed=true (degraded) commit deeb6c02; ancestor of origin/main verified rc=0"},
+    {"row": "README-23", "action": "close complete: verdict 6f02b80c passed=true commit e22d7fe2"},
+    {"row": "CLI-FLAG-PARITY-001", "action": "hold in_progress: its test file is in the red typecheck; judge needs a green tree; standalone judge after TESTQ lands"},
+    {"row": "DOCS-SPEC-DRIFT-001", "action": "hold in_progress: no verdict dir; standalone judge after green tree"}
+  ],
+  "install_processes": {"TESTQ": "proc_7481ce319dc1", "DB-7": "proc_c9361caa98b2"}
+}
