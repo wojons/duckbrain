@@ -81,6 +81,38 @@ See [docs/guide/positioning.md](docs/guide/positioning.md) for the full five-sta
 > cloned, the optional bare `duckbrain` command comes from a symlink — see
 > "The `duckbrain` CLI" below.
 
+#### quick start (one command)
+
+```bash
+git clone https://github.com/wojons/duckbrain.git
+cd duckbrain
+./launch.sh install    # deps + CLI build + agent client setup (idempotent)
+```
+
+`./launch.sh install` installs dependencies, builds the CLI, and prints the
+configured agent client — the MCP server entry for Claude Desktop / Cursor and
+the one-command Claude Code hooks installer. To also configure the Claude Code
+hooks in the same pass, give it a namespace and a settings file:
+
+```bash
+DUCKBRAIN_AGENT_NAMESPACE=my-project \
+DUCKBRAIN_AGENT_SETTINGS="$HOME/.claude/settings.json" \
+  ./launch.sh install
+```
+
+The same install path is exercised end to end by the clean-machine smoke test:
+`pnpm run smoke:install` clones the repo into a temp dir, runs
+`./launch.sh install` twice (idempotency proof), configures an agent client
+into a scratch settings file, starts the installed server against scratch
+config/namespaces on a scratch port, and prints successful remember and recall
+responses:
+
+```bash
+pnpm run smoke:install
+```
+
+Prefer the step-by-step path? See Prerequisites below.
+
 #### Prerequisites
 
 You need **git**, **Node.js 22+**, and **pnpm 12**. The repository pins the tested pnpm release (`12.4.2`) in `package.json`. On a fresh Debian/Ubuntu box that only has git:
@@ -106,7 +138,8 @@ Add `$HOME/.local/bin` to your shell profile so `pnpm` remains on `PATH` in new 
 **Fresh-host extras** (labelled by feature, full detail in the [Getting Started Guide](docs/guide/getting-started.md)): a **git identity** (`git config --global user.name` / `user.email` — or a per-namespace `git -C <namespace> config user.name user.email`, or the `DUCKBRAIN_GIT_AUTHOR_NAME` / `DUCKBRAIN_GIT_AUTHOR_EMAIL` env pair) is **not required to run, write or read the memory store**. On an **unauthenticated** daemon (`--auth=none`, which the verify snippet below uses) a write with no identity configured is stamped with the deterministic anonymous author `Anonymous <anonymous@duckbrain.local>` (DF-1013-01) and the per-namespace git commits are likewise attributed to it (best-effort — the JSONL record is durable either way); a **keyed** daemon (`--auth=apikey`, the default) stamps the API key's name (`<key-name>@duckbrain.local`) on the row instead. A `user.email` that is a bare host address with no dot in the domain (e.g. `dogfood@localhost`) is treated as unset (the memory schema requires a TLD-bearing address) — the anonymous author is used in that case too (GIT-IDENTITY-001: no fabricated identity is ever written into a namespace repo's config). The **S3 storage tier** needs `git-remote-s3` + AWS CLI (in a Python venv); the **integration test suite** needs `sshpass`.
 
 ```bash
-# Clone the repository
+# Step-by-step alternative to the one-command quick start above
+# (./launch.sh install does this plus the CLI build and agent client setup):
 git clone https://github.com/wojons/duckbrain.git
 cd duckbrain
 

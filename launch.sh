@@ -190,6 +190,43 @@ start_ui() {
     exit 1
 }
 
+# Print the configured agent client (MCP + Claude Code hooks) the install sets up.
+# Pure print by default; set DUCKBRAIN_AGENT_NAMESPACE + DUCKBRAIN_AGENT_SETTINGS
+# to actually configure a Claude Code installation via claude/install.mjs
+# (never writes outside the path given in DUCKBRAIN_AGENT_SETTINGS).
+print_agent_client() {
+    local ns="${DUCKBRAIN_AGENT_NAMESPACE:-}"
+    local settings="${DUCKBRAIN_AGENT_SETTINGS:-}"
+    local install_dir="${DUCKBRAIN_AGENT_INSTALL_DIR:-}"
+
+    print_status "Agent client configuration (DuckBrain memory for your agent)"
+    echo ""
+    echo "  MCP server (Claude Desktop / Cursor / any MCP client):"
+    echo "    {\"mcpServers\":{\"duckbrain\":{\"command\":\"node\",\"args\":[\"$SCRIPT_DIR/bin/duckbrain.js\",\"stdio\"]}}}"
+    echo ""
+    echo "  HTTP API:  node \"$SCRIPT_DIR/bin/duckbrain.js\" http --port=3000"
+    echo ""
+    echo "  Claude Code session hooks (configure with one command):"
+    echo "    node \"$SCRIPT_DIR/claude/install.mjs\" --namespace <your-namespace>"
+    echo ""
+
+    if [ -n "$ns" ] && [ -n "$settings" ]; then
+        local args=(--namespace "$ns" --settings "$settings")
+        if [ -n "$install_dir" ]; then
+            args+=(--install-dir "$install_dir")
+        fi
+        print_status "Configuring agent client (namespace: $ns, settings: $settings)..."
+        node "$SCRIPT_DIR/claude/install.mjs" "${args[@]}"
+        echo ""
+        echo "  Configured agent client: Claude Code hooks in $settings"
+        echo "  (namespace: $ns)"
+    else
+        echo "  Set DUCKBRAIN_AGENT_NAMESPACE and DUCKBRAIN_AGENT_SETTINGS with"
+        echo "  './launch.sh install' to also configure Claude Code hooks now."
+    fi
+    echo ""
+}
+
 # Function to show status
 show_status() {
     echo ""
@@ -285,7 +322,15 @@ main() {
             ;;
         install)
             check_deps
-            print_success "Dependencies installed"
+            print_status "Building the CLI (pnpm run build:cli)..."
+            if pnpm run build:cli; then
+                print_success "CLI built to dist/ (fast path enabled)"
+            else
+                print_warning "build:cli failed — the CLI still runs from source via tsx"
+            fi
+            print_agent_client
+            print_success "DuckBrain installed. Re-run './launch.sh install' any time — it is idempotent."
+            print_status "quick start: ./launch.sh api   (or: pnpm start http --port=3000 --auth=none)"
             ;;
         docker)
             if ! command -v docker >/dev/null 2>&1; then
@@ -306,7 +351,7 @@ main() {
             echo "  ui         Start only the Web UI"
             echo "  stop       Stop all running DuckBrain processes"
             echo "  status     Check if DuckBrain is running"
-            echo "  install    Install dependencies (pnpm)"
+            echo "  install    Install dependencies, build the CLI, print agent client setup"
             echo "  docker     Start with Docker Compose"
             echo "  help       Show this help message"
             echo ""

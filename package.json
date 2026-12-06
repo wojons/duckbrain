@@ -34,6 +34,7 @@
     "ops:check": "node scripts/check-no-pattern-kill.js",
     "ops:embedding-preflight": "node scripts/embedding-preflight.js",
     "docs:check": "node scripts/docs-check.js",
+    "smoke:install": "bash scripts/install-smoke.sh",
     "test:docs-examples": "node scripts/docs-examples/run.cjs",
     "deps:lockstep": "bash scripts/ci/check-lockfile-lockstep.sh",
     "docs:surface": "tsx scripts/gen-surface-matrix.ts",
