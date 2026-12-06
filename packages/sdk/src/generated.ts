@@ -14,7 +14,7 @@ import { DuckBrainClientBase, type ClientOptions } from "./runtime.js";
 export interface MemoryResponse {
   id: string;
   key: string;
-  domain: "person" | "event" | "concept" | "message" | "config" | "raw_note";
+  domain: "person" | "event" | "concept" | "message" | "config" | "raw_note" | "lesson" | "completed" | "prd";
   content: string;
   attributes: Record<string, unknown>;
   timestamp: string;
@@ -32,7 +32,7 @@ export interface MemoryResponse {
 
 export interface MemoryRequest {
   key: string;
-  domain: "person" | "event" | "concept" | "message" | "config" | "raw_note";
+  domain: "person" | "event" | "concept" | "message" | "config" | "raw_note" | "lesson" | "completed" | "prd";
   content: string;
   attributes?: Record<string, unknown>;
   valid_from?: string;
@@ -102,7 +102,7 @@ export interface StreamEventsArgs {
 export interface ListMemoriesArgs {
   query?: {
     prefix?: string;
-    domain?: "person" | "event" | "concept" | "message" | "config" | "raw_note";
+    domain?: "person" | "event" | "concept" | "message" | "config" | "raw_note" | "lesson" | "completed" | "prd";
     author?: string;
     q?: string;
     contains?: string;
@@ -127,7 +127,7 @@ export interface CreateMemoryArgs {
     /** Namespace to query or write. If omitted, the existing active/default namespace resolution applies. */
     namespace?: string;
   };
-  body: { key: string; domain: "person" | "event" | "concept" | "message" | "config" | "raw_note"; content: string; attributes?: Record<string, unknown>; valid_from?: string; valid_until?: string; validFrom?: string; validUntil?: string; namespace?: string };
+  body: { key: string; domain: "person" | "event" | "concept" | "message" | "config" | "raw_note" | "lesson" | "completed" | "prd"; content: string; attributes?: Record<string, unknown>; valid_from?: string; valid_until?: string; validFrom?: string; validUntil?: string; namespace?: string };
 }
 
 /** Get the latest memory by key */

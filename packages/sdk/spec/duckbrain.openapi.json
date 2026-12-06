@@ -90,7 +90,10 @@
               "concept",
               "message",
               "config",
-              "raw_note"
+              "raw_note",
+              "lesson",
+              "completed",
+              "prd"
             ],
             "type": "string"
           },
@@ -153,7 +156,10 @@
               "concept",
               "message",
               "config",
-              "raw_note"
+              "raw_note",
+              "lesson",
+              "completed",
+              "prd"
             ],
             "type": "string"
           },
@@ -510,7 +516,10 @@
                 "concept",
                 "message",
                 "config",
-                "raw_note"
+                "raw_note",
+                "lesson",
+                "completed",
+                "prd"
               ],
               "type": "string"
             }
@@ -706,7 +715,10 @@
                       "concept",
                       "message",
                       "config",
-                      "raw_note"
+                      "raw_note",
+                      "lesson",
+                      "completed",
+                      "prd"
                     ],
                     "type": "string"
                   },
