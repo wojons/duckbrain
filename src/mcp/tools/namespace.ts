@@ -17,6 +17,7 @@ import {
   updateConfig,
 } from "../../config/index";
 import { runGitAsync } from "../../git/exec";
+import { historyRemote } from "../../s3/history";
 import fs from "fs";
 import path from "path";
 import { deleteNamespace } from "../../namespaces/delete";
@@ -149,6 +150,8 @@ interface DeleteNamespaceOutput {
   success: boolean;
   /** Absolute path of the directory that was removed (only on success) */
   path?: string;
+  /** S3-HISTORY-COVERAGE-001: set when the fresh namespace has no s3daily history remote */
+  historyWarning?: string;
   error?: string;
   /** Machine-readable failure code (NAMESPACE_SCOPE) — see ./shared */
   code?: string;
@@ -255,9 +258,22 @@ export async function createNamespaceTool(
       updateConfig(cfgRoot, { defaultNamespace: input.name });
     }
 
+    // S3-HISTORY-COVERAGE-001 (AC4): the MCP creation path reports the same
+    // history-mirror gap the HTTP POST /api/namespaces route reports, so a
+    // namespace created over MCP is never silently history-less.
+    let historyWarning: string | undefined;
+    try {
+      if (!historyRemote(nsPath)?.startsWith("s3://")) {
+        historyWarning = `Git history is not wired; run duckbrain s3 history wire ${input.name}`;
+      }
+    } catch {
+      historyWarning = `Git history remote could not be checked; run duckbrain s3 history wire ${input.name}`;
+    }
+
     return {
       success: true,
       path: nsPath,
+      ...(historyWarning ? { historyWarning } : {}),
     };
   } catch (error) {
     return {
