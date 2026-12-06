@@ -16,7 +16,7 @@
       "branch": "wt/TESTQ-2026-12-06-1",
       "base_sha": "2bd233ab",
       "brief": "/tmp/brief-TESTQ-2026-12-06-1.md",
-      "status": "pending-dispatch"
+      "status": "closed: worker 952c84e3 rebased+FF-merged as 599f424b; judged PASS 67630589 (judged/COMPLETE); tc stamp b077483c (degraded); row complete"
     },
     {
       "row": "DB-7",
@@ -24,7 +24,7 @@
       "branch": "wt/DB-7",
       "base_sha": "2bd233ab",
       "brief": "/tmp/brief-DB-7.md",
-      "status": "pending-dispatch"
+      "status": "closed: premise REFUTED (all 5 write surfaces barrier-bearing, DURABILITY-HONESTY-001); fixtures 31/31 foreman-verified; judged PASS eb98afbc (judged/COMPLETE) at 599f424b; row complete; tc registry flip landed, tc verdict dir not persisted (bookkeeping-only, disclosed)"
     }
   ],
   "excluded_rows": [
