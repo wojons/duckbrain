@@ -1840,3 +1840,6 @@
 {"id": 9008, "task_id": "CLI-FLAG-PARITY-001", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T10:20:47Z", "actor": "foreman", "detail": "{\"status\":\"in_progress\"}"}
 {"id": 9009, "task_id": "README-23", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T10:20:49Z", "actor": "foreman", "detail": "{\"status\":\"in_progress\"}"}
 {"id": 9010, "task_id": "DOCS-SPEC-DRIFT-001", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T10:20:52Z", "actor": "foreman", "detail": "{\"status\":\"in_progress\"}"}
+{"id": 9011, "task_id": "DF-2026-43", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T11:42:11Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"3f1e7cb4\"}"}
+{"id": 9012, "task_id": "FIND-001", "event_type": "task_created", "tick_number": null, "timestamp": "2026-12-06T11:44:00Z", "actor": "foreman", "detail": "{\"id\":\"FIND-001\",\"status\":\"pending\"}"}
+{"id": 9013, "task_id": "FIND-001", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T11:44:45Z", "actor": "foreman", "detail": "{\"title\":\"P1 — jnsq sync token receives 403 tables.write on DuckBrain memory POST\"}"}
