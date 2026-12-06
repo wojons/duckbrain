@@ -36,12 +36,25 @@
 # reports the absent path as a `missing` failure (exit nonzero); step 5 asserts
 # that attribution for both faults.
 #
+# S3-DR-HISTORY-001 (`--with-history`): the git-history mode. The scratch
+# copy keeps each namespace's .git, bundles its current branch exactly like
+# the production push path does, uploads the bundle to a SECOND throwaway
+# prefix (restore-proof/<utc-stamp>-git/, wired via the config's
+# gitHistoryPrefix — the production current/git layer is never touched), and
+# restores with `sync all pull --with-history`. The proof then asserts, per
+# namespace, that the restored HEAD sha and commit count EQUAL the source.
+# `--fault delete-history` removes the history bundles before the pull and
+# the proof must FAIL: the engine refuses loudly, naming the absent prefix
+# (exit nonzero) — never a silent history-less restore.
+#
 # EXIT: 0 = PASS, 1 = FAIL (mismatch / incomplete restore), 2 = usage or
 #       precondition error.
 #
 # USAGE
 #   AWS_PROFILE=duckbrain scripts/restore-proof.sh --namespaces "hermes chat-archive"
 #   AWS_PROFILE=duckbrain scripts/restore-proof.sh --namespaces hermes --fault corrupt-one
+#   AWS_PROFILE=duckbrain scripts/restore-proof.sh --namespaces hermes --with-history
+#   AWS_PROFILE=duckbrain scripts/restore-proof.sh --namespaces hermes --with-history --fault delete-history
 #
 # OPTIONS
 #   --namespaces "a b"   namespaces to restore (default: hermes chat-archive)
@@ -51,7 +64,10 @@
 #   --prefix P           remote prefix; MUST start with restore-proof/ (default: restore-proof/<utc>)
 #   --work-dir DIR       scratch dir (default: mktemp -d)
 #   --port N             scratch daemon port, 28700-28999 (default: random free port)
-#   --fault MODE         corrupt-one | delete-one — negative control
+#   --fault MODE         corrupt-one | delete-one | delete-history — negative control
+#                        (delete-history requires --with-history)
+#   --with-history       history mode: restore git history with --with-history
+#                        and assert restored HEAD sha + commit count == source
 #   --keep               keep the work dir AND the remote prefix (debugging only)
 set -Eeuo pipefail
 
@@ -67,6 +83,7 @@ PREFIX="restore-proof/$(date -u +%Y%m%dT%H%M%SZ)"
 WORK_DIR=""
 PORT=""
 FAULT=""
+HISTORY=0
 KEEP=0
 
 say()  { printf '[restore-proof] %s\n' "$*"; }
@@ -83,8 +100,9 @@ while [ $# -gt 0 ]; do
     --work-dir)    WORK_DIR="${2:?}"; shift 2 ;;
     --port)        PORT="${2:?}"; shift 2 ;;
     --fault)       FAULT="${2:?}"; shift 2 ;;
+    --with-history) HISTORY=1; shift ;;
     --keep)        KEEP=1; shift ;;
-    -h|--help)     sed -n '2,42p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help)     sed -n '2,71p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *)             die "unknown argument: $1" 2 ;;
   esac
 done
@@ -96,9 +114,20 @@ case "$PREFIX" in
   *) die "refusing prefix '$PREFIX' — this proof only writes/deletes under restore-proof/ (production prefixes are off-limits)" 2 ;;
 esac
 case "$FAULT" in
-  ""|corrupt-one|delete-one) : ;;
-  *) die "--fault must be corrupt-one or delete-one" 2 ;;
+  ""|corrupt-one|delete-one|delete-history) : ;;
+  *) die "--fault must be corrupt-one, delete-one or delete-history" 2 ;;
 esac
+if [ "$FAULT" = "delete-history" ] && [ "$HISTORY" -ne 1 ]; then
+  die "--fault delete-history needs --with-history: without the flag the pull never reads the history layer, so the control could not fire" 2
+fi
+# S3-DR-HISTORY-001: the history layer is a SECOND throwaway prefix, OUTSIDE
+# the data prefix — otherwise `sync all pull` would enumerate it as a
+# namespace called "current-git" and try to restore the bundles as data. The
+# production current/git layer is never read or written by this proof.
+HISTORY_PREFIX=""
+if [ "$HISTORY" -eq 1 ]; then
+  HISTORY_PREFIX="${PREFIX}-git"
+fi
 
 NS_LIST=($NAMESPACES)
 [ "${#NS_LIST[@]}" -gt 0 ] || die "no namespaces given" 2
@@ -147,15 +176,23 @@ cleanup() {
     if ! node "$HELPER" delete-prefix --bucket "$BUCKET" --prefix "$PREFIX" >"$LOGS/cleanup.json" 2>"$LOGS/cleanup.err"; then
       printf '[restore-proof] WARNING: prefix cleanup failed — see %s\n' "$LOGS/cleanup.err" >&2
     fi
+    if [ -n "$HISTORY_PREFIX" ]; then
+      if ! node "$HELPER" delete-prefix --bucket "$BUCKET" --prefix "$HISTORY_PREFIX" >"$LOGS/cleanup-history.json" 2>>"$LOGS/cleanup.err"; then
+        printf '[restore-proof] WARNING: history prefix cleanup failed — see %s\n' "$LOGS/cleanup.err" >&2
+      fi
+    fi
     if [ -s "$LOGS/cleanup.json" ]; then
       printf '[restore-proof] cleanup: %s\n' "$(cat "$LOGS/cleanup.json")"
+    fi
+    if [ -s "$LOGS/cleanup-history.json" ]; then
+      printf '[restore-proof] cleanup(history): %s\n' "$(cat "$LOGS/cleanup-history.json")"
     fi
     case "$WORK_DIR" in
       */restore-proof.*) rm -rf "$WORK_DIR" ;;
       *) printf '[restore-proof] keeping non-temporary work dir %s\n' "$WORK_DIR" ;;
     esac
   else
-    printf '[restore-proof] --keep: work dir %s and prefix s3://%s/%s retained\n' "$WORK_DIR" "$BUCKET" "$PREFIX"
+    printf '[restore-proof] --keep: work dir %s and prefix(es) s3://%s/%s%s retained\n' "$WORK_DIR" "$BUCKET" "$PREFIX" "${HISTORY_PREFIX:+ $HISTORY_PREFIX}"
   fi
   exit $rc
 }
@@ -163,8 +200,9 @@ trap cleanup EXIT
 
 cli() { ( cd "$REPO_ROOT" && node bin/duckbrain.js "$@" ); }
 
-printf '{"s3": {"enabled": true, "endpoint": "%s", "region": "%s", "bucket": "%s", "prefix": "%s", "forcePathStyle": true}}\n' \
-  "$ENDPOINT" "$REGION" "$BUCKET" "$PREFIX" > "$CFG"
+printf '{"s3": {"enabled": true, "endpoint": "%s", "region": "%s", "bucket": "%s", "prefix": "%s"%s, "forcePathStyle": true}}\n' \
+  "$ENDPOINT" "$REGION" "$BUCKET" "$PREFIX" \
+  "${HISTORY_PREFIX:+, \"gitHistoryPrefix\": \"$HISTORY_PREFIX\"}" > "$CFG"
 
 export DUCKBRAIN_CONFIG_PATH="$CFG"
 export AWS_ENDPOINT_URL="$ENDPOINT"
@@ -188,6 +226,12 @@ copy_namespace() { # $1 = ns
     --exclude '*.db' --exclude '*.parquet' --exclude '*.db.wal' --exclude '*.tmp' --exclude '*.bak' \
     --exclude '.DS_Store' \
     "$SOURCE_ROOT/$1/" "$SRC_NS/$1/"
+  # S3-DR-HISTORY-001: history mode also carries the repo itself into the
+  # scratch root — the bundle upload and the source HEAD/count assertions both
+  # need it. hash_manifest() prunes .git, so the data comparison is unchanged.
+  if [ "$HISTORY" -eq 1 ] && [ -d "$SOURCE_ROOT/$1/.git" ]; then
+    rsync -a "$SOURCE_ROOT/$1/.git/" "$SRC_NS/$1/.git/"
+  fi
 }
 
 hash_manifest() { # $1 = root, $2 = out
@@ -205,6 +249,7 @@ say "namespaces  : ${NS_LIST[*]}"
 say "remote      : s3://$BUCKET/$PREFIX  (throwaway — deleted on exit)"
 say "work dir    : $WORK_DIR"
 say "fault       : ${FAULT:-none}"
+say "history mode: $([ "$HISTORY" -eq 1 ] && echo "ON (--with-history; layer prefix ${HISTORY_PREFIX})" || echo off)"
 say "sync deadline: ${S3_SYNC_NAMESPACE_DEADLINE_S:-shipped default (work-derived)}s per namespace"
 
 step "1/8 copy the real namespaces into a scratch root (source is read-only)"
@@ -215,6 +260,29 @@ for ns in "${NS_LIST[@]}"; do
   printf '%s\t%s\t%s\n' "$ns" "$files" "$bytes" >> "$WORK_DIR/ns-stats.tsv"
   say "copied $ns: $files files, $bytes bytes"
 done
+
+# S3-DR-HISTORY-001: history.tsv is ns<TAB>ref<TAB>tip<TAB>commit_count<TAB>bundle_path
+HISTORY_BUNDLES=0
+: > "$WORK_DIR/history.tsv"
+if [ "$HISTORY" -eq 1 ]; then
+  step "1b/8 git history — bundle every namespace's current branch (S3-DR-HISTORY-001)"
+  for ns in "${NS_LIST[@]}"; do
+    if [ ! -d "$SRC_NS/$ns/.git" ]; then
+      die "history mode needs a git repo in the source of '$ns' ($SOURCE_ROOT/$ns/.git missing) — there is no history to restore" 2
+    fi
+    REF=$(git -C "$SRC_NS/$ns" rev-parse --symbolic-full-name HEAD)
+    if [ "$REF" = "HEAD" ] || [ -z "$REF" ]; then
+      die "namespace $ns is on a detached/unnamed HEAD — this proof asserts a named branch tip" 2
+    fi
+    TIP=$(git -C "$SRC_NS/$ns" rev-parse HEAD)
+    COUNT=$(git -C "$SRC_NS/$ns" rev-list --count HEAD)
+    BUNDLE="$WORK_DIR/history-$ns.bundle"
+    git -C "$SRC_NS/$ns" bundle create "$BUNDLE" "$REF" >/dev/null 2>&1
+    printf '%s\t%s\t%s\t%s\t%s\n' "$ns" "$REF" "$TIP" "$COUNT" "$BUNDLE" >> "$WORK_DIR/history.tsv"
+    HISTORY_BUNDLES=$((HISTORY_BUNDLES + 1))
+    say "bundled $ns: $REF at ${TIP:0:12} ($COUNT commit(s)) -> $(basename "$BUNDLE")"
+  done
+fi
 
 step "2/8 baseline — sha256 of EVERY syncable file before anything moves"
 hash_manifest "$SRC_NS" "$WORK_DIR/baseline.sha256"
@@ -245,9 +313,32 @@ EXPECTED_OBJECTS=$(( BASE_COUNT + ${#NS_LIST[@]} ))
 [ "$REMOTE_OBJECTS" = "$EXPECTED_OBJECTS" ] || die "remote holds $REMOTE_OBJECTS objects but $EXPECTED_OBJECTS were expected ($BASE_COUNT data files + ${#NS_LIST[@]} checksum ledgers) — the push is not complete"
 say "remote object count == baseline files + one checksum ledger per namespace ($REMOTE_OBJECTS) — PASS"
 
+# S3-DR-HISTORY-001: land the history bundles in their OWN throwaway prefix
+# (the config's gitHistoryPrefix). The production current/git layer is never
+# touched, and the data-prefix census above cannot see these objects.
+if [ "$HISTORY" -eq 1 ]; then
+  step "3a/8 upload git-history bundles to s3://$BUCKET/$HISTORY_PREFIX"
+  while IFS=$'\t' read -r ns ref tip count bundle; do
+    KEY="$HISTORY_PREFIX/$ns/$ref/$tip.bundle"
+    node "$HELPER" put-object --bucket "$BUCKET" --key "$KEY" --file "$bundle" >> "$LOGS/history-upload.jsonl"
+    say "uploaded s3://$BUCKET/$KEY ($(wc -c < "$bundle") bytes)"
+  done < "$WORK_DIR/history.tsv"
+  HISTORY_CENSUS=$(node "$HELPER" census --bucket "$BUCKET" --prefix "$HISTORY_PREFIX")
+  HISTORY_OBJECTS=$(echo "$HISTORY_CENSUS" | jq -r .objects)
+  [ "$HISTORY_OBJECTS" = "$HISTORY_BUNDLES" ] || die "history layer holds $HISTORY_OBJECTS objects but $HISTORY_BUNDLES bundles were uploaded"
+  say "history layer census: $HISTORY_OBJECTS bundle(s) — PASS"
+fi
+
 if [ -n "$FAULT" ]; then
   step "3b/8 INJECT FAULT ($FAULT) — the negative control"
-  node "$HELPER" "$FAULT" --bucket "$BUCKET" --prefix "$PREFIX" --ext .jsonl | tee "$LOGS/fault.json"
+  if [ "$FAULT" = "delete-history" ]; then
+    # S3-DR-HISTORY-001: wipe the history layer — --with-history must then
+    # REFUSE loudly (naming the absent prefix) instead of restoring a
+    # history-less tree.
+    node "$HELPER" delete-prefix --bucket "$BUCKET" --prefix "$HISTORY_PREFIX" | tee "$LOGS/fault.json"
+  else
+    node "$HELPER" "$FAULT" --bucket "$BUCKET" --prefix "$PREFIX" --ext .jsonl | tee "$LOGS/fault.json"
+  fi
   say "fault injected; the restore below MUST now fail loudly"
 fi
 
@@ -264,7 +355,11 @@ PULL_START=$(date +%s)
 # hash comparison below noticed afterwards.
 PULL_RC=0
 set +e
-DUCKBRAIN_NAMESPACES_PATH="$RESTORE_NS" cli s3 sync all pull 2>&1 | tee "$LOGS/pull.log"
+# S3-DR-HISTORY-001: history mode restores through the same aggregate, with
+# the --with-history flag riding the real CLI parse path.
+PULL_CMD=(cli s3 sync all pull)
+if [ "$HISTORY" -eq 1 ]; then PULL_CMD+=(--with-history); fi
+DUCKBRAIN_NAMESPACES_PATH="$RESTORE_NS" "${PULL_CMD[@]}" 2>&1 | tee "$LOGS/pull.log"
 PULL_RC=${PIPESTATUS[0]}
 set -e
 PULL_TOTAL_S=$(( $(date +%s) - PULL_START ))
@@ -273,21 +368,33 @@ grep -E '^\[S3\] pull complete' "$LOGS/pull.log" | sed 's/^/[restore-proof] remo
 
 ENGINE_CAUGHT_FAULT=0
 if [ -n "$FAULT" ]; then
-  FAULT_KEY=$(jq -r '.corrupted // .deleted // empty' "$LOGS/fault.json" 2>/dev/null || true)
+  if [ "$FAULT" = "delete-history" ]; then
+    # The engine's refusal message names the absent history-layer prefix —
+    # that string is what must appear in the pull log.
+    FAULT_KEY="$HISTORY_PREFIX"
+  else
+    FAULT_KEY=$(jq -r '.corrupted // .deleted // empty' "$LOGS/fault.json" 2>/dev/null || true)
+  fi
   # The engine must REJECT the faulted object: nonzero exit AND the key named
   # in its own output. A hash mismatch found by step 6 alone means the engine
   # accepted corrupt bytes — the defect this control exists to catch.
   FAULT_VERB="refused"
-  [ "$FAULT" = "delete-one" ] && FAULT_VERB="reported as missing from the remote listing"
+  if [ "$FAULT" = "delete-one" ]; then FAULT_VERB="reported as missing from the remote listing"; fi
+  if [ "$FAULT" = "delete-history" ]; then FAULT_VERB="refused to restore a history-less tree, naming the absent prefix"; fi
   if [ "$PULL_RC" -ne 0 ] && [ -n "$FAULT_KEY" ] && grep -qF "$FAULT_KEY" "$LOGS/pull.log"; then
     ENGINE_CAUGHT_FAULT=1
     say "NEGATIVE CONTROL: PASS — the ENGINE ${FAULT_VERB} (pull exit ${PULL_RC}) and named $FAULT_KEY in its own output"
     grep -E 'FAILED \((integrity|transfer|missing)\)' "$LOGS/pull.log" | head -3 | sed 's/^/[restore-proof]   engine: /' || true
+    if [ "$FAULT" = "delete-history" ]; then
+      grep -F "REFUSED" "$LOGS/pull.log" | head -2 | sed 's/^/[restore-proof]   engine: /' || true
+    fi
   else
     printf '[restore-proof] NEGATIVE CONTROL DID NOT FIRE AT THE ENGINE: pull exit=%s, faulted key=%s, key named in pull log=%s\n' \
       "$PULL_RC" "${FAULT_KEY:-<unknown>}" "$(grep -qF "${FAULT_KEY:-@@none@@}" "$LOGS/pull.log" && echo yes || echo no)"
     if [ "$FAULT" = "delete-one" ]; then
       printf '[restore-proof] That is the S3-PULL-COMPLETENESS-001 defect: an object the ledger lists was ABSENT from the remote listing and the engine reported success.\n'
+    elif [ "$FAULT" = "delete-history" ]; then
+      printf '[restore-proof] That is the S3-DR-HISTORY-001 defect: a --with-history restore over an ABSENT history layer completed silently instead of refusing.\n'
     else
       printf '[restore-proof] That is the S3-PULL-INTEGRITY-001 defect: bytes the engine cannot verify were accepted silently.\n'
     fi
@@ -325,6 +432,35 @@ else
   FAILURES=$((FAILURES + 1))
 fi
 say "(engine state — namespaces/.s3state manifest, *.db/*.parquet caches — is not part of the comparison; walkLocal() never syncs it)"
+
+# S3-DR-HISTORY-001: restored git history must equal the source, per
+# namespace — HEAD sha AND commit count (the AC's `git log --oneline | wc -l`
+# equivalence). Runs only in --with-history mode.
+if [ "$HISTORY" -eq 1 ]; then
+  step "6b/8 prove history — restored HEAD sha + commit count equal the source"
+  while IFS=$'\t' read -r ns ref tip count bundle; do
+    RNS="$RESTORE_NS/$ns"
+    if [ ! -d "$RNS/.git" ]; then
+      printf '[restore-proof] history MISMATCH [%s]: no .git after a --with-history restore\n' "$ns"
+      FAILURES=$((FAILURES + 1))
+      continue
+    fi
+    R_HEAD=$(git -C "$RNS" rev-parse HEAD)
+    R_COUNT=$(git -C "$RNS" rev-list --count HEAD)
+    if [ "$R_HEAD" = "$tip" ]; then
+      say "HEAD sha   [$ns]: PASS ($R_HEAD)"
+    else
+      printf '[restore-proof] HEAD sha MISMATCH [%s]: source=%s restored=%s\n' "$ns" "$tip" "$R_HEAD"
+      FAILURES=$((FAILURES + 1))
+    fi
+    if [ "$R_COUNT" = "$count" ]; then
+      say "commit count [$ns]: PASS ($R_COUNT)"
+    else
+      printf '[restore-proof] commit count MISMATCH [%s]: source=%s restored=%s\n' "$ns" "$count" "$R_COUNT"
+      FAILURES=$((FAILURES + 1))
+    fi
+  done < "$WORK_DIR/history.tsv"
+fi
 
 step "7/8 read a known key through a scratch daemon on port $PORT"
 DAEMON_LOG="$LOGS/daemon.log"

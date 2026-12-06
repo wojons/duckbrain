@@ -230,4 +230,46 @@ describe("s3 pull --with-history (S3-DR-HISTORY-001)", () => {
     // The current gap: data-only restore, history NOT restored.
     expect(fs.existsSync(path.join(nsDir, ".git"))).toBe(false);
   });
+
+  it("without the flag the pull SAYS how many commits it is discarding (AC3)", async () => {
+    const src = buildSourceRepo(path.join(root, "repo"));
+    await pushDataThenWipe(path.join(root, "src"));
+    seedHistoryLayer(src, root);
+
+    const dstRoot = path.join(root, "dst");
+    const logs: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+      logs.push(a.map(String).join(" "));
+    });
+    await pullNamespace(CFG, NS, dstRoot);
+
+    const report = logs.join("\n");
+    // The silent-loss defect this row closes: the restore names the layer it
+    // is NOT restoring, with a commit count the operator can weigh.
+    expect(report).toContain("discarding git history");
+    expect(report).toContain("current/git/hermes");
+    expect(report).toContain("3 commit(s)");
+    expect(report).toContain("--with-history");
+    // ...and it still does not restore history (that needs the flag).
+    expect(fs.existsSync(path.join(dstRoot, NS, ".git"))).toBe(false);
+  });
+
+  it("a tree already at every remote tip is silent about history", async () => {
+    const src = buildSourceRepo(path.join(root, "repo"));
+    await pushDataThenWipe(path.join(root, "src"));
+    seedHistoryLayer(src, root);
+
+    const dstRoot = path.join(root, "dst");
+    // First restore carries the history up to the remote tip…
+    await pullNamespace(CFG, NS, dstRoot, undefined, undefined, {
+      withHistory: true,
+    });
+    // …so a routine second pull must NOT claim anything is being discarded.
+    const logs: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((...a: unknown[]) => {
+      logs.push(a.map(String).join(" "));
+    });
+    await pullNamespace(CFG, NS, dstRoot);
+    expect(logs.join("\n")).not.toContain("discarding git history");
+  });
 });

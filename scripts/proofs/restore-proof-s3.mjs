@@ -29,12 +29,14 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
 } from "@aws-sdk/client-s3";
+import fs from "fs";
 
 const SAFE_PREFIX = "restore-proof/";
 
 function usage(code = 2) {
   process.stderr.write(
-    "usage: restore-proof-s3.mjs <census|delete-prefix|corrupt-one|delete-one> --bucket B --prefix P [--endpoint E] [--ext .jsonl]\n",
+    "usage: restore-proof-s3.mjs <census|delete-prefix|corrupt-one|delete-one|put-object> --bucket B --prefix P [--endpoint E] [--ext .jsonl]\n" +
+      "       restore-proof-s3.mjs put-object --bucket B --key K --file F   (K must start with restore-proof/)\n",
   );
   process.exit(code);
 }
@@ -53,13 +55,15 @@ for (let i = 1; i < argv.length; i++) {
 const bucket = opts.bucket;
 let prefix = opts.prefix;
 if (!bucket) usage();
-if (!prefix) usage();
-if (!prefix.endsWith("/")) prefix += "/";
-if (!prefix.startsWith(SAFE_PREFIX)) {
-  process.stderr.write(
-    `REFUSED: prefix '${prefix}' is outside ${SAFE_PREFIX} — this helper only touches throwaway restore-proof prefixes.\n`,
-  );
-  process.exit(2);
+if (command !== "put-object") {
+  if (!prefix) usage();
+  if (!prefix.endsWith("/")) prefix += "/";
+  if (!prefix.startsWith(SAFE_PREFIX)) {
+    process.stderr.write(
+      `REFUSED: prefix '${prefix}' is outside ${SAFE_PREFIX} — this helper only touches throwaway restore-proof prefixes.\n`,
+    );
+    process.exit(2);
+  }
 }
 
 const endpoint = opts.endpoint || process.env.AWS_ENDPOINT_URL_S3 || process.env.AWS_ENDPOINT_URL;
@@ -132,6 +136,22 @@ if (command === "census") {
   const target = await pickTarget(opts.ext || ".jsonl");
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: target.key }));
   console.log(JSON.stringify({ deleted: target.key, bytes: target.size }));
+} else if (command === "put-object") {
+  // S3-DR-HISTORY-001: upload one object (a git bundle for the history
+  // layer) into the throwaway prefix. The KEY must start with
+  // restore-proof/ — the same guarantee the prefix commands have.
+  const key = opts.key;
+  const file = opts.file;
+  if (!key || !file) usage();
+  if (!key.startsWith(SAFE_PREFIX)) {
+    process.stderr.write(
+      `REFUSED: key '${key}' is outside ${SAFE_PREFIX} — this helper only touches throwaway restore-proof prefixes.\n`,
+    );
+    process.exit(2);
+  }
+  const body = fs.readFileSync(file);
+  await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body }));
+  console.log(JSON.stringify({ key, bytes: body.length }));
 } else {
   usage();
 }
