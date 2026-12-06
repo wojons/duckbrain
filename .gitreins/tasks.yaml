@@ -4306,16 +4306,18 @@ tasks:
   - 'PROOF: docs describe top-level valid_from/valid_until and no longer call them
     write-side attributes|FAILIF: docs still describe window-inside-attributes as
     effective'
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T21:54:24.620673+00:00'
+  completed_at: '2026-12-06T00:03:53.712535+00:00'
 - id: S3-PULL-MANIFEST-GUARD-001
   title: Crash-safe S3 pull manifest closes silent remote-wins hole
   criteria:
   - 'PROOF: manifest written tmp+rename and missing/corrupt manifest makes pull refuse
     non-zero with named reason|FAILIF: missing or corrupt manifest still allows silent
     overwrite with exit 0'
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T21:54:25.799596+00:00'
+  completed_at: '2026-12-06T00:07:01.586828+00:00'
 - id: S3-READ-AMPLIFICATION-001
   title: S3 partition compaction verb
   criteria:
@@ -4328,5 +4330,6 @@ tasks:
   criteria:
   - 'PROOF: new integration test exercises real server semantics and passes in CI-optional
     local gate|FAILIF: no test exercises real S3 server behavior'
-  status: in_progress
+  status: complete
   created_at: '2026-12-05T21:54:28.120706+00:00'
+  completed_at: '2026-12-06T00:10:10.317236+00:00'

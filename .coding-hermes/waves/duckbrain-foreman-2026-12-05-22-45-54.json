@@ -44,5 +44,13 @@
     }
   ],
   "independence_check": "DOC-26 touches docs/agentic-memory-roadmap.md + skills/duckbrain-usage/SKILL.md only; PULL-MANIFEST-GUARD touches src/s3/manifest.ts + pullNamespace region of src/s3/sync.ts + new test file. Disjoint file sets, disjoint seams. Recovery leg (tests/ only) predates the wave and merges first.",
-  "previous_tick_failure": "ticks 20-18-51 and 20-50-07 both stranded by the same dispatch-plane class; this tick probes the plane first, records fresh evidence, and routes around it instead of re-dispatching into the dead channel."
+  "previous_tick_failure": "ticks 20-18-51 and 20-50-07 both stranded by the same dispatch-plane class; this tick probes the plane first, records fresh evidence, and routes around it instead of re-dispatching into the dead channel.",
+  "finished_at": "2026-12-06T00:14:59Z",
+  "recovery_status": "complete",
+  "recovery_result": "3/3 rows landed+judged (a71bd196, 33478cfe, 966af7ae); judges a367a020/e2bb9243/5f4825f2 PASS graded 966af7ae",
+  "rows_landed": [
+    "DOC-26",
+    "S3-PULL-MANIFEST-GUARD-001",
+    "S3-ENGINE-INTEGRATION-TEST-001"
+  ]
 }
