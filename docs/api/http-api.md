@@ -152,7 +152,7 @@ curl http://localhost:3000/stats
 
 `POST /mcp`
 
-Streamable HTTP transport for remote MCP clients. Accepts JSON-RPC requests per the Model Context Protocol specification. Tools are registered automatically on first request.
+Streamable HTTP transport for remote MCP clients. It accepts JSON-RPC requests and exposes the same tools as the stdio MCP server (subject to the same profile selection). The transport is stateless: each request is standalone and no `Mcp-Session-Id` is issued. When API-key authentication is enabled, provide the existing `x-api-key` header on every request; authentication follows the server's configured mode.
 
 > **Note — only `POST` is supported:** `GET /mcp` (the optional server-to-client SSE stream in the Streamable HTTP transport) is **not offered** — DuckBrain is request/response only and the singleton server cannot hold a long-lived GET stream while also answering POSTs. A `GET /mcp` returns **405** with `Allow: POST` and `"Method Not Allowed: this endpoint does not offer a GET SSE stream"`; a Streamable HTTP client treats 405 as "no SSE stream here" and continues with POST only.
 
