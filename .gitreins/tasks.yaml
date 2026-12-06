@@ -4447,3 +4447,60 @@ tasks:
   status: complete
   created_at: '2026-12-06T08:40:38.152510+00:00'
   completed_at: '2026-12-06T08:52:31.879001+00:00'
+- id: DF-MCP-HTTP-001
+  title: Move DuckBrain MCP from stdio to streamable-HTTP on the :3000 daemon
+  criteria:
+  - 'PROOF: pnpm test:run exits 0 at the graded tip with the new HTTP-MCP suite included,
+    covering: streamable-HTTP initialize answered 200 with the tool list, a write-then-read-back
+    round trip through the same HTTP MCP endpoint, and an unauthenticated request
+    refused. PROOF: tool list served by the HTTP endpoint matches the stdio MCP tool
+    surface. PROOF: a streamable-HTTP initialize request to the deployed :3000 daemon
+    answers 200 with the tool list served, response captured post-deploy. FAILIF:
+    the stdio tool surface and the HTTP endpoint tool surface differ, or the full
+    suite or docs gates are red at the graded tip.'
+  status: complete
+  created_at: '2026-12-06T09:20:04.690779+00:00'
+  completed_at: '2026-12-06T10:03:18.057491+00:00'
+- id: DF-2026-43
+  title: Refuse fabric_* tables for namespace-scoped tokens with no table map
+  criteria:
+  - 'PROOF: src/auth/roles.test.ts and src/http/routes/fabric-binding.test.ts pin
+    that a namespace-scoped token with NO --table-grant map gets 403 {code FORBIDDEN,
+    reason table_grant} on fabric_* table access, in both the map-present-without-table
+    and map-absent shapes, and npx vitest run src/auth/roles.test.ts src/http/routes/fabric-binding.test.ts
+    src/auth/fabric-token.test.ts passes 93/93. FAILIF: any test asserts 201 for a
+    no-map token on fabric_binding, or that vitest command exits nonzero.'
+  status: complete
+  created_at: '2026-12-06T11:13:15.565294+00:00'
+  completed_at: '2026-12-06T11:42:20.689994+00:00'
+- id: README-23
+  title: Shipped config example must boot a daemon (schema-valid s3 block)
+  criteria:
+  - 'PROOF: src/config/example-config.test.ts exists and passes (npx vitest run src/config/example-config.test.ts),
+    loading the SHIPPED duckbrain.config.example.json through the config schema; a
+    scratch-HOME daemon boot on the documented start command answers /health 200;
+    grep -c enabled duckbrain.config.example.json >= 1. FAILIF: the shipped example
+    fails config schema validation, or the example-config test is absent.'
+  status: in_progress
+  created_at: '2026-12-06T11:50:07.213004+00:00'
+- id: CLI-FLAG-PARITY-001
+  title: 'CLI flag parser: space-form parity with =-form'
+  criteria:
+  - 'PROOF: src/cli/cli-flag-parity-001.test.ts drives every flag-taking verb with
+    BOTH --flag=value and --flag value and asserts identical parsed values, passes
+    35/35 via npx vitest run src/cli/cli-flag-parity-001.test.ts, and pnpm test:docs-examples
+    is green. FAILIF: duckbrain squash --partition <v> parses partition=true, or any
+    documented docs/guide/cli-reference.md flag form is rejected.'
+  status: in_progress
+  created_at: '2026-12-06T12:01:07.813199+00:00'
+- id: DOCS-SPEC-DRIFT-001
+  title: Spec/doc framing aligned to verified-on-main
+  criteria:
+  - 'PROOF: docs/specs/SUPA-5-realtime.md marks DF-0925-01 fixed with cited evidence
+    while DF-0925-02 stays open, docs/specs/SUPA-8-positioning.md + docs/guide/positioning.md
+    + docs/index.md use the README''s verified-on-main framing for SUPA-3/SUPA-6/DB-SUPA-4,
+    and pnpm docs:check exits 0. FAILIF: any doc outside dated history asserts the
+    layers are unreleased/on-branch, or DF-0925-01 status is flipped without a cited
+    passing test.'
+  status: pending
+  created_at: '2026-12-06T12:01:13.451254+00:00'

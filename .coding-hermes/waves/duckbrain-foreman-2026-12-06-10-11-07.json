@@ -1,0 +1,18 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-06-10-11-07",
+  "wave_id": "duckbrain-foreman-2026-12-06-10-11-07",
+  "block_strategy": "cross-block wave per foreman clause 17 (all DRIVE blocks are singletons; slots=5 from nproc 16, load 10.64)",
+  "worker_transport": "delegate_task in-process subagents (hermes chat/session.create path DEAD: hermes -z probe timed out 60s, exit 124)",
+  "worker_seat": "parent-inherited z-ai/glm-5.3-flashx (morph-kimik31@morph unreachable via dead gateway; disclosed deviation)",
+  "workers": [
+    {"row": "DF-2026-43", "worktree": "/home/kara/worktrees/duckbrain-DF-2026-43", "branch": "wt/DF-2026-43", "base_sha": "29be7558", "brief": "/tmp/brief-DF-2026-43.txt", "status": "dispatched"},
+    {"row": "CLI-FLAG-PARITY-001", "worktree": "/home/kara/worktrees/duckbrain-CLI-FLAG-PARITY-001", "branch": "wt/CLI-FLAG-PARITY-001", "base_sha": "29be7558", "brief": "/tmp/brief-CLI-FLAG-PARITY-001.txt", "status": "dispatched"},
+    {"row": "README-23", "worktree": "/home/kara/worktrees/duckbrain-README-23", "branch": "wt/README-23", "base_sha": "29be7558", "brief": "/tmp/brief-README-23.txt", "status": "dispatched"},
+    {"row": "DOCS-SPEC-DRIFT-001", "worktree": "/home/kara/worktrees/duckbrain-DOCS-SPEC-DRIFT-001", "branch": "wt/DOCS-SPEC-DRIFT-001", "base_sha": "29be7558", "brief": "/tmp/brief-DOCS-SPEC-DRIFT-001.txt", "status": "dispatched"}
+  ],
+  "foreman_direct_rows": [
+    {"row": "DF-MCP-HTTP-001", "action": "tree-true reclose: verdict c5a50edd passed (degraded), product commit deeb6c02 already on origin/main, CI green; 10:08 reopen by harvest tick contradicts tree"},
+    {"row": "DF-CLOSURE-EVID-001", "action": "backfill reasoning/commit_hash/worker_summary on 6 closed rows (board-plane chore, clause 13)"}
+  ],
+  "resume_note": "DF-MCP-HTTP-001 was this lane's previous in-flight block; its work landed and judged while the tick was stranded — reconcile, not re-implement"
+}
