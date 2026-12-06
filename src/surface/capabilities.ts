@@ -651,6 +651,12 @@ export const CAPABILITIES: readonly Capability[] = [
     mcp: ["token_revoke"],
   },
   {
+    id: "auth.token_grant",
+    summary:
+      "Grant roles to an existing token in place without rotating its secret (FIND-001)",
+    cli: { verb: "token", sub: "grant", dispatcher: TOKEN_DISPATCHER },
+  },
+  {
     id: "git.identity",
     summary: "Repair git author/committer identity on stored records",
     cli: { verb: "git" },
