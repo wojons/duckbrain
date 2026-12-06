@@ -151,7 +151,8 @@ vi.mock("os", async () => {
 
 import { runHumanCLI } from "./human";
 import { rememberTool } from "../mcp/tools/remember";
-import { recallTool } from "../mcp/tools/recall";
+import type { z } from "zod";
+import { recallTool, RecallInputSchema } from "../mcp/tools/recall";
 import { searchTool } from "../mcp/tools/search";
 import { listKeysTool } from "../mcp/tools/list_keys";
 import { forgetTool } from "../mcp/tools/forget";
@@ -373,7 +374,7 @@ describe("CLI-FLAG-PARITY-001: every flag-taking verb binds both forms identical
   });
 
   it("recall: --after/--before/--limit (time range + limit)", async () => {
-    const { eq, sp } = await driveBothForms(
+    const { sp } = await driveBothForms(
       "recall",
       ["--after=2026-08-10", "--before=2026-08-12", "--limit=7"],
       ["--after", "2026-08-10", "--before", "2026-08-12", "--limit", "7"],
@@ -382,13 +383,14 @@ describe("CLI-FLAG-PARITY-001: every flag-taking verb binds both forms identical
     expect(vi.mocked(recallTool).mock.calls.length).toBe(2);
     const [eqCall, spCall] = vi.mocked(recallTool).mock.calls;
     expect(spCall).toEqual(eqCall);
+    const recallInput = spCall[0] as z.infer<typeof RecallInputSchema>;
     expect(spCall[0]).toMatchObject({
       namespace: "default",
       limit: 7,
       keyPrefix: "/",
     });
-    expect(String(spCall[0].after)).toContain("2026-08-10");
-    expect(String(spCall[0].before)).toContain("2026-08-12");
+    expect(String(recallInput.after)).toContain("2026-08-10");
+    expect(String(recallInput.before)).toContain("2026-08-12");
   });
 
   it.each([
@@ -405,8 +407,9 @@ describe("CLI-FLAG-PARITY-001: every flag-taking verb binds both forms identical
       expect(vi.mocked(recallTool).mock.calls.length).toBe(2);
       const [eqCall, spCall] = vi.mocked(recallTool).mock.calls;
       expect(spCall).toEqual(eqCall);
-      expect(spCall[0][field]).toBe(value);
-      expect(spCall[0][field]).not.toBe("true");
+      const recallInput = spCall[0] as z.infer<typeof RecallInputSchema>;
+      expect(recallInput[field]).toBe(value);
+      expect(recallInput[field]).not.toBe("true");
       expect(eq.rejected).toBe(sp.rejected);
     })();
   });

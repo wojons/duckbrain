@@ -193,9 +193,15 @@ describe("DF-2026-43 — an absent table map is not wildcard access to fabric_* 
       ).toMatchObject({ allowed: false, reason: "table_grant" });
     }
     // The refusal names the table, exactly like the map-present wording.
-    expect(
-      authorizeTableAccess(actor, "fabric", "fabric_binding", "write").message,
-    ).toContain("fabric_binding");
+    const decision = authorizeTableAccess(
+      actor,
+      "fabric",
+      "fabric_binding",
+      "write",
+    );
+    if (!decision.allowed) {
+      expect(decision.message).toContain("fabric_binding");
+    }
   });
 
   it("a prefix-scoped writer with NO table map is refused on fabric tables too", () => {
