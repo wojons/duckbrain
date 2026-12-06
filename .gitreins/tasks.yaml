@@ -4435,3 +4435,14 @@ tasks:
     FAILIF: pnpm test:run fails, or the live probe shows 403 for the granted namespace.'
   status: in_progress
   created_at: '2026-12-06T07:41:53.911725+00:00'
+- id: INT-CI-100
+  title: 'CI red on main: test-counts.json stale after DUCKBRAIN-001 merge (Assert
+    test-counts.json step fails on c0525cf9/c7166649)'
+  criteria:
+  - 'PROOF: at the fix commit, bash scripts/sync-agents-md-counts.sh --check <full-suite-log>
+    exits 0, where the log is a full pnpm test:run of the same tree; git show --stat
+    HEAD lists exactly one changed file (test-counts.json); git rev-list --count origin/main..HEAD
+    is 0 after push. FAILIF: manifest totals differ from the log summary; the commit
+    touches any file besides test-counts.json; the commit is unpushed.'
+  status: in_progress
+  created_at: '2026-12-06T08:40:38.152510+00:00'
