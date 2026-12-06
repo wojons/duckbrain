@@ -2,7 +2,7 @@
 
 - **Board row:** DB-SUPA-4 (P1, complexity 2)
 - **Spec row:** DB-SUPA-9 (SPEC SET A)
-- **Status:** pending implementation — contract for the build
+- **Status:** implemented and merged on `main` — named suites `src/auth/roles.test.ts`, `src/auth/token-lifecycle.test.ts`, and `src/auth/backend-interface.test.ts` green at commit `e1e9c12b` on 2026-12-03, verified at unit/middleware level (not over a live HTTP server with a configured key store); no tagged release yet. Status amended 2026-12-06 (DOCS-SPEC-DRIFT-001); the contract text below is unchanged.
 - **Reference:** owner directive 2026-09-03 (multi-user, multi-role, different auth types); DB-GAP-031 per-token namespace grants
 - **Companion specs:** `docs/specs/SUPA-2-serialization.md` (audit + role checks before enqueue), `docs/specs/SUPA-3-rest.md` (per-table grants on table routes)
 

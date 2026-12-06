@@ -50,7 +50,7 @@ so installation is from git.
 - **Declared-schema generic table REST (SUPA-3 / SUPA-6).** `duckbrain tables declare` writes the persistent registry (`namespaces/<ns>/schema.json`), and the declared table then answers over REST. Verified 2026-12-03 at `e1e9c12b`: declared `widgets (id integer primary key, name varchar)`; `POST /api/ns/dbr002-probe/tables/widgets` returned `201 {"inserted":1}` for two rows; `GET …/tables/widgets` returned both rows; the primary-key filter `GET …/tables/widgets?id=eq.2` returned only `{"id":2,"name":"beta"}`; and the served `GET /api/ns/dbr002-probe/openapi.json` returned OpenAPI 3.1.0 documenting `…/tables/widgets` (get, post, patch, delete) and `…/tables/widgets/{pk}` (put) with parameters `id,name,select,order,limit,offset,count,Range`. Named tests: `src/http/routes/tables-supa3.test.ts` (34 green). Evidence and full transcript: [docs/evidence/declared-tables-live-2026-12-03.md](docs/evidence/declared-tables-live-2026-12-03.md).
 - **Role grants, pluggable auth backends, and token lifecycle (DB-SUPA-4).** Implemented in `src/auth/middleware.ts` and `src/auth/roles.ts`; the named suites are green at the same commit — `src/auth/roles.test.ts` (8), `src/auth/token-lifecycle.test.ts` (12), `src/auth/backend-interface.test.ts` (7). Verified at unit/middleware level in that run, not over a live HTTP server with a configured key store.
 
-See [docs/guide/positioning.md](docs/guide/positioning.md) for the full four-status matrix and the evidence bar behind every label.
+See [docs/guide/positioning.md](docs/guide/positioning.md) for the full five-status matrix and the evidence bar behind every label.
 
 ### What this is not
 

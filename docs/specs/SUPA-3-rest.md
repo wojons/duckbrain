@@ -2,7 +2,7 @@
 
 - **Board row:** DB-SUPA-3 (P1, complexity 3)
 - **Spec row:** DB-SUPA-9 (SPEC SET A)
-- **Status:** pending implementation — contract for the build
+- **Status:** implemented and merged on `main` — verified live 2026-12-03 at commit `e1e9c12b` (README “Verified on `main`” section; transcript `docs/evidence/declared-tables-live-2026-12-03.md`; named suites `src/http/routes/tables-supa3.test.ts`, `src/http/routes/tables-supa2.test.ts` green at that commit); no tagged release yet. Status amended 2026-12-06 (DOCS-SPEC-DRIFT-001); the contract text below is unchanged.
 - **Reference:** mallard-prd-v14.html §03 (resource-oriented API, PostgREST-style); owner directive 2026-09-03
 - **Companion specs:** `docs/specs/SUPA-1-write-durability.md`, `docs/specs/SUPA-2-serialization.md`, `docs/specs/SUPA-4-auth.md`
 

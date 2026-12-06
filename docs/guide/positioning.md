@@ -3,9 +3,10 @@
 > **Approved category statement.** DuckBrain is a git-native, agent-first memory
 > system built on DuckDB, with MCP and HTTP access and namespace-local history;
 > the “Supabase-for-DuckDB” phrase is a roadmap analogy for additive generic
-> REST, declared-schema, and realtime work, alongside implemented-on-branch
-> role/auth controls that still await public release evidence — not a claim of
-> Supabase compatibility or managed-service parity.
+> REST, declared-schema, and realtime work — and the declared-schema table REST
+> and role/auth layers are merged and verified on `main` (2026-12-03) but are
+> not part of a tagged release yet — not a claim of Supabase compatibility or
+> managed-service parity.
 
 This page is the **single long-form owner** of DuckBrain's positioning: who it is
 for, what exists today, what is planned, and what it is not. The
@@ -74,8 +75,9 @@ strict: a row may move to “available now” only after the implementation task
 **source/route exists**. A spec file, a board status, or code on an unmerged
 development branch is not release evidence.
 
-**Statuses used in the matrix:** **Available now** · **Implemented on branch —
-release evidence pending** · **Planned** · **Non-goal**.
+**Statuses used in the matrix:** **Available now** · **Verified on `main` — no
+tagged release yet** · **Implemented on branch — release evidence pending** ·
+**Planned** · **Non-goal**.
 
 | Capability                                                                                  | Status                                               | Evidence / allowed wording                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -87,16 +89,21 @@ release evidence pending** · **Planned** · **Non-goal**.
 | Optional configured S3 sync / push-on-commit                                                | **Available now only where configured**              | `src/s3/index.ts#maybeSyncOnCommit`; call sites `src/git/autocommit.ts#maybeSyncOnCommit`; `s3.enabled: false` by default — “optional configured S3 sync”, never “multi-region HA”                                                                                                                                                                                                                                     |
 | fsync / direct write durability modes (SUPA-1)                                              | **Implemented — release evidence pending**           | `src/storage/durability.ts#WriteMode`; `docs/specs/SUPA-1-write-durability.md` is a build contract, not release evidence                                                                                                                                                                                                                                                                                              |
 | Per-namespace serialized writes and audit rows (SUPA-2)                                     | **Implemented — release evidence pending**           | `src/serialization/namespaceWriter.ts#NamespaceWriter`; `src/serialization/audit.ts#appendAuditRow`; `src/serialization/auditLedger.ts#AUDIT_DIR`; see the spec `docs/specs/SUPA-2-serialization.md`                                                                                                                                                                                                                  |
-| Role grants, pluggable auth backends, token lifecycle (DB-SUPA-4)                           | **Implemented on branch — release evidence pending** | `src/auth/middleware.ts#authMiddleware`, `src/auth/roles.ts#ROLE_GRANTS`; named tests `src/auth/roles.test.ts#test:SUPA-4 role grants`, `src/auth/token-lifecycle.test.ts#test:SUPA-4 token lifecycle`, `src/auth/backend-interface.test.ts#test:SUPA-4 AuthBackend interface`; spec [SUPA-4-auth.md](../specs/SUPA-4-auth.md). Not “available now”                                                                    |
-| Declared-schema generic table REST (SUPA-3 / SUPA-6)                                        | **Implemented on branch — release evidence pending** | Routes `src/cli/http.ts#route:/api/ns/:ns/tables` and `src/cli/http.ts#route:/api/ns/:ns/openapi.json`; CLI verb `duckbrain tables declare`; named tests `src/http/routes/tables-supa3.test.ts#test:DB-SUPA-3: generic table→REST layer`, `src/http/routes/tables-supa2.test.ts#test:DB-SUPA-2: PATCH/DELETE through NamespaceWriter (schema.json)`; specs [SUPA-3-rest.md](../specs/SUPA-3-rest.md), [SUPA-6-ddl.md](../specs/SUPA-6-ddl.md). Not “available now” |
+| Role grants, pluggable auth backends, token lifecycle (DB-SUPA-4)                           | **Verified on `main` — no tagged release yet**       | `src/auth/middleware.ts#authMiddleware`, `src/auth/roles.ts#ROLE_GRANTS`; named tests `src/auth/roles.test.ts#test:SUPA-4 role grants`, `src/auth/token-lifecycle.test.ts#test:SUPA-4 token lifecycle`, `src/auth/backend-interface.test.ts#test:SUPA-4 AuthBackend interface` green at `e1e9c12b` on 2026-12-03; verified at unit/middleware level, not over a live HTTP server with a configured key store; spec [SUPA-4-auth.md](../specs/SUPA-4-auth.md). Not “available now”                                                                    |
+| Declared-schema generic table REST (SUPA-3 / SUPA-6)                                        | **Verified on `main` — no tagged release yet**       | Routes `src/cli/http.ts#route:/api/ns/:ns/tables` and `src/cli/http.ts#route:/api/ns/:ns/openapi.json`; CLI verb `duckbrain tables declare`; named tests `src/http/routes/tables-supa3.test.ts#test:DB-SUPA-3: generic table→REST layer`, `src/http/routes/tables-supa2.test.ts#test:DB-SUPA-2: PATCH/DELETE through NamespaceWriter (schema.json)` green at `e1e9c12b` on 2026-12-03; merged on `main` and verified live 2026-12-03 (transcript [declared-tables-live-2026-12-03.md](../evidence/declared-tables-live-2026-12-03.md)); specs [SUPA-3-rest.md](../specs/SUPA-3-rest.md), [SUPA-6-ddl.md](../specs/SUPA-6-ddl.md). Not “available now” |
 | Committed, resumable SSE change feed (SUPA-5)                                               | **Available now**                                    | Route `src/http/routes/realtime.ts#REALTIME_ROUTE_PATH` (`GET /api/ns/:ns/changes`) served by `src/http/routes/realtime.ts#createRealtimeRoutes`, mounted at `src/cli/http.ts#REALTIME_ROUTE_PATH`; implementation `src/http/realtime/`; 8 test files / 25 tests, green 2026-12-03 (`src/http/routes/realtime-e2e.test.ts#test:DB-SUPA-5 realtime end to end`, `src/http/routes/realtime-replay-filter.test.ts#test:DB-SUPA-5 replay allow-lists (DF-0925-01)`); mount re-probed live 2026-12-03 — booted `createHttpServer`, subscription answered 200 `text/event-stream` with `duckbrain.ready.v1`; [HTTP API reference](../api/http-api.md). DF-0925-01 (replay ignored `ops=`) is fixed and covered by the allow-list suite; DF-0925-02 (data/audit split-commit) remains open in [SUPA-5-realtime.md](../specs/SUPA-5-realtime.md) |
 | Hosted tenant management, billing, global control plane                                     | **Non-goal**                                         | Not implemented and not implied anywhere in this repository                                                                                                                                                                                                                                                                                                                                                          |
 | Full PostgREST query grammar, Supabase Realtime protocol, Supabase client SDK parity        | **Non-goal**                                         | Not implemented and not implied                                                                                                                                                                                                                                                                                                                                                                                      |
 
 > **Note on evidence.** The `docs/specs/` files are design contracts. Code on a
 > development branch, a spec file, or a completed board row is not proof that a
-> capability has been released — which is why SUPA-3/6 and DB-SUPA-4 stay at
-> **implemented on branch, release evidence pending** here. SUPA-5 (SSE change
+> capability has been released. SUPA-3/6 (declared-schema table REST) and
+> DB-SUPA-4 (role/auth controls) are **Verified on `main` — no tagged release
+> yet**: both layers are merged on `main` and were re-verified on 2026-12-03 at
+> commit `e1e9c12b` — declared tables live over HTTP (transcript:
+> [declared-tables-live-2026-12-03.md](../evidence/declared-tables-live-2026-12-03.md)),
+> role/auth at unit/middleware level with the named suites green — matching the
+> README's “Verified on `main`” section. SUPA-5 (SSE change
 > feed) is **Available now**: the route is merged
 > on `main`, the route/source exists, the named tests ran green on this tree on
 > 2026-12-03 (8 test files / 25 tests), and the mount was re-probed live the same
@@ -106,9 +113,11 @@ release evidence pending** · **Planned** · **Non-goal**.
 **Drift rule.** When a SUPA task lands, the documentation owner re-runs this
 matrix before public copy changes: merge state, the named tests on the target
 branch, and the existence of the source/route are all checked, and the row is
-relabeled only if all three hold. A merged-but-unreleased task may read
+relabeled only if all three hold. A merged-but-unverified task may read
 “implemented on `<branch>`; release evidence pending” only when the branch/commit
-and green test evidence are linked.
+and green test evidence are linked; once the merge to `main` and the linked
+green-test/live verification exist (as for SUPA-3/6 and DB-SUPA-4 on
+2026-12-03), the row reads “verified on `main` — no tagged release yet”.
 
 **Written absence decisions.** The positioning limits above are backed by [ABSENCE-DECISIONS-001](../decisions/ABSENCE-DECISIONS-001-encryption-admin-scale.md):
 no encryption at rest, no admin UI, and no horizontal scale are refusals with a

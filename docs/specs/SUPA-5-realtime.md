@@ -110,7 +110,7 @@ Delivery is at-least-once. On reconnect, a supplied cursor resumes strictly afte
 
 ## Test Plan
 
-All suites below exist on disk and run through `pnpm test` (green 2026-09-25: 8 suites / 31 tests including the legacy isolation suite).
+All suites below exist on disk and run through `pnpm test` (green 2026-09-25: 8 suites / 31 tests including the legacy isolation suite). The DF-0925-01 regression suite `src/http/routes/realtime-replay-filter.test.ts` landed later (commit `8381dc88`) and is green on `main` as of 2026-12-06.
 
 | Suite and named check | Acceptance criteria |
 |---|---|
@@ -122,6 +122,7 @@ All suites below exist on disk and run through `pnpm test` (green 2026-09-25: 8 
 | `src/http/routes/realtime-fanout.test.ts` — `slow subscriber overflow is isolated`; `heartbeat and close cleanup` | AC-6 |
 | `src/http/routes/realtime-replay.test.ts` — `all audit chunks are discovered before replay`; `multiple flush batches in one commit derive contiguous ordinals`; `restart before commit derives no duplicate or reset ordinal`; `current then numeric segment order is not lexicographic`; `strictly-after replay boundary`; `pruned history returns 410`; `parent prefix violation numeric gap rewrite or deletion fails closed` | AC-3, AC-7, AC-8 |
 | `src/http/realtime/change-feed-replay.test.ts` — `accepted PATCH replays as an update change record for the new row image`; `accepted DELETE replays as a tombstone entry carrying the last row image`; `two rewrites of one row inside a single commit window do not poison the feed` | AC-2 (DB-SUPA-2 rework: rewrite-based table mutations are replayed) |
+| `src/http/routes/realtime-replay-filter.test.ts` — `DB-SUPA-5 replay allow-lists (DF-0925-01)` | AC-2, AC-5 (replay enforces the `ops=`/`tables=` allow-lists; DF-0925-01 regression) |
 | Existing `src/http/routes/events.test.ts` revised as `legacy events route remains isolated` | Regression proof that current broadcast scaffolding is not accidentally treated as the committed feed |
 
 The E2E fixture (`src/http/realtime/fixtures.ts`) runs two actual HTTP SSE clients against one server, writes through `NamespaceWriter`, forces a namespace commit, collects both streams, restarts the server, and resumes from the captured first event id. It also exercises a deliberately slow response sink so queue bounds are verified rather than inferred from unit spies.
@@ -141,7 +142,7 @@ before the delete, and a digest that matches no committed line still fails
 closed as `CHANGELOG_CORRUPT` — the fallbacks only ever select a real committed
 row image, never a fabricated one.
 
-## Known Issues (open, 2026-09-25)
+## Known Issues
 
-- **DF-0925-01 (P1):** SSE replay ignores the `ops=` filter — a resuming `?ops=<op>` subscription replays every committed op, not only the requested subset; live delivery filters correctly.
-- **DF-0925-02 (P1):** data/audit split-commit — a write's data row and its accepted audit row can land in different namespace commits, leaving the change temporarily invisible to subscribers (async commit not fenced by the namespace writer lock).
+- **DF-0925-01 (P1) — FIXED on `main` (status flipped 2026-12-06 under DOCS-SPEC-DRIFT-001):** SSE replay previously ignored the `ops=` filter — a resuming `?ops=<op>` subscription replayed every committed op, not only the requested subset; live delivery filtered correctly. Fixed by commit `8381dc88` (`fix(realtime): enforce ops/tables allow-list in SSE replay (DF-0925-01)`), which enforces the `ops=`/`tables=` allow-lists during replay. Covered by the named suite `src/http/routes/realtime-replay-filter.test.ts#test:DB-SUPA-5 replay allow-lists (DF-0925-01)`, present and green on `main`.
+- **DF-0925-02 (P1) — OPEN (reported 2026-09-25):** data/audit split-commit — a write's data row and its accepted audit row can land in different namespace commits, leaving the change temporarily invisible to subscribers (async commit not fenced by the namespace writer lock).

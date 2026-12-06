@@ -8,7 +8,7 @@ DuckBrain provides AI agents with **persistent, queryable, version-controlled me
 
 **Core Value:** Agents can remember and learn across sessions with full history, zero-cost branching, and collaborative sharing — all without database operations.
 
-DuckBrain is a git-native, agent-first memory system built on DuckDB, with MCP and HTTP access and namespace-local history; the “Supabase-for-DuckDB” phrase is a roadmap analogy for additive generic REST, declared-schema, and realtime work, alongside implemented-on-branch role/auth controls that still await public release evidence — not a claim of Supabase compatibility or managed-service parity. See [Positioning & Roadmap](guide/positioning) for the full capability matrix (available now / implemented on branch / planned / non-goal), the as-of recall walkthrough, and source notes.
+DuckBrain is a git-native, agent-first memory system built on DuckDB, with MCP and HTTP access and namespace-local history; the “Supabase-for-DuckDB” phrase is a roadmap analogy for additive generic REST, declared-schema, and realtime work — and the declared-schema table REST and role/auth layers are merged and verified on `main` (2026-12-03) but are not part of a tagged release yet — not a claim of Supabase compatibility or managed-service parity. See [Positioning & Roadmap](guide/positioning) for the full capability matrix (available now / verified on `main` / implemented on branch / planned / non-goal), the as-of recall walkthrough, and source notes.
 
 ## Quick Links
 
