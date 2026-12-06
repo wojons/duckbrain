@@ -32,6 +32,7 @@ import {
   syncNamespace,
   syncAllNamespacesResult,
   listRemoteNamespaces,
+  type PullHistoryOptions,
 } from "./sync";
 import { runS3Query } from "./query";
 import {
@@ -207,7 +208,18 @@ Usage:
                                       local=/unpushed= on a namespace above
                                       ${S3_LOCAL_WALK_MAX} recorded objects
                                       (--local-walk-max=N overrides the budget)
-  duckbrain s3 sync [ns|all] [push|pull]
+  duckbrain s3 sync [ns|all] [push|pull] [--with-history]
+                                    — pull restores DATA by default; the delta
+                                      layer never carries .git. "--with-history"
+                                      (or "--with-history=false") also fetches
+                                      the namespace's git history from the
+                                      bundle layer (gitHistoryPrefix, default
+                                      current/git) so restored HEAD equals the
+                                      remote tip; with no history there it
+                                      REFUSES instead of restoring a
+                                      history-less tree. Without the flag a
+                                      pull that would discard history says how
+                                      many commits it is discarding.
   duckbrain s3 query "SELECT ..." [--allow-many-objects] [--max-objects=N]
                                     — SQL over s3:// via DuckDB httpfs. A
                                       wildcard path is planned from one LIST
@@ -807,11 +819,12 @@ export async function s3Sync(
   configDir: string,
   nsArg: string | undefined,
   direction: "push" | "pull",
+  historyOpts?: PullHistoryOptions,
 ): Promise<void> {
   const s3 = requireEnabled(configDir);
   const nsRoot = namespacesPath(configDir);
   if (nsArg && nsArg !== "all") {
-    const stats = await syncNamespace(s3, nsArg, nsRoot, direction);
+    const stats = await syncNamespace(s3, nsArg, nsRoot, direction, historyOpts);
     if (stats) {
       const failed = stats.failed ?? 0;
       const detail =
@@ -849,7 +862,7 @@ export async function s3Sync(
   // warned, so the summary states attempted/succeeded/failed, every failed
   // namespace is listed with its error, and the process exits nonzero —
   // min(failed, 125) — so a PARTIAL push/pull can never look like success.
-  const result = await syncAllNamespacesResult(s3, nsRoot, direction);
+  const result = await syncAllNamespacesResult(s3, nsRoot, direction, historyOpts);
   const all = result.stats;
   const total = all.reduce((acc, s) => acc + s.uploaded + s.downloaded, 0);
   console.log(
@@ -1202,9 +1215,25 @@ export async function s3Command(
       });
       break;
     }
-    case "sync":
-      await s3Sync(configDir, args[1], (args[2] as "push" | "pull") ?? "push");
+    case "sync": {
+      // S3-DR-HISTORY-001: pull takes an optional --with-history flag
+      // (boolean form `--with-history` and value form `--with-history=<bool>`
+      // both bind — the same parseCliFlags idiom `s3 status` uses). Parsing
+      // here, not args[1]/args[2], keeps the flag from being read as a
+      // namespace or a direction.
+      const { flags, positional } = parseCliFlags(args.slice(1));
+      const historyOpts: PullHistoryOptions | undefined =
+        flags["with-history"] === undefined
+          ? undefined
+          : { withHistory: flags["with-history"] !== "false" };
+      await s3Sync(
+        configDir,
+        positional[0],
+        (positional[1] as "push" | "pull") ?? "push",
+        historyOpts,
+      );
       break;
+    }
     case "query": {
       const parsed = parseS3QueryArgs(args.slice(1));
       await s3Query(configDir, parsed.sql, {

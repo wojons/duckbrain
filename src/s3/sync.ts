@@ -14,15 +14,18 @@
  */
 
 import fs from "fs";
+import os from "os";
 import path from "path";
+import { execFile as execFileCb } from "child_process";
+import { promisify } from "util";
+import type { RemoteObject } from "./client.js";
+import type { S3Client } from "@aws-sdk/client-s3";
 // PERF-004 — lazy ./client: it pulls in @aws-sdk/client-s3. This module is
 // loaded statically by lifecycle (which the CLI + MCP namespace tools load),
 // so the client (SDK) is deferred to the sync functions that need it.
 async function loadClient(): Promise<typeof import("./client.js")> {
   return (await import("./client.js")) as typeof import("./client.js");
 }
-import type { RemoteObject } from "./client.js";
-import type { S3Client } from "@aws-sdk/client-s3";
 import {
   loadManifest,
   saveManifest,
@@ -683,6 +686,301 @@ export function readLocalContents(
 }
 
 /**
+ * S3-DR-HISTORY-001 — the git-history bundle layer, and what a DR restore
+ * used to do with it (nothing).
+ *
+ * Every namespace's repo is mirrored to
+ *   s3://<bucket>/<gitHistoryPrefix>/<ns>/refs/heads/<branch>/<sha>.bundle
+ * (git-remote-s3; the daily wrapper and the autopush both land there), while
+ * the delta layer (`prefix`) never carries .git — walkLocal() excludes it by
+ * design. A fresh-machine restore therefore produced a history-less tree and
+ * the README told the operator to reinit tracking by hand, even though the
+ * complete history was sitting in the bucket one layer away.
+ *
+ * The restore here mirrors the upstream helper's own semantics:
+ *   - one bundle per REF TIP; keys that are not bundles (LOCK#, *.lock,
+ *     PROTECTED#, .zip, /LOCKS/) are ignored exactly like the helper's
+ *     get_bundles_for_ref();
+ *   - the newest bundle (LastModified) is the remote tip — list_refs in the
+ *     helper sorts LastModified descending and takes the first;
+ *   - bundles created by the helper are full-history (`git bundle create
+ *     <file> <ref>` bundles everything reachable from the ref, no
+ *     prerequisites), so fetching the newest bundle per ref restores the
+ *     complete branch.
+ */
+
+/** promisified execFile for the local git calls below (never blocks the loop). */
+const execFile = promisify(execFileCb) as (
+  cmd: string,
+  args: string[],
+  opts?: { encoding?: string; maxBuffer?: number; env?: NodeJS.ProcessEnv },
+) => Promise<{ stdout: string; stderr: string }>;
+
+/** Run `git -C <dir> <args>`; a nonzero exit is the loud error, not a shrug. */
+async function gitIn(dir: string, args: string[]): Promise<string> {
+  const res = await execFile("git", ["-C", dir, ...args], {
+    encoding: "utf-8",
+    maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  return res.stdout.trim();
+}
+
+/** Bucket-root key prefix of a namespace's bundle layer (with trailing '/'). */
+export function gitHistoryLayerPrefix(cfg: S3Config, ns: string): string {
+  return `${cfg.gitHistoryPrefix}/${ns}/`;
+}
+
+/** One ref in the remote bundle layer, with its newest bundle. */
+export interface GitHistoryRef {
+  /** Full ref path, e.g. `refs/heads/main`. */
+  ref: string;
+  /** Tip sha — the newest bundle's filename stem (git-remote-s3 layout). */
+  tipSha: string;
+  /** Full S3 key of that newest bundle. */
+  bundleKey: string;
+  /** LastModified of the newest bundle (absent in mocked listings). */
+  lastModified?: Date;
+}
+
+/** Keys that are NOT bundles, using the upstream helper's own ignore rules. */
+function isHistoryBundleKey(key: string): boolean {
+  if (!key.endsWith(".bundle")) return false;
+  if (key.endsWith(".lock")) return false;
+  if (key.includes("/LOCKS/")) return false;
+  if (key.includes("PROTECTED#")) return false;
+  if (key.includes("LOCK#")) return false;
+  if (key.includes(".zip")) return false;
+  return true;
+}
+
+/**
+ * List the remote bundle layer of `ns`: newest bundle per ref. Empty array =
+ * the namespace has no history prefix at all (which --with-history must
+ * refuse, loudly).
+ */
+export async function listRemoteGitHistory(
+  client: S3Client,
+  cfg: S3Config,
+  ns: string,
+  signal?: AbortSignal,
+): Promise<GitHistoryRef[]> {
+  const { listRemoteObjects } = await loadClient();
+  const objects = await listRemoteObjects(
+    client,
+    cfg.bucket,
+    `${gitHistoryLayerPrefix(cfg, ns)}refs/`,
+    signal,
+  );
+  const newest = new Map<string, GitHistoryRef>();
+  for (const key of objects.keys()) {
+    if (!isHistoryBundleKey(key)) continue;
+    const base = key.slice(gitHistoryLayerPrefix(cfg, ns).length);
+    // "<ns>/refs/heads/<branch>/<sha>.bundle" → ref + tip from the layout
+    const slash = base.lastIndexOf("/");
+    if (slash <= 0) continue;
+    const ref = base.slice(0, slash);
+    const tipSha = base.slice(slash + 1, -".bundle".length);
+    if (!ref.startsWith("refs/") || !/^[0-9a-f]{7,64}$/.test(tipSha)) continue;
+    const obj = objects.get(key)!;
+    const prev = newest.get(ref);
+    if (
+      prev === undefined ||
+      newerBundle(obj.lastModified, prev.lastModified, key, prev.bundleKey)
+    ) {
+      newest.set(ref, {
+        ref,
+        tipSha,
+        bundleKey: key,
+        ...(obj.lastModified !== undefined
+          ? { lastModified: obj.lastModified }
+          : {}),
+      });
+    }
+  }
+  return [...newest.values()].sort((a, b) => a.ref.localeCompare(b.ref));
+}
+
+/** "Newer" = LastModified, with a deterministic key tie-break when absent. */
+function newerBundle(
+  a: Date | undefined,
+  b: Date | undefined,
+  keyA: string,
+  keyB: string,
+): boolean {
+  const ta = a ? a.getTime() : Number.NEGATIVE_INFINITY;
+  const tb = b ? b.getTime() : Number.NEGATIVE_INFINITY;
+  if (ta !== tb) return ta > tb;
+  return keyA > keyB;
+}
+
+/** Which fetched ref HEAD should point at (the source's "current" branch). */
+function pickHeadRef(refs: string[]): string {
+  for (const candidate of ["refs/heads/main", "refs/heads/master"]) {
+    if (refs.includes(candidate)) return candidate;
+  }
+  return [...refs].sort()[0]!;
+}
+
+export interface GitHistoryRestore {
+  /** Refs restored, e.g. ["refs/heads/main"]. */
+  refs: string[];
+  /** Ref HEAD was pointed at after the fetch. */
+  headRef: string | undefined;
+  /** sha of HEAD after the restore — the remote tip. */
+  headSha: string | undefined;
+  /** `git rev-list --count HEAD` after the restore. */
+  commits: number;
+}
+
+/** Ensure `dir` is a git repo (namespaces restore into an empty tree). */
+async function ensureGitRepo(dir: string, bare = false): Promise<void> {
+  if (!bare && fs.existsSync(path.join(dir, ".git"))) return;
+  if (bare && fs.existsSync(path.join(dir, "HEAD"))) return;
+  await gitIn(dir, ["-c", "init.defaultBranch=main", "init", ...(bare ? ["--bare"] : []), "-q"]);
+}
+
+/**
+ * Fetch the newest bundle of every remote ref into `repoDir` and return what
+ * landed. Works on a working-tree namespace dir AND a bare scratch repo (the
+ * discard report counts commits in a bare one).
+ */
+async function fetchHistoryBundles(
+  client: S3Client,
+  cfg: S3Config,
+  refs: GitHistoryRef[],
+  repoDir: string,
+  bare: boolean,
+  signal?: AbortSignal,
+): Promise<GitHistoryRestore> {
+  const { getObject } = await loadClient();
+  await ensureGitRepo(repoDir, bare);
+  // git refuses to fetch into a non-bare repo's CHECKED-OUT branch ("refusing
+  // to fetch into branch ... checked out at"), and a restored namespace dir
+  // is a working tree holding the just-pulled data files. Park HEAD on a
+  // scratch ref for the fetch — the ref is never created (unborn), the
+  // working tree is untouched by fetch — and repoint HEAD at the restored
+  // tip afterwards.
+  if (!bare) {
+    await gitIn(repoDir, ["symbolic-ref", "HEAD", "refs/s3-history-restore"]);
+  }
+  for (const r of refs) {
+    const body = await getObject(client, cfg.bucket, r.bundleKey, signal);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "s3history-"));
+    try {
+      const bundleFile = path.join(tmp, `${r.tipSha}.bundle`);
+      fs.writeFileSync(bundleFile, body);
+      // Force: the remote layer is the source of truth for a restore. Each
+      // ref appears once (newest bundle), so nothing local can regress.
+      await gitIn(repoDir, ["fetch", "-q", bundleFile, `+${r.ref}:${r.ref}`]);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+  const restoredRefs = refs.map((r) => r.ref);
+  const headRef = restoredRefs.length > 0 ? pickHeadRef(restoredRefs) : undefined;
+  if (headRef !== undefined) {
+    await gitIn(repoDir, ["symbolic-ref", "HEAD", headRef]);
+    if (!bare) {
+      // Normalize the index to the restored HEAD while KEEPING the working
+      // tree (mixed): the pulled data files become visible as ordinary
+      // modifications/untracked files for the next autocommit.
+      await gitIn(repoDir, ["reset", "-q", "--mixed", "HEAD"]);
+    }
+  }
+  const headSha =
+    headRef !== undefined ? await gitIn(repoDir, ["rev-parse", "HEAD"]) : undefined;
+  const commits =
+    headSha !== undefined
+      ? Number(await gitIn(repoDir, ["rev-list", "--count", "HEAD"]))
+      : 0;
+  return { refs: restoredRefs, headRef, headSha, commits };
+}
+
+/**
+ * Restore the namespace's git history from the bundle layer into `nsDir`:
+ * fetched refs force-overwrite the local ones and HEAD is repointed at the
+ * remote tip, so restored HEAD equals the remote tip (AC1). Throws when the
+ * layer is absent — callers refuse loudly instead of restoring a
+ * history-less tree (AC2).
+ */
+export async function restoreGitHistory(
+  client: S3Client,
+  cfg: S3Config,
+  ns: string,
+  nsDir: string,
+  signal?: AbortSignal,
+): Promise<GitHistoryRestore> {
+  const refs = await listRemoteGitHistory(client, cfg, ns, signal);
+  if (refs.length === 0) {
+    throw new Error(historyLayerAbsentMessage(cfg, ns));
+  }
+  return fetchHistoryBundles(client, cfg, refs, nsDir, false, signal);
+}
+
+/** The loud AC2 refusal message — always names the absent layer prefix. */
+function historyLayerAbsentMessage(cfg: S3Config, ns: string): string {
+  return (
+    `[S3] pull ${ns}: REFUSED — --with-history requested but the git-history layer is EMPTY: ` +
+    `no bundle refs exist under s3://${cfg.bucket}/${gitHistoryLayerPrefix(cfg, ns)}refs/ ` +
+    `(looked for <ref>/<sha>.bundle). Restoring now would silently produce a history-less tree. ` +
+    `Push the namespace's git history (git-remote-s3 / duckbrain-s3-push.sh current/git), or drop --with-history for a data-only restore.`
+  );
+}
+
+/**
+ * Total commits the bundle layer would restore: newest bundle per ref,
+ * fetched into a throwaway bare repo, `rev-list --count --all` (union across
+ * refs, shared ancestors counted once). Only the restore's discard report
+ * pays this — the with-history path counts the restored repo directly.
+ */
+export async function countRemoteHistoryCommits(
+  client: S3Client,
+  cfg: S3Config,
+  refs: GitHistoryRef[],
+  signal?: AbortSignal,
+): Promise<number> {
+  if (refs.length === 0) return 0;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "s3history-count-"));
+  try {
+    const restore = await fetchHistoryBundles(
+      client, cfg, refs, tmp, true, signal,
+    );
+    return restore.commits;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Does the local namespace repo already sit at every remote tip? Cheap
+ * (rev-parse per ref, no downloads) — this is what decides whether a plain
+ * pull may be silent about history.
+ */
+async function localHistoryAtRemoteTips(
+  nsDir: string,
+  refs: GitHistoryRef[],
+): Promise<boolean> {
+  if (refs.length === 0) return true;
+  if (!fs.existsSync(path.join(nsDir, ".git"))) return false;
+  for (const r of refs) {
+    try {
+      const local = await gitIn(nsDir, [
+        "rev-parse",
+        "--verify",
+        "-q",
+        `${r.ref}^{commit}`,
+      ]);
+      if (local !== r.tipSha) return false;
+    } catch {
+      return false; // ref absent locally — history is behind the remote
+    }
+  }
+  return true;
+}
+
+
+/**
  * Content identity for a file ALREADY IN HAND (no second disk read): sha256
  * of its bytes plus the ETag the server assigned to those bytes.
  */
@@ -935,6 +1233,20 @@ export function resetPullLogThrottle(): void {
 }
 
 /**
+ * Pull-time history options (S3-DR-HISTORY-001).
+ *
+ * `withHistory` restores the namespace's git history from the bundle layer
+ * after the data download; when the layer has no refs the pull REFUSES
+ * (loudly, naming the absent prefix) instead of producing a silent
+ * history-less tree. Without the flag the pull stays data-only but reports
+ * how many commits the restore is discarding when the layer holds history
+ * the local tree does not.
+ */
+export interface PullHistoryOptions {
+  withHistory?: boolean;
+}
+
+/**
  * Pull a single namespace's missing/changed files from S3.
  *
  * S3-GIT-008: the delta decision carries content identity, so a same-length
@@ -948,6 +1260,7 @@ export async function pullNamespace(
   namespacesPath: string,
   signal?: AbortSignal,
   hooks?: SyncHooks,
+  historyOpts?: PullHistoryOptions,
 ): Promise<SyncStats> {
   const start = Date.now();
   // Each pull gets its own throttle window (the counters are module-global so
@@ -957,6 +1270,17 @@ export async function pullNamespace(
   const client = buildClient(cfg);
   const nsDir = namespacePath(namespacesPath, ns);
   const prefix = `${cfg.prefix}/${ns}/`;
+
+  // S3-DR-HISTORY-001 (AC2) — preflight refusal. --with-history over an
+  // absent history layer is a LOUD failure naming the layer prefix, decided
+  // BEFORE any byte is restored: a refusal cannot leave a "restored" tree
+  // that quietly lost every commit.
+  if (historyOpts?.withHistory === true) {
+    const historyRefs = await listRemoteGitHistory(client, cfg, ns, signal);
+    if (historyRefs.length === 0) {
+      throw new Error(historyLayerAbsentMessage(cfg, ns));
+    }
+  }
 
   const [local, remote, manifest, ledger] = await Promise.all([
     Promise.resolve(walkLocal(nsDir)),
@@ -1327,6 +1651,58 @@ export async function pullNamespace(
   }
 
   /**
+   * S3-DR-HISTORY-001 — the git-history half of the restore, decided AFTER
+   * the data is on disk (the data half is unchanged; .git never ships
+   * through the delta layer).
+   *
+   *   --with-history → fetch the bundle layer into nsDir so restored HEAD
+   *                    equals the remote tip (AC1).
+   *   no flag        → if the layer holds refs the local tree does not sit
+   *                    at, SAY what the restore is discarding, in commits
+   *                    (AC3) — silent history loss is the defect this row
+   *                    exists to close.
+   */
+  if (historyOpts?.withHistory === true) {
+    const restored = await restoreGitHistory(client, cfg, ns, nsDir, signal);
+    console.log(
+      `[S3] pull ${ns}: git history restored from s3://${cfg.bucket}/${gitHistoryLayerPrefix(cfg, ns)} — ` +
+        `${restored.refs.length} ref(s), HEAD ${restored.headRef} at ${restored.headSha?.slice(0, 12)} (${restored.commits} commit(s))`,
+    );
+  } else {
+    // The listing is cheap (one LIST); only a layer that actually holds
+    // refs the local tree lacks triggers the commit-count measurement.
+    let historyRefs: GitHistoryRef[] = [];
+    try {
+      historyRefs = await listRemoteGitHistory(client, cfg, ns, signal);
+    } catch (err) {
+      console.warn(
+        `[S3] pull ${ns}: git-history listing failed (${(err as Error).message}) — the discard report is skipped; the restored data is unaffected`,
+      );
+    }
+    if (
+      historyRefs.length > 0 &&
+      !(await localHistoryAtRemoteTips(nsDir, historyRefs))
+    ) {
+      let commits = 0;
+      try {
+        commits = await countRemoteHistoryCommits(
+          client, cfg, historyRefs, signal,
+        );
+      } catch (err) {
+        console.warn(
+          `[S3] pull ${ns}: could not measure the git history being discarded (${(err as Error).message})`,
+        );
+      }
+      const tips = historyRefs.map((r) => `${r.ref}@${r.tipSha.slice(0, 12)}`).join(", ");
+      console.log(
+        `[S3] pull ${ns}: discarding git history — s3://${cfg.bucket}/${gitHistoryLayerPrefix(cfg, ns)} holds ` +
+          `${commits} commit(s) across ${historyRefs.length} ref(s) (${tips}) that this restored tree does not have. ` +
+          `Rerun with --with-history to restore them.`,
+      );
+    }
+  }
+
+  /**
    * S3-GIT-008 manifest refresh. The saved manifest now carries content
    * identity (sha256 of the bytes actually on disk — including every
    * repaired file) plus, per remote object, the ETag OBSERVED AT LIST TIME
@@ -1601,6 +1977,7 @@ export async function syncNamespace(
   ns: string,
   namespacesPath: string,
   direction: "push" | "pull" = "push",
+  historyOpts?: PullHistoryOptions,
 ): Promise<SyncStats | null> {
   if (!cfg.enabled) {
     console.warn("[S3] sync skipped: s3.enabled is false");
@@ -1638,7 +2015,7 @@ export async function syncNamespace(
     const innerPromise =
       direction === "push"
         ? pushNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks)
-        : pullNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks);
+        : pullNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts);
     // Losing the race means the transfer is being aborted; its own rejection
     // must not surface as an unhandled rejection.
     innerPromise.catch(() => undefined);
@@ -1684,6 +2061,7 @@ export async function syncAllNamespacesResult(
   cfg: S3Config,
   namespacesPath: string,
   direction: "push" | "pull" = "push",
+  historyOpts?: PullHistoryOptions,
 ): Promise<SyncAllResult> {
   const stats: SyncStats[] = [];
   const failures: { namespace: string; error: string }[] = [];
@@ -1744,7 +2122,7 @@ export async function syncAllNamespacesResult(
 
   for (const ns of nsList) {
     try {
-      const nsStats = await syncNamespace(cfg, ns, namespacesPath, direction);
+      const nsStats = await syncNamespace(cfg, ns, namespacesPath, direction, historyOpts);
       if (nsStats) stats.push(nsStats);
       // S3-PULL-INTEGRITY-001: per-OBJECT restore failures are namespace
       // failures. Before this they only reached a console.warn inside
@@ -1806,6 +2184,9 @@ export async function syncAllNamespaces(
   cfg: S3Config,
   namespacesPath: string,
   direction: "push" | "pull" = "push",
+  historyOpts?: PullHistoryOptions,
 ): Promise<SyncStats[]> {
-  return (await syncAllNamespacesResult(cfg, namespacesPath, direction)).stats;
+  return (
+    await syncAllNamespacesResult(cfg, namespacesPath, direction, historyOpts)
+  ).stats;
 }

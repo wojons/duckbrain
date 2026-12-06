@@ -52,6 +52,16 @@ export const S3ConfigSchema = z
      * commit-flush autopush alongside pushOnCommit.
      */
     intervalSec: z.number().default(300),
+    /**
+     * S3-DR-HISTORY-001: bucket-root key prefix of the git-history bundle
+     * layer (`<gitHistoryPrefix>/<ns>/refs/heads/<branch>/<sha>.bundle`,
+     * written by git-remote-s3 / duckbrain-s3-push.sh). The delta layer
+     * (`prefix`) never carries .git, so history lives in its own tree —
+     * `s3 sync <ns> pull --with-history` restores from it. Overridable so
+     * the restore proof can exercise the feature against a throwaway
+     * prefix instead of the production `current/git` layer.
+     */
+    gitHistoryPrefix: z.string().default("current/git"),
   })
   .default({
     enabled: false,
@@ -61,6 +71,7 @@ export const S3ConfigSchema = z
     forcePathStyle: true,
     pushOnCommit: false,
     intervalSec: 300,
+    gitHistoryPrefix: "current/git",
   });
 
 export type S3Config = z.infer<typeof S3ConfigSchema>;

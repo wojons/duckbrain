@@ -21,6 +21,13 @@ export interface RemoteObject {
   key: string;
   size: number;
   etag?: string;
+  /**
+   * S3-DR-HISTORY-001: the object's LastModified. The git-history layer
+   * stores one bundle per ref tip and appends across pushes, so "newest" is
+   * what git-remote-s3 itself treats as the remote tip (list_refs sorts by
+   * LastModified descending). Optional: tests' in-memory stores may omit it.
+   */
+  lastModified?: Date;
 }
 
 /**
@@ -73,7 +80,12 @@ export async function listRemoteObjects(
     );
     for (const o of resp.Contents ?? []) {
       if (!o.Key) continue;
-      out.set(o.Key, { key: o.Key, size: o.Size ?? 0, etag: o.ETag });
+      out.set(o.Key, {
+        key: o.Key,
+        size: o.Size ?? 0,
+        etag: o.ETag,
+        ...(o.LastModified ? { lastModified: o.LastModified } : {}),
+      });
     }
     token = resp.NextContinuationToken;
   } while (token);

@@ -90,6 +90,7 @@ beforeEach(() => {
       prefix: "duckbrain",
       forcePathStyle: true,
       pushOnCommit: false,
+      gitHistoryPrefix: "current/git",
       intervalSec: 300,
     },
   });

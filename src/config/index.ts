@@ -304,6 +304,12 @@ export const DuckBrainConfigSchema = z.object({
       pushOnCommit: z.boolean().default(false),
       /** Reserved: periodic sync interval for a future daemon loop */
       intervalSec: z.number().default(300),
+      /**
+       * S3-DR-HISTORY-001: bucket-root prefix of the git-history bundle layer
+       * (`<gitHistoryPrefix>/<ns>/refs/heads/<branch>/<sha>.bundle`), read by
+       * `s3 sync <ns> pull --with-history`. Mirrors src/s3/config.ts.
+       */
+      gitHistoryPrefix: z.string().default("current/git"),
     })
     .default({
       enabled: false,
@@ -313,6 +319,7 @@ export const DuckBrainConfigSchema = z.object({
       forcePathStyle: true,
       pushOnCommit: false,
       intervalSec: 300,
+      gitHistoryPrefix: "current/git",
     }),
 });
 
@@ -1061,6 +1068,7 @@ export function initializeConfig(
       forcePathStyle: true,
       pushOnCommit: false,
       intervalSec: 300,
+      gitHistoryPrefix: "current/git",
     },
   };
 
