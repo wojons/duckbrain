@@ -63,6 +63,7 @@ import {
   SQL_SCOPE_GRANTS,
   TokenAdminError,
   listTokensInFile,
+  normalizeNamespacePrefixes,
   revokeTokenInFile,
   sqlPolicyFromScope,
   summarizeEntry,
@@ -2421,6 +2422,11 @@ async function tokenCommand(args: string[]): Promise<void> {
     --name=<name>         Human-readable token name (also the author identity)
     --namespace=<ns>      Namespace grants — repeatable and/or comma-separated.
                           Absent = unrestricted (all namespaces).
+    --namespace-prefix=<p>
+                          Literal namespace PREFIX grants — repeatable and/or
+                          comma-separated (e.g. thread-). A namespace is
+                          granted when it matches --namespace OR starts with
+                          any prefix here. Same alphabet as --namespace.
     --role=<role>         Role grants — repeatable (admin, writer, analyst,
                           uploader). Absent = admin (backward compatible).
     --table-grant=<t>=<g> Per-table grant — repeatable. <g> is read, write or rw
@@ -2498,6 +2504,13 @@ async function tokenCommand(args: string[]): Promise<void> {
     }
   }
 
+  // DUCKBRAIN-001: --namespace-prefix=<prefix> — repeatable AND comma-separated
+  // (same raw-args scan as --namespace above). Collected here, validated in the
+  // fatal-before-mint block below so a bad prefix never reaches the store.
+  const namespacePrefixValues = rawFlagValues(args, "--namespace-prefix");
+  const namespacePrefixFlagBare =
+    args.includes("--namespace-prefix") && namespacePrefixValues.length === 0;
+
   // TOKEN-ROLES-001: --role=<r> grants — repeatable, `=`-form and space
   // form (same raw-args scan as --namespace above; parseArgs keeps only the
   // last --flag=value). Unknown roles are FATAL: exit before minting so the
@@ -2537,7 +2550,26 @@ async function tokenCommand(args: string[]): Promise<void> {
   let requestedExpiresAt: string | undefined;
   let requestedSqlScope: string | undefined;
   let requestedSql: ReturnType<typeof sqlPolicyFromScope> | undefined;
+  let namespacePrefixGrants: string[] = [];
   try {
+    if (namespacePrefixFlagBare) {
+      throw new FabricTokenError(
+        "--namespace-prefix requires a value: use --namespace-prefix=<prefix> " +
+          "or --namespace-prefix <prefix>.",
+      );
+    }
+    // DUCKBRAIN-001: same fatal-before-mint contract as every other grant
+    // flag — an invalid prefix refuses the whole mint, writes nothing.
+    namespacePrefixGrants =
+      normalizeNamespacePrefixes(
+        namespacePrefixValues.flatMap((value) => value.split(",")),
+      ) ?? [];
+    if (fabricWriterRequested && namespacePrefixGrants.length > 0) {
+      throw new FabricTokenError(
+        "--fabric-writer is its own scoped credential contract: drop " +
+          "--namespace-prefix or mint a separate token.",
+      );
+    }
     requestedTableGrants = resolveTableGrantFlags(args);
     requestedExpiresAt = resolveExpiryFlag(args);
     requestedSqlScope = scalarRawFlag(args, "--sql-scope");
@@ -2759,6 +2791,9 @@ async function tokenCommand(args: string[]): Promise<void> {
       if (namespaceGrants.length > 0) {
         tokenEntry.namespaces = namespaceGrants;
       }
+      if (namespacePrefixGrants.length > 0) {
+        tokenEntry.namespacePrefixes = namespacePrefixGrants;
+      }
       if (requestedTableGrants !== undefined) {
         tokenEntry.tableGrants = requestedTableGrants;
       }
@@ -2831,6 +2866,10 @@ async function tokenCommand(args: string[]): Promise<void> {
     console.log("(requests to other namespaces will be rejected with 403)");
   } else {
     console.log("Namespace grants: all namespaces (unrestricted)");
+  }
+  if (namespacePrefixGrants.length > 0) {
+    console.log(`Namespace prefix grants: ${namespacePrefixGrants.join(", ")}`);
+    console.log("(namespaces starting with these prefixes are granted)");
   }
   const printedTableGrants = tokenEntry.tableGrants as
     | Record<string, TableGrant>

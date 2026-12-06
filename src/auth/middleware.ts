@@ -19,6 +19,7 @@ import {
   authorizeRawSql,
   authorizeTableAccess,
   hasAnyRole,
+  namespaceScopeDenial,
   type DenialReason,
   type PrincipalSqlPolicy,
   type Role,
@@ -55,6 +56,8 @@ export interface AuthPrincipal {
   name: string;
   authenticated: boolean;
   namespaces?: string[];
+  /** DUCKBRAIN-001: optional literal namespace prefixes (see GrantPrincipal). */
+  namespacePrefixes?: string[];
   roles?: Role[];
   tableGrants?: Record<string, TableGrant>;
   tokenType?: "basic" | "apikey";
@@ -98,11 +101,17 @@ function inlineStore(config: AuthConfig): AuthStoreSource {
 }
 
 function principalFields(
-  entry: Pick<ApiKeyEntry | UserEntry, "roles" | "namespaces" | "expiresAt"> &
+  entry: Pick<
+    ApiKeyEntry | UserEntry,
+    "roles" | "namespaces" | "namespacePrefixes" | "expiresAt"
+  > &
     Partial<Pick<ApiKeyEntry, "tableGrants" | "sql">>,
 ): Partial<AuthPrincipal> {
   return {
     ...(entry.namespaces !== undefined ? { namespaces: entry.namespaces } : {}),
+    ...(entry.namespacePrefixes !== undefined
+      ? { namespacePrefixes: entry.namespacePrefixes }
+      : {}),
     ...(entry.roles !== undefined ? { roles: entry.roles } : {}),
     ...(entry.expiresAt !== undefined ? { expiresAt: entry.expiresAt } : {}),
     ...(entry.tableGrants !== undefined
@@ -426,9 +435,20 @@ export function requireNamespaceGrant(
 ): RequestHandler {
   return (req, res, next) => {
     const principal = getPrincipal(req);
-    if (!principal || principal.namespaces === undefined) return next();
+    if (!principal) return next();
+    // DUCKBRAIN-001: an entry with NEITHER field stays unrestricted and must
+    // not even resolve the namespace (some tests pass no query/body at all).
+    if (
+      principal.namespaces === undefined &&
+      principal.namespacePrefixes === undefined
+    ) {
+      return next();
+    }
     const ns = getNamespace(req);
-    if (!principal.namespaces.includes(ns)) {
+    // DUCKBRAIN-001: the decision (exact grants, prefix grants, unrestricted
+    // bypass) lives in ONE place so the REST and MCP surfaces cannot drift.
+    const denial = namespaceScopeDenial(principal, ns);
+    if (denial) {
       auditWithoutBlocking(req, {
         ns,
         op: "namespace.access",

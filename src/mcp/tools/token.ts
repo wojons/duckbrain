@@ -61,6 +61,14 @@ export const TokenCreateInputSchema = z.object({
     .array(z.string().min(1))
     .optional()
     .describe("Namespaces this token may touch. Omit for unrestricted."),
+  namespacePrefixes: z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      "Literal namespace PREFIXES this token may touch (e.g. ['thread-']). " +
+        "A namespace is granted when it is listed in `namespaces` OR starts " +
+        "with any prefix here. Validated against the namespace alphabet.",
+    ),
   roles: z.array(RoleEnum).optional().describe("Roles; defaults to ['admin']."),
   tableGrants: z
     .record(z.string(), GrantEnum)
@@ -173,6 +181,7 @@ export async function tokenCreateTool(
   const request: TokenCreateRequest = {
     name: args.name,
     namespaces: args.namespaces,
+    namespacePrefixes: args.namespacePrefixes,
     roles: args.roles as TokenCreateRequest["roles"],
     tableGrants: args.tableGrants as TokenCreateRequest["tableGrants"],
     expiresAt: args.expiresAt,
@@ -287,7 +296,8 @@ export const tokenCreateToolDef = {
   title: "Create API Token",
   description:
     "Mint a least-privilege DuckBrain API token (admin only). Writes roles, " +
-    "namespace scope, per-table grants (validated against DECLARED tables — a " +
+    "namespace scope (exact namespaces and/or literal namespace prefixes), " +
+    "per-table grants (validated against DECLARED tables — a " +
     "typo is refused), expiry and SQL policy into the hashed auth store. The " +
     "secret is returned once and never stored.",
   inputSchema: TokenCreateInputSchema,

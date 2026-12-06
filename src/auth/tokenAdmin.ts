@@ -105,6 +105,8 @@ export class TokenAdminError extends Error {
 export interface TokenCreateRequest {
   name?: string;
   namespaces?: string[];
+  /** DUCKBRAIN-001: literal namespace prefixes granted in addition to `namespaces`. */
+  namespacePrefixes?: string[];
   roles?: Role[];
   tableGrants?: Record<string, TableGrant>;
   /** ISO instant; must carry an offset and be in the future. */
@@ -118,6 +120,7 @@ export interface TokenCreateRequest {
 export interface TokenSummary {
   name: string;
   namespaces?: string[];
+  namespacePrefixes?: string[];
   roles: Role[];
   tableGrants?: Record<string, TableGrant>;
   sql?: PrincipalSqlPolicy;
@@ -206,6 +209,42 @@ function normalizeNamespaces(raw: unknown): string[] | undefined {
       fail("namespaces must be an array of non-empty strings.", "INVALID_REQUEST");
     }
     seen.add(value.trim());
+  }
+  if (seen.size === 0) return undefined;
+  return [...seen].sort();
+}
+
+/**
+ * DUCKBRAIN-001: mint-time validation for namespace prefixes. The alphabet is
+ * the one the namespace creation surfaces already enforce
+ * (`/^[a-z0-9_-]+$/`), so a prefix that could never name a real namespace is
+ * refused before the store is written. A prefix grants everything under it, so
+ * an empty or wildcard-ish value is never accepted.
+ */
+export const NAMESPACE_PREFIX_PATTERN = /^[a-z0-9_-]+$/;
+
+export function normalizeNamespacePrefixes(raw: unknown): string[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) {
+    fail("namespacePrefixes must be an array of strings.", "INVALID_REQUEST");
+  }
+  const seen = new Set<string>();
+  for (const value of raw) {
+    if (typeof value !== "string" || !value.trim()) {
+      fail(
+        "namespacePrefixes must be an array of non-empty strings.",
+        "INVALID_REQUEST",
+      );
+    }
+    const prefix = value.trim();
+    if (!NAMESPACE_PREFIX_PATTERN.test(prefix)) {
+      fail(
+        `Invalid namespace prefix '${prefix}': must be 1+ chars of ` +
+          "[a-z0-9_-] (the same alphabet namespace creation accepts).",
+        "INVALID_REQUEST",
+      );
+    }
+    seen.add(prefix);
   }
   if (seen.size === 0) return undefined;
   return [...seen].sort();
@@ -371,6 +410,7 @@ export function buildApiKeyEntry(
 ): { entry: HashedApiKeyEntry; summary: TokenSummary } {
   const name = normalizeName(request.name);
   const namespaces = normalizeNamespaces(request.namespaces);
+  const namespacePrefixes = normalizeNamespacePrefixes(request.namespacePrefixes);
   const roles = normalizeRoles(request.roles);
   const tableGrants = normalizeTableGrants(request.tableGrants);
   const sql = normalizeSql(request.sql);
@@ -383,6 +423,7 @@ export function buildApiKeyEntry(
     keyHash: hashApiKey(token),
     roles,
     ...(namespaces ? { namespaces } : {}),
+    ...(namespacePrefixes ? { namespacePrefixes } : {}),
     ...(tableGrants ? { tableGrants } : {}),
     ...(sql ? { sql } : {}),
     ...(expiresAt ? { expiresAt } : {}),
@@ -400,6 +441,9 @@ export function summarizeEntry(entry: ApiKeyEntry): TokenSummary {
     name: entry.name,
     roles: (entry.roles ?? ["analyst"]) as Role[],
     ...(entry.namespaces ? { namespaces: [...entry.namespaces] } : {}),
+    ...(entry.namespacePrefixes
+      ? { namespacePrefixes: [...entry.namespacePrefixes] }
+      : {}),
     ...(entry.tableGrants ? { tableGrants: { ...entry.tableGrants } } : {}),
     ...(entry.sql ? { sql: { ...entry.sql } } : {}),
     ...(entry.expiresAt ? { expiresAt: entry.expiresAt } : {}),

@@ -22,6 +22,12 @@ const SqlPolicySchema = z
 const PrincipalFields = {
   roles: z.array(RoleSchema).optional(),
   namespaces: z.array(z.string().min(1)).optional(),
+  /**
+   * DUCKBRAIN-001: optional literal namespace prefixes (e.g. "thread-").
+   * Mint-time validation enforces the namespace alphabet; the store only
+   * requires non-empty strings, exactly like `namespaces`.
+   */
+  namespacePrefixes: z.array(z.string().min(1)).optional(),
   expiresAt: ExpiresAtSchema.optional(),
 };
 const ApiKeyMetadata = {

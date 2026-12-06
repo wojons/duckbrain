@@ -21,6 +21,12 @@ export interface GrantPrincipal {
   name: string;
   authenticated: boolean;
   namespaces?: string[];
+  /**
+   * DUCKBRAIN-001: optional literal namespace prefixes (e.g. "thread-"). A
+   * namespace is granted when it is listed in `namespaces` OR starts with any
+   * prefix here. Legacy entries without the field behave exactly as before.
+   */
+  namespacePrefixes?: string[];
   roles?: Role[];
   tableGrants?: Record<string, TableGrant>;
   sql?: PrincipalSqlPolicy;
@@ -80,14 +86,36 @@ function effectiveRoles(principal: GrantPrincipal): readonly Role[] {
   return principal.roles === undefined ? ["analyst"] : principal.roles;
 }
 
+function namespaceGranted(
+  principal: GrantPrincipal,
+  namespace: string,
+): boolean {
+  if (principal.namespaces?.includes(namespace)) return true;
+  return (
+    principal.namespacePrefixes?.some((prefix) =>
+      namespace.startsWith(prefix),
+    ) ?? false
+  );
+}
+
 function namespaceDecision(
   principal: GrantPrincipal | undefined,
   namespace: string,
 ): GrantDecision | undefined {
   // No principal means auth=none local mode. Authentication middleware rejects
   // anonymous requests before grant evaluation in authenticated modes.
-  if (!principal || principal.namespaces === undefined) return undefined;
-  if (principal.namespaces.includes(namespace)) return undefined;
+  if (!principal) return undefined;
+  // DUCKBRAIN-001: a principal is namespace-scoped when it carries EITHER the
+  // legacy exact-match list or the new prefix list. An entry with NEITHER
+  // stays unrestricted, so every pre-existing auth.json entry (including the
+  // bypass entries the live daemon already serves) keeps its exact behavior.
+  if (
+    principal.namespaces === undefined &&
+    principal.namespacePrefixes === undefined
+  ) {
+    return undefined;
+  }
+  if (namespaceGranted(principal, namespace)) return undefined;
   return {
     allowed: false,
     reason: "namespace_scope",

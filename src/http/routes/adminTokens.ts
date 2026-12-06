@@ -87,6 +87,7 @@ function toCreateRequest(body: unknown): TokenCreateRequest {
       ![
         "name",
         "namespaces",
+        "namespacePrefixes",
         "roles",
         "tableGrants",
         "expiresAt",
@@ -97,8 +98,8 @@ function toCreateRequest(body: unknown): TokenCreateRequest {
   );
   if (unknown.length > 0) {
     throw new TokenAdminError(
-      `Unknown field(s): ${unknown.join(", ")}. Accepted: name, namespaces, roles, ` +
-        "tableGrants, expiresAt, expiresIn, sql, replace.",
+      `Unknown field(s): ${unknown.join(", ")}. Accepted: name, namespaces, ` +
+        "namespacePrefixes, roles, tableGrants, expiresAt, expiresIn, sql, replace.",
       "INVALID_REQUEST",
     );
   }
@@ -127,6 +128,7 @@ function toCreateRequest(body: unknown): TokenCreateRequest {
   return {
     name: source.name as string | undefined,
     namespaces: source.namespaces as string[] | undefined,
+    namespacePrefixes: source.namespacePrefixes as string[] | undefined,
     roles: source.roles as TokenCreateRequest["roles"],
     tableGrants: source.tableGrants as TokenCreateRequest["tableGrants"],
     expiresAt: expiresAt as string | undefined,
