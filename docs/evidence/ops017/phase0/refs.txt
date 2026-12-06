@@ -1,0 +1,14 @@
+$ sh -c for f in .git/HEAD .git/refs/heads/* .git/packed-refs; do if [ -f "$f" ]; then printf "\n--- %s ---\n" "$f"; cat "$f"; fi; done
+
+--- .git/HEAD ---
+ref: refs/heads/master
+
+--- .git/refs/heads/master ---
+935f082acfd27bcbaefd2b5f98a216c39a166597
+
+--- .git/packed-refs ---
+# pack-refs with: peeled fully-peeled sorted 
+7fc10c69cddb21ef17c8ec4d767a753c79aa5b1b refs/heads/master
+0fa958dc8811ec4a2203f43d28692513ddba97ce refs/remotes/s3daily/master
+
+EXIT=0

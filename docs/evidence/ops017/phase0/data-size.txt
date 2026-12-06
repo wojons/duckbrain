@@ -1,0 +1,4 @@
+$ du -sh --exclude=.git /home/kara/duckbrain/namespaces/scheduler
+3.7G	/home/kara/duckbrain/namespaces/scheduler
+
+EXIT=0

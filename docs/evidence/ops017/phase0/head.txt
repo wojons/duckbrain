@@ -1,0 +1,6 @@
+$ sh -c git rev-parse HEAD; git cat-file -t HEAD; git cat-file -p HEAD
+935f082acfd27bcbaefd2b5f98a216c39a166597
+fatal: git cat-file: could not get object info
+fatal: Not a valid object name HEAD
+
+EXIT=128

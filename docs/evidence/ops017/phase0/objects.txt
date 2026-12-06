@@ -1,0 +1,60 @@
+$ sh -c ls -la .git/objects/pack; find .git/objects -type f | head -50; du -sh .git
+total 502956
+drwxrwxr-x   2 kara kara      4096 Nov 25 04:14 .
+drwxrwxr-x 260 kara kara      4096 Nov 27 14:20 ..
+-r--r--r--   1 kara kara  12825576 Nov 25 04:14 pack-cc3699d0c0d81267e3c3ad16946df6a33b4bf2f4.idx
+-r--r--r--   1 kara kara 500328474 Dec  5 18:25 pack-cc3699d0c0d81267e3c3ad16946df6a33b4bf2f4.pack
+-r--r--r--   1 kara kara   1832124 Nov 25 04:14 pack-cc3699d0c0d81267e3c3ad16946df6a33b4bf2f4.rev
+.git/objects/79/6e079bc8d2c72b501dca7df3c47e9555554985
+.git/objects/79/61a17f9b9bf96e2af8e28978ce4fbf4296ee74
+.git/objects/79/5c4c50d7b45268dc49e742ff76bc560ac6847a
+.git/objects/79/4a43918153f8e1755f3c5e0b1d4e29461581b1
+.git/objects/79/63f158aa1b590fdd35a489e8ed94b4c888d66a
+.git/objects/79/9bf761d517be3f8b42731ccf4960aad3ba889a
+.git/objects/79/19570d0ca85b78a34c4bbd563473ae6c8e7803
+.git/objects/79/25dcaff9d886d7fea74fe831223a58e6407226
+.git/objects/79/3f2aad61452d5ba1a7947912756709cb4953cd
+.git/objects/79/429f260b0e68f120a4639b5ade753f67c41676
+.git/objects/79/21ff2741bf3f6de1eaea4b6329fe4830f75d4f
+.git/objects/79/85c6a2b0be4a4cb68ee6df2b512cc84cc04685
+.git/objects/79/671f7ef8553472d00763baf11e5e8bd34e3391
+.git/objects/79/82b3a584ff04f87b5c43510ccbdc1fcc405bef
+.git/objects/79/13270d84d0c766485305b230f2a7b8d13fbea9
+.git/objects/79/4043813189f3384af3e8aee6cce00b45c77bf5
+.git/objects/79/8450d79fe1d66d9589d12fac21661cc85f3d3f
+.git/objects/79/22022b1d9c67e57473ec3c659619449a20fb1e
+.git/objects/79/e6d52122ce33de8ea2a1e84ead17098fa97812
+.git/objects/79/dc17b258e0c139f08c67664093e2710a9df050
+.git/objects/79/f3c2a67fff39a90aee2e6e56c1ae41a9510b2b
+.git/objects/79/522682d05ec708ddd4a4b6cca04b2b5f5b548f
+.git/objects/79/b584278971f312a6f69d2fd5e96d58a115cc40
+.git/objects/79/ed96c05670975f79e9137e8ac65079a9287951
+.git/objects/79/c1dc72a5cd6b6e8d5670d108df8908a5c53b9f
+.git/objects/79/dab0192863b3336afb86973e7412a1ca0b709e
+.git/objects/79/60cc2c67935f7be68843d1702e9d6f41919f58
+.git/objects/30/69610020ed9b8bcf8845d6206fd2bb636767eb
+.git/objects/30/d4550c92070cb226ca48c2ca9e3ab9c7d04f7f
+.git/objects/30/250cf4c5b6e888e6161558e5f8bf175cccaaee
+.git/objects/30/812ca3cf1c35063469ad88e920b2a8bf7516ab
+.git/objects/30/37a8dc41d73f819161ae524ade8bf5a6601503
+.git/objects/30/4c98a7eee45adacc7e298f49aba82b6d85a7be
+.git/objects/30/b465dfc37898b38e17c52600417b7012ed588b
+.git/objects/30/333dd3aa253203090d573ffd8baac980a81ce0
+.git/objects/30/3c8e48d912a6ac5450ba95967e2d13c3f122e7
+.git/objects/30/bd37c85cd7ec1e5e86a617e74a1cb5c059c3de
+.git/objects/30/82ae8231304e873fbe79d4218ab4a33bc4cd28
+.git/objects/30/aadf2e8ca562dfe2b89f69b177086678e69931
+.git/objects/30/9cc5467cf1d3391683e3117d5e8d9140bb6eb6
+.git/objects/30/c4aba1142355f12ce9a6d74f74c7a64deb613b
+.git/objects/30/915b515fde84ef74d7aa169f831b69897dd610
+.git/objects/30/2ccd5840ed6c2ffac3fc1d62c0716b86283251
+.git/objects/30/11886668948f0c0049006b1b7c934b6c2af546
+.git/objects/30/e4be4bc859a38efca7e71845688540033231f7
+.git/objects/30/5d9fccfacee75bbad9516d8afa089d3e3ed864
+.git/objects/30/bf40d411c5f4fc3105a6385a5ab27071810b4b
+.git/objects/30/df70d17106e3774e26831535a2780d73e8c9b7
+.git/objects/30/f34323511781c6c0a25b4c497270b9739bc428
+.git/objects/30/94a3f55b5663e56c92e818bcf2c6f1b6ebffb3
+864M	.git
+
+EXIT=0

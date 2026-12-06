@@ -1,0 +1,7 @@
+$ sh -c git show-ref; git for-each-ref --format="%(objectname) %(refname)" | while read sha ref; do printf "%s %s " "$sha" "$ref"; git cat-file -t "$sha"; done
+fatal: git show-ref: bad ref refs/heads/master (935f082acfd27bcbaefd2b5f98a216c39a166597)
+935f082acfd27bcbaefd2b5f98a216c39a166597 refs/heads/master fatal: git cat-file: could not get object info
+0fa958dc8811ec4a2203f43d28692513ddba97ce refs/remotes/s3daily/HEAD commit
+0fa958dc8811ec4a2203f43d28692513ddba97ce refs/remotes/s3daily/master commit
+
+EXIT=0

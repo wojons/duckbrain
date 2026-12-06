@@ -1,0 +1,35 @@
+$ ls -la /home/kara/duckbrain/namespaces/scheduler /home/kara/duckbrain/namespaces/scheduler/.git
+/home/kara/duckbrain/namespaces/scheduler:
+total 408
+drwxrwxr-x  10 kara kara   4096 Dec  1 00:04 .
+drwxrwxr-x 327 kara kara  49152 Dec  6 00:01 ..
+drwx------   4 kara kara   4096 Aug 31 00:30 .embeddings
+drwxrwxr-x   7 kara kara   4096 Dec  6 00:21 .git
+-rw-rw-r--   1 kara kara    133 Sep 28 19:33 .gitignore
+drwx------   2 kara kara   4096 Dec  4 23:44 .keys
+drwx------   2 kara kara 319488 Dec  5 23:49 _audit
+drwx------   3 kara kara   4096 Sep 27 06:43 concept
+drwxrwxr-x   7 kara kara   4096 Dec  1 00:04 config
+drwxrwxr-x   7 kara kara   4096 Dec  1 00:04 event
+-rw-------   1 kara kara    344 Dec  1 00:04 manifest.json
+drwx------   3 kara kara   4096 Sep  2 00:54 raw_note
+
+/home/kara/duckbrain/namespaces/scheduler/.git:
+total 22672
+drwxrwxr-x   7 kara kara     4096 Dec  6 00:21 .
+drwxrwxr-x  10 kara kara     4096 Dec  1 00:04 ..
+-rw-rw-r--   1 kara kara       34 Nov 25 04:16 COMMIT_EDITMSG
+-rw-rw-r--   1 kara kara        0 Oct  1 18:55 FETCH_HEAD
+-rw-rw-r--   1 kara kara       23 Aug 27 20:32 HEAD
+-rw-rw-r--   1 kara kara       41 Nov 20 21:51 ORIG_HEAD
+-rw-rw-r--   1 kara kara      264 Oct 27 15:23 config
+-rw-rw-r--   1 kara kara       73 Aug 27 20:32 description
+drwxrwxr-x   2 kara kara     4096 Aug 27 20:32 hooks
+-rw-------   1 kara kara 23156246 Dec  6 00:20 index
+drwxrwxr-x   2 kara kara     4096 Nov 25 04:14 info
+drwxrwxr-x   3 kara kara     4096 Dec  5 04:10 logs
+drwxrwxr-x 260 kara kara     4096 Nov 27 14:20 objects
+-rw-rw-r--   1 kara kara      174 Dec  5 04:10 packed-refs
+drwxrwxr-x   5 kara kara     4096 Aug 28 20:06 refs
+
+EXIT=0
