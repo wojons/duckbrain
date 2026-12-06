@@ -30,8 +30,8 @@
     "concurrency": 4
   },
   "s3": {
-    "enabled": true,
-    "endpoint": "https://s3.<your-region>.your-provider.com",
+    "enabled": false,
+    "endpoint": "https://s3.us-east-1.example.com",
     "region": "us-east-1",
     "bucket": "duckbrain",
     "prefix": "duckbrain",
