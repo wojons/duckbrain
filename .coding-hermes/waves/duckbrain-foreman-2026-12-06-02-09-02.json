@@ -1,0 +1,43 @@
+{
+  "tick": "duckbrain-foreman-2026-12-06-02-09-02",
+  "project": "duckbrain",
+  "block": "DOC",
+  "mode": "serial-by-seam",
+  "slots": 6,
+  "wave_budget": 12,
+  "host": { "nproc": 16, "loadavg1_at_plan": 8.31 },
+  "resume_source": "handoff /handoff/duckbrain/foreman/2026-12-06T01-51-57Z (tick 2026-12-06-00-27-46) names S3-HISTORY-COVERAGE-001 then S3-RESTORE-DRILL-001 as next ready rows; RESUME-FIRST honored, board not re-sampled",
+  "plan_review": "plan-unreviewed: two bounded COS reviewer spawns failed on the gateway session plane (silent 0-byte reply, then rc=124 timeout at 75s, 02:21-02:23Z); executed as drafted per doctrine escape",
+  "reason": "Block DOC's two ready rows are NOT mutually independent: S3-RESTORE-DRILL-001 AC3 adds lastRestoreProofAt + DEGRADED to the exact s3 status surface S3-HISTORY-COVERAGE-001 AC1-2 builds (src/s3/cli.ts status verb), and both touch scripts/s3/ + scripts/restore-proof.sh adjacency. Wave of 2 fails independence -> serial per lane prompt; exclusion re-verified from the rows themselves this tick.",
+  "rows": [
+    {
+      "id": "S3-HISTORY-COVERAGE-001",
+      "priority": "P1",
+      "status": "landed-pending-judge",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-HISTORY-COVERAGE-001",
+      "branch": "wt/S3-HISTORY-COVERAGE-001",
+      "base": "origin/main",
+      "base_sha": "8833e832",
+      "brief": "/tmp/brief-S3HISTCOV-001-duckbrain-20261206-0209.md",
+      "model_configured": "morph-kimik31@morph",
+      "seat_reality": "DISPATCH-GATEWAY SALVAGE: hermes chat attempt 1 (02:22:40Z) created gateway-side session local-e8752d6a serving morph-kimik31 (45 msgs, ledger froze 02:25:45Z); attempt 2 (02:24:45Z) created local-2be8f55c failing over to gpt-6.1-terra (94 msgs, froze 02:33:43Z); both CLI wrappers were killed at their session.create hangs but both gateway-side agents survived and wrote the worktree WIP, neither committed. Attempt 3 (delegate, sa-0-d6441973) correctly stood down zero-write on the live collision. Foreman verified the WIP gate-by-gate, completed the AC4 MCP half itself, and committed as 974483de (salvaged WIP) + 5f1c8c65 (MCP AC4) + 1dbbaf3b (surface matrix claim, caught by the full gate).",
+      "gates": "focused src/s3 26 files/202 tests PASS; mcp tools 25 files/177 PASS (after AC4 addition); build:cli + tsc --noEmit clean; docs-examples 75 blocks 0 failed 0 unclassified; surface parity 14/14 after matrix fix; FULL suite rerun in flight at 1dbbaf3b",
+      "live_arm": "AC5 executed: pre-wire status 323 rows (absent 103 / stale 217 / current 3; hermes stale 19.24d NOT absent); wire --all created 73, existing 216, refused 35 (3 invalid-name, 32 non-git); post-wire absent unchanged (correct per AC1 absent=remote-missing OR empty-prefix). Evidence docs/evidence/s3-history-coverage-live-2026-12-06.json. FINDING filed: S3-HISTORY-PUSH-STALL-001 (fleet bundles median 62.5d stale)."
+    },
+    {
+      "id": "S3-RESTORE-DRILL-001",
+      "priority": "P2",
+      "status": "queued-next-serial (its seam, src/s3/cli.ts status verb, is now free after this row landed; tick window did not allow a second dispatch)",
+      "seam_exclusion": "src/s3/cli.ts s3 status verb + scripts/s3/ shared with S3-HISTORY-COVERAGE-001 during this tick"
+    }
+  ],
+  "excluded": [
+    { "row": "S3-RESTORE-DRILL-001", "seam": "src/s3/cli.ts s3 status verb + scripts/s3/ shared with S3-HISTORY-COVERAGE-001" }
+  ],
+  "filed": [
+    { "row": "S3-HISTORY-PUSH-STALL-001", "why": "live arm finding: 217/323 namespace history bundles stale (median 62.5d), 3 current, hermes 19.2d stale — bundle push leg not refreshing; runnable criteria on the row" }
+  ],
+  "governing_initiative": "DOC block S3 durability family (block_drive: 58/61 done before this tick)",
+  "dispatched_at": "2026-12-06T02:19:51Z",
+  "updated_at": "2026-12-06T03:05:00Z"
+}

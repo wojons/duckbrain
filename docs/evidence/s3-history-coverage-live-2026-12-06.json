@@ -1,0 +1,36 @@
+{
+  "row": "S3-HISTORY-COVERAGE-001",
+  "arm": "AC5 live host (foreman-executed)",
+  "date": "2026-12-06",
+  "cli_tree": "5f1c8c65 (dist rebuilt from merged main; matrix fix 1dbbaf3b does not change CLI behavior)",
+  "pre_wire": {
+    "command": "node bin/duckbrain.js s3 status --json",
+    "duration_s": 185.4,
+    "total_rows": 323,
+    "distribution": { "absent": 103, "stale": 217, "current": 3 },
+    "current_namespaces": ["default (0.90d)", "hermes-dagger (0.90d)", "hermes-telemetry (0.012d)"],
+    "stale_age_days": { "min": 3.63, "p25": 39.3, "median": 62.5, "p75": 78.7, "max": 120.7 },
+    "hermes": { "status": "stale", "ageSeconds": 1661784.299, "age_days": 19.24 }
+  },
+  "wire_all": {
+    "command": "node bin/duckbrain.js s3 history wire --all",
+    "created": 73,
+    "existing": 216,
+    "refused": 35,
+    "refusal_breakdown": {
+      "invalid_namespace_name": ["eduos.dexdat.com.co (dots)", "Hermes DAGger (space/case)", "Kobayashi-Maru (case)"],
+      "not_a_git_repository": 32,
+      "note": "refusals are the verb's safe-fail (^[a-z0-9_-]+$ name check; non-git data-only dirs incl. h3-digest, df-asof, sprint_demo, scratch-mapped dogfood namespaces); exit code 1 names each refusal"
+    }
+  },
+  "post_wire": {
+    "command": "node bin/duckbrain.js s3 status --json",
+    "duration_s": 202.2,
+    "distribution": { "absent": 103, "stale": 217, "current": 3 },
+    "explanation": "UNCHANGED and CORRECT per the row's own AC1 definition: absent = 'no s3:// remote OR empty prefix'. The 73 newly wired remotes have empty history prefixes until the push layer pushes bundles; hermes reads stale (not absent), so it is no longer among the absent/unmapped set.",
+    "hermes": { "status": "stale", "ageSeconds": 1662036.708, "age_days": 19.24 }
+  },
+  "finding": "The fleet git-history mirror is essentially dead beyond this row's premise: 217/323 namespaces carry bundles with median age 62.5 days (max 120.7) and only 3 are current; hermes (constantly written) is 19.2 days stale. Wiring remotes (done here) enables the push layer but does not refresh bundles. Filed as S3-HISTORY-PUSH-STALL-001.",
+  "premise_delta": "The row's reasoning measured '38 of 238 mapped namespaces have no history and hermes has an entirely empty prefix'. Live re-measure at 5f1c8c65: hermes HAS bundles (19.2d old, wired by the history push layer around 2026-11-17) and the absent set is 103 of 323 rows (many are ephemeral probe/test namespaces and non-git data dirs). The coverage SURFACE this row demanded (status + json + repair verb + creation gap report) is what made this visible.",
+  "artifacts": ["/tmp/s3status-prewire.json", "/tmp/s3status-postwire.json", "/tmp/s3wire-all.out"]
+}
