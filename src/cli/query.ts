@@ -52,14 +52,21 @@ Examples:
   duckbrain query --template per-project-status --namespace=coding-hermes`;
 
 /**
- * Normalize the space-separated `--namespace <name>` / `--template <name>`
- * forms to `--flag=<name>` before parseArgs (which only splits on `=`).
- * Mirrors the RETR-008 normalizeNamespaceArgs pattern.
+ * Normalize the space-separated `--namespace <name>` / `--template <name>` /
+ * `--limit <n>` forms to `--flag=<name>` before parseArgs (which only splits
+ * on `=`). Mirrors the RETR-008 normalizeNamespaceArgs pattern.
+ * CLI-FLAG-PARITY-001: --limit joined the list — `query "SELECT ..." --limit 5`
+ * used to bind limit="true" and die with '--limit must be a non-negative
+ * integer (got 'true')'.
  */
 function normalizeFlagArgs(args: string[]): string[] {
   const out = args.slice();
   for (let i = 0; i < out.length - 1; i++) {
-    if (out[i] === "--namespace" || out[i] === "--template") {
+    if (
+      out[i] === "--namespace" ||
+      out[i] === "--template" ||
+      out[i] === "--limit"
+    ) {
       out.splice(i, 2, `${out[i]}=${out[i + 1]}`);
       // Deliberately no break: later bare flags shift down one slot and
       // must also be normalized (e.g. --template X --namespace Y).

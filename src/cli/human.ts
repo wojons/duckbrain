@@ -548,7 +548,28 @@ async function recallCommand(args: string[]): Promise<void> {
     // prefix as the literal "true" (a filter matching nothing) and leaked the
     // real prefix into the positionals, which recall ignores. Both documented
     // spellings must select the same rows.
-    normalizeSpaceFormFlags(args, ["--namespace", "--as-of", "--prefix"]),
+    //
+    // CLI-FLAG-PARITY-001: the remaining value-taking recall flags join the
+    // list for the same reason — `recall --after 2026-08-10` used to fail
+    // with "Invalid ISO-8601 date/datetime: 'true'" and `recall --limit 20`
+    // silently fell back to 10. --attr stays OUT on purpose: collectAttrFilters
+    // already binds both forms from the raw args, and normalizing it here
+    // would turn a dangling `--attr --flag` (a loud error today) into a
+    // silently mis-bound pair. --historical is boolean and must not swallow
+    // the following token.
+    normalizeSpaceFormFlags(args, [
+      "--namespace",
+      "--as-of",
+      "--prefix",
+      "--key",
+      "--domain",
+      "--query",
+      "--contains",
+      "--after",
+      "--before",
+      "--between",
+      "--limit",
+    ]),
   );
 
   // RETR-006: attribute filters — repeatable --attr=<name>=<value> (or
@@ -740,7 +761,11 @@ async function searchCommand(args: string[]): Promise<void> {
   }
 
   const { positional, flags } = parseArgs(
-    normalizeSpaceFormFlags(args, ["--namespace"]),
+    // CLI-FLAG-PARITY-001: --limit joins --namespace — `search "q" --limit 20`
+    // used to bind limit="true" (silently falling back to 10) and leak the 20
+    // into the positional query ("q 20"). --all-namespaces is boolean and
+    // stays out so it never swallows the next token.
+    normalizeSpaceFormFlags(args, ["--namespace", "--limit"]),
   );
 
   const query = positional.join(" ").trim();
@@ -830,7 +855,19 @@ async function searchCommand(args: string[]): Promise<void> {
  * List-keys command
  */
 async function listKeysCommand(args: string[]): Promise<void> {
-  const { flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: every list-keys flag takes a value, so all six join
+  // the space-form list — `list-keys --namespace default --limit 5` used to
+  // bind namespace="true" and silently list the wrong namespace.
+  const { flags } = parseArgs(
+    normalizeSpaceFormFlags(args, [
+      "--namespace",
+      "--limit",
+      "--offset",
+      "--prefix",
+      "--depth",
+      "--regex",
+    ]),
+  );
 
   const input: any = {
     namespace: flags.namespace || getDefaultNamespace(),
@@ -875,8 +912,10 @@ async function listKeysCommand(args: string[]): Promise<void> {
  * Forget command
  */
 async function forgetCommand(args: string[]): Promise<void> {
+  // CLI-FLAG-PARITY-001: --reason joins --namespace — `forget <id> --reason
+  // obsolete` used to record the literal "true" as the tombstone reason.
   const { positional, flags } = parseArgs(
-    normalizeSpaceFormFlags(args, ["--namespace"]),
+    normalizeSpaceFormFlags(args, ["--namespace", "--reason"]),
   );
 
   if (positional.length < 1) {
@@ -1116,7 +1155,13 @@ async function configCommand(args: string[]): Promise<void> {
  * Namespaces command - Full namespace management
  */
 async function namespacesCommand(args: string[]): Promise<void> {
-  const { positional, flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: the delete-disk/clear-s3 audit flags take values —
+  // `--requested-by bane` used to attribute the deletion to the literal
+  // "true". The boolean gates (--apply/--yes/--dry-run/--force/--purge/
+  // --residue/--default) stay out so they never swallow the next token.
+  const { positional, flags } = parseArgs(
+    normalizeSpaceFormFlags(args, ["--requested-by", "--reason"]),
+  );
   const subcommand = positional[0];
 
   if (!subcommand) {
@@ -1539,7 +1584,9 @@ async function statusCommand(args: string[]): Promise<void> {
  * SSH test command
  */
 async function sshTestCommand(args: string[]): Promise<void> {
-  const { flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: `ssh-test --host user@server` used to print
+  // "Host: true" — bind the space form like every other value flag.
+  const { flags } = parseArgs(normalizeSpaceFormFlags(args, ["--host"]));
   const host = flags.host;
 
   if (!host) {
@@ -1569,7 +1616,16 @@ async function sshTestCommand(args: string[]): Promise<void> {
  * SSH connect command - Full SSH tunnel with auto-install
  */
 async function sshConnectCommand(args: string[]): Promise<void> {
-  const { flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: all four ssh-connect flags take values — the space
+  // forms used to bind "true" and attempt an SSH connection to host "true".
+  const { flags } = parseArgs(
+    normalizeSpaceFormFlags(args, [
+      "--host",
+      "--name",
+      "--identity-file",
+      "--port",
+    ]),
+  );
   const host = flags.host;
   const name =
     flags.name || host.split("@").pop()?.replace(/\./g, "-") || "default";
@@ -1753,7 +1809,11 @@ async function socketConnectCommand(args: string[]): Promise<void> {
  * Servers command - Manage named server connections
  */
 async function serversCommand(args: string[]): Promise<void> {
-  const { positional, flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: `servers add --name prod --host user@server` used to
+  // persist a server literally named "true" — bind both forms identically.
+  const { positional, flags } = parseArgs(
+    normalizeSpaceFormFlags(args, ["--name", "--host"]),
+  );
   const subcommand = positional[0];
 
   if (!subcommand) {
@@ -2110,7 +2170,23 @@ async function squashCommand(args: string[]): Promise<void> {
     return;
   }
 
-  const { flags } = parseArgs(args);
+  // CLI-FLAG-PARITY-001: --partition takes a value — `squash --partition
+  // 2026-09` (the documented space form) used to bind partition="true" and
+  // fail with 'Partition not found: <ns>/true'. The boolean flags (--stats,
+  // --dry-run, --aggressive, --segments) stay OUT of the list so they never
+  // swallow the following token.
+  const { flags } = parseArgs(normalizeSpaceFormFlags(args, ["--partition"]));
+
+  // A bare/dangling --partition still binds the "true" sentinel (nothing
+  // followed it, or the next token was another flag). Refuse it loudly with
+  // the flag contract instead of resolving a partition literally named
+  // "true" — no accepted invocation ever meant partition "true".
+  if (flags.partition === "true") {
+    console.error(
+      "Error: --partition requires a value: use --partition=<domain/YYYY-MM> or --partition <domain/YYYY-MM>.",
+    );
+    process.exit(1);
+  }
 
   // ---- segment repair mode (DB-GAP-051) ---------------------------------
   if (flags.segments) {

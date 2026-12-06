@@ -5,10 +5,23 @@ import {
   rollupRecallMetrics,
 } from "../metrics/recall";
 
+/**
+ * First value given for `--name`, in either spelling. CLI-FLAG-PARITY-001:
+ * the space form (`--from 2026-01-01`) used to be invisible to this helper,
+ * so the flag silently fell back to the default window. A following flag
+ * token is never consumed as the value (booleans stay safe).
+ */
 function flag(args: string[], name: string): string | undefined {
   const prefix = `--${name}=`;
-  const exact = args.find((arg) => arg.startsWith(prefix));
-  return exact?.slice(prefix.length);
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg.startsWith(prefix)) return arg.slice(prefix.length);
+    if (arg === `--${name}`) {
+      const value = args[i + 1];
+      if (value !== undefined && !value.startsWith("-")) return value;
+    }
+  }
+  return undefined;
 }
 
 function usage(): void {
