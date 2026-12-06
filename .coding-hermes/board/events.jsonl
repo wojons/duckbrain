@@ -1847,3 +1847,7 @@
 {"id": 9015, "task_id": "README-23", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T16:14:35Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"6f02b80c\"}"}
 {"id": 9016, "task_id": "TESTQ-2026-12-06-1", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T16:34:00Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"67630589\"}"}
 {"id": 9017, "task_id": "DB-7", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T16:34:00Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"eb98afbc\"}"}
+{"id": 9018, "task_id": "FIND-001", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T21:21:05Z", "actor": "foreman", "detail": "{\"status\":\"in_progress\"}"}
+{"id": 9019, "task_id": "DB-4", "event_type": "task_updated", "tick_number": null, "timestamp": "2026-12-06T21:21:05Z", "actor": "foreman", "detail": "{\"status\":\"in_progress\"}"}
+{"id": 9020, "task_id": "CLI-FLAG-PARITY-001", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T21:25:59Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"cliflagparity001-local\"}"}
+{"id": 9021, "task_id": "DOCS-SPEC-DRIFT-001", "event_type": "task_completed", "tick_number": null, "timestamp": "2026-12-06T21:25:59Z", "actor": "foreman", "detail": "{\"status\":\"complete\",\"evidence_run_id\":\"docsspecdrift001-local\"}"}

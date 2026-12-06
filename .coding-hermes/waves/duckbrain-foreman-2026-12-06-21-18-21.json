@@ -1,0 +1,47 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-06-21-18-21",
+  "tick_id": "duckbrain-foreman-2026-12-06-21-18-21",
+  "composed_at_utc": "2026-12-06T21:22:00Z",
+  "block": "CROSS (FIND-001 block primary + DB-009 block row DB-4; top DRIVE block S3-HISTORY-PUSH-STALL-001 held)",
+  "block_hold_reasons": {
+    "S3-READ-AMPLIFICATION-001": "sole remaining row of the top DRIVE block (98%); production compaction arm mutates live daemon-owned namespaces/ — standing owner-gated solo quiet-box ruling (PERF-DUCKBRAIN-002); box NOT quiet at tick start (loadavg 11.64/13.08/14.84 on 16c)",
+    "DB-5": "second ready row of DB-009 block; adoption writes schema.json into top live fleet namespaces + startup-probe refusal behavior = live backbone mutation, owner-gated class; excluded from wave seam-check",
+    "DUCKBRAIN-001": "in_progress; deploy-gated arm deferred by owner ruling to 2026-12-13",
+    "DISPATCH-GATEWAY-001": "gateway/session-plane infra row, out of repo seam"
+  },
+  "slots": 4,
+  "slots_math": "max(1, min(6, 16 - ceil(11.64))) = 4",
+  "wave_budget": 12,
+  "workers": [
+    {
+      "row": "FIND-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-FIND-001",
+      "branch": "wt/FIND-001",
+      "base_sha": "a0505400",
+      "brief": "/tmp/brief-FIND-001-duckbrain-2026-12-06-21-18-21.md",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "seam": "src/mcp/auth (roles/grants), src/http/routes/memories.ts auth gate, docs/specs/SUPA-4-auth.md; tests isolated via env-override fixture paths",
+      "gitreins_task": "FIND-001 (started)"
+    },
+    {
+      "row": "DB-4",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-DB-4",
+      "branch": "wt/DB-4",
+      "base_sha": "a0505400",
+      "brief": "/tmp/brief-DB-4-duckbrain-2026-12-06-21-18-21.md",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "seam": "install tooling (scripts/), README quick start, launch.sh; isolated namespace/config via env overrides + ephemeral port",
+      "gitreins_task": "DB-4 (started)"
+    }
+  ],
+  "seam_independence": "FIND-001 touches auth/roles + memories route + SUPA-4 spec; DB-4 touches install scripts + README quick start + launch.sh. No shared files, no depends_on edges between rows (verified from rows).",
+  "foreman_direct_legs": [
+    "CLI-FLAG-PARITY-001: fix landed 65f1f127 (space-form flags) — verify ACs on main, evidence-close stranded in_progress row",
+    "DOCS-SPEC-DRIFT-001: fix landed deda49c1 (SUPA-5/8 + positioning) — verify ACs (docs:check), evidence-close stranded in_progress row"
+  ],
+  "merge_plan": "serial merge behind gates: rebase on origin/main, zero-deletion check, build:cli + tsc --noEmit + focused suites in worktree, FULL suite once in canonical checkout after all merges, push per-commit, gitreins task complete per row, live arms for FIND-001 AC1/AC2 after quiet-window daemon restart"
+}

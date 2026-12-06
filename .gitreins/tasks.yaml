@@ -4530,3 +4530,27 @@ tasks:
   status: complete
   created_at: '2026-12-06T16:18:17.251434+00:00'
   completed_at: '2026-12-06T16:40:43.455727+00:00'
+- id: FIND-001
+  title: "jnsq sync token 403 tables.write \u2014 legacy principals flipped to implicit\
+    \ analyst"
+  criteria:
+  - 'PROOF: on wt/FIND-001 a focused test drives a legacy-shaped principal (roles
+    undefined, namespace grant present) through POST /api/memories assert 201 + exact-id
+    readback, requireTableGrant passes, and the analyst-default decision for roles-undefined
+    principals is documented with a migration note in src/mcp/auth/roles.ts or docs/specs/SUPA-4-auth.md.
+    FAILIF: roles-undefined principals still resolve to implicit read-only analyst
+    on the write gate, the test does not cover the legacy-token write path, or the
+    documentation is absent.'
+  status: in_progress
+  created_at: '2026-12-06T21:20:59.550428+00:00'
+- id: DB-4
+  title: One-command install + agent onboarding (bakeoff improvement)
+  criteria:
+  - 'PROOF: the repo ships a documented one-command install path plus an idempotent
+    clean-machine smoke test that ends with the installed server printing successful
+    remember and recall responses and a configured agent client, and README quick
+    start documents exactly that install path. FAILIF: the smoke test fails or is
+    not repeatable, the installed server cannot remember/recall, or README quick start
+    diverges from the smoke-tested path.'
+  status: in_progress
+  created_at: '2026-12-06T21:21:04.941383+00:00'
