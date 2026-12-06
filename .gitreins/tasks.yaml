@@ -4365,3 +4365,31 @@ tasks:
   status: complete
   created_at: '2026-12-06T02:20:26.866952+00:00'
   completed_at: '2026-12-06T03:12:29.251475+00:00'
+- id: S3-RESTORE-DRILL-001
+  title: Scheduled restore drill with durable stored result
+  criteria:
+  - 'PROOF: a restore drill wrapper runs scripts/restore-proof.sh and writes a durable
+    JSON receipt containing utc timestamp, namespace list, mode, per-namespace verdict,
+    rto_seconds, and overall pass/fail into a configurable results dir with retention
+    pruning of older receipts. PROOF: a clean drill on at least one real namespace
+    exits 0 and its PASS receipt is committed under docs/evidence/. PROOF: a drill
+    with --fault corrupt-one exits 1 and its FAIL receipt is committed under docs/evidence/.
+    FAILIF: no receipt file is produced by a drill run, or the failing drill exits
+    0, or receipts exist only on stdout. FAILIF: src/s3/cli.ts, docs/api/http-api.md,
+    package.json, test-counts.json, or src/s3/history.ts/sync.ts/freshness.ts modified.'
+  status: complete
+  created_at: '2026-12-06T03:48:02.557401+00:00'
+  completed_at: '2026-12-06T04:35:12.411938+00:00'
+- id: S3-HISTORY-PUSH-STALL-001
+  title: S3 history bundle push leg must refresh stale bundles
+  criteria:
+  - 'PROOF: the stall cause in the s3 history bundle push leg is named in the summary
+    and fixed in src/s3/ so the push leg re-pushes the history bundle when the namespace
+    git tip advanced beyond the last pushed bundle. PROOF: new vitest coverage under
+    src/s3/ proves bundle-refresh-on-tip-advance, no redundant re-push when unchanged,
+    and that a push failure surfaces loudly (nonzero exit or explicit refusal) instead
+    of a silent skip. FAILIF: a tip-advanced namespace still reports a stale bundle
+    after a push-leg run, or a failed push exits success silently. FAILIF: src/s3/cli.ts,
+    docs/api/http-api.md, package.json, test-counts.json, or scripts/ modified.'
+  status: in_progress
+  created_at: '2026-12-06T03:48:03.280160+00:00'

@@ -1,0 +1,72 @@
+{
+  "tick": "duckbrain-foreman-2026-12-06-03-43-58",
+  "block": "DOC",
+  "base_sha": "9d110c28",
+  "wave_budget": 12,
+  "slots": 6,
+  "slots_arithmetic": "max(1, min(6, nproc 16 - ceil(loadavg 6.98)=7)) = 6",
+  "wave_size": 2,
+  "mode": "parallel-by-seam",
+  "resumed_from": "handoff 2026-12-06T0355Z-tick-2026-12-06-02-09-02 (event 8990): block DOC, next ready S3-RESTORE-DRILL-001",
+  "dispatch": {
+    "channel": "hermes chat --query-file <brief> -m morph-kimik31 --provider morph -s coding-hermes-worker --ignore-rules -Q, env -u HERMES_* child identity strip, workdir=worktree",
+    "launched_at_utc": "2026-12-06T03:49:08Z",
+    "wrapper_pids": [341066, 341267],
+    "sessions": {
+      "S3-HISTORY-PUSH-STALL-001": "local-4ead0389fa5a81015519f6b6857b851add6ccd1dae1b86b2944f582dbf8a02df",
+      "S3-RESTORE-DRILL-001": "local-1b3499699b69adf48ec62c8b1b0495b88622cd77a65042bf2661e83cf54e853d"
+    },
+    "served_seats_from_session_model_usage": {
+      "S3-HISTORY-PUSH-STALL-001": "morph-kimik31@https://api.morphllm.com/v1 (1 call) + failover gpt-6.1-terra@openai-codex",
+      "S3-RESTORE-DRILL-001": "gpt-6.1-terra@openai-codex ONLY (zero morph calls - silent failover, disclosed"
+    }
+  },
+  "rows": [
+    {
+      "id": "S3-HISTORY-PUSH-STALL-001",
+      "priority": "P1",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-HISTORY-PUSH-STALL-001",
+      "branch": "wt/S3-HISTORY-PUSH-STALL-001",
+      "brief": "/home/kara/.hermes/cache/scratch/df-20261206-034358/brief-S3-HISTORY-PUSH-STALL-001.md",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "seam": "src/s3/sync.ts + new test + ROOTCAUSE note",
+      "outcome": "complete",
+      "commits": ["142ec729", "3547c2ad (FF merge tip)"],
+      "judge": "run d1372b00 Overall PASS pass_class=judged (FULL tier-2 COMPLETE + fix_verification PASS) graded exactly at 3547c2ad040fb702c7db1ce5a872e6adf48f2cdb",
+      "live_arm": "kara-hermes push --with-history on production mirror: history current ageSeconds 8.37 immediately after; scheduled sync all push observed data-only 03:57-04:09Z (320/320 ok) = named residual (scheduled invocation needs --with-history opt-in)",
+      "task_complete": "REFUSED by moved-tip guard (re-grades live HEAD 79a997a4, row binds graded tip 3547c2ad); refusal accepted as sequence guard, registry entry left in_progress, row complete on board - cosmetic lag disclosed"
+    },
+    {
+      "id": "S3-RESTORE-DRILL-001",
+      "priority": "P2",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-RESTORE-DRILL-001",
+      "branch": "wt/S3-RESTORE-DRILL-001",
+      "brief": "/home/kara/.hermes/cache/scratch/df-20261206-034358/brief-S3-RESTORE-DRILL-001.md",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "seam": "scripts/s3/restore-drill.sh + receipt module + docs/evidence/ receipts",
+      "outcome": "complete",
+      "commits": ["c6fb20be + 69407a27 rebased to 1c19a58a + 79a997a4 after push-stall merge"],
+      "judge": "run 72e757c4 passed:true graded exactly at 79a997a40c9ae85fdfc18e6167725ad51163deba; tier1 PASS + tier2 COMPLETE (judge re-ran live drills + full suite 345f/2950t); pass_class=degraded (empty second-reviewer reply - disclosed, not re-judged)",
+      "live_arm": "judge independently re-ran clean + fault drills live on real S3",
+      "task_complete": "CLI rc=124 at tier-2 iter 15/250 (300s tool cap) but REGISTRY FLIP LANDED (tasks.yaml status: complete); no rerun, no double grade, no new history dir"
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "S3-READ-AMPLIFICATION-001",
+      "reason": "only remaining arm is production compaction of the 10002-object coding-hermes/config/2026-08 partition; owner authorization recorded (PERF-DUCKBRAIN-002, approved 2026-11-11, BREW re-affirm 2026-11-29) but the operation mutates live daemon-owned namespaces/ - held for a SOLO tick with the full pre-flight sequence (squash --segments -> s3 status -> ghosts -> clear -> re-status), not raced inside a wave"
+    }
+  ],
+  "merged_tree_gates": {
+    "s3_suites": "27 files / 206 tests PASS at 3547c2ad",
+    "tsc": "pnpm tsc --noEmit clean",
+    "full_suite": "345 files / 2950 tests rc=0 at 79a997a4",
+    "test_counts": "synced 345/2950 from the same log, --check clean",
+    "restore_scripts": "bash -n clean + python test_restore_drill.py 4/4 at merged tip",
+    "deletions_vs_origin_main": 0
+  },
+  "worktrees_reaped": false,
+  "worktree_reap_note": "branches merged FF/rebase; worktrees kept until CI terminal on final closeout sha, then reaped by worktree-hygiene cron"
+}
