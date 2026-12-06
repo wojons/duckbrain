@@ -1,0 +1,9 @@
+# DUCKBRAIN-001 judge live probe — 2026-12-06T08:18:03Z
+# daemon PID 3184570, started Sun Dec  6 01:41:03 2026 (PRE-DATE feature commit c0525cf9 03:10:58)
+# token: judge-prefix-db001 (minted via SOURCE cli: namespaces=['hermes'] + namespacePrefixes=['thread-'])
+401 bytes=41
+401 bytes=41
+
+## Judge re-run 2026-12-06T08:18:18Z
+PREFIX token (hermes+thread-): GET namespace=hermes => 401 'Unauthorized: Invalid API key' (daemon drops unknown-field entry)
+PREFIX token: GET namespace=thread-probe-judge => 401 (same)

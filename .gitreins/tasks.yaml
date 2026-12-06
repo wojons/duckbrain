@@ -4424,3 +4424,14 @@ tasks:
   status: complete
   created_at: '2026-12-06T05:18:30.094839+00:00'
   completed_at: '2026-12-06T07:03:54.919021+00:00'
+- id: DUCKBRAIN-001
+  title: Scoped namespace grants for hermes and thread-* namespaces
+  criteria:
+  - 'PROOF: fixture tests cover prefix-grant (thread-*) match and non-match through
+    the namespace grant check and pass in the worktree. PROOF: a token minted via
+    the duckbrain token CLI with namespace ''hermes'' plus a ''thread-'' prefix grant
+    receives HTTP 200 from GET /api/memories?namespace=hermes on the live :3000 daemon,
+    with the curl transcript saved as evidence, and 403 for an ungranted namespace.
+    FAILIF: pnpm test:run fails, or the live probe shows 403 for the granted namespace.'
+  status: in_progress
+  created_at: '2026-12-06T07:41:53.911725+00:00'
