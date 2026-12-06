@@ -4349,3 +4349,19 @@ tasks:
   status: complete
   created_at: '2026-12-06T00:43:33.981012+00:00'
   completed_at: '2026-12-06T01:43:02.883639+00:00'
+- id: S3-HISTORY-COVERAGE-001
+  title: 'Git-history mirror coverage: s3 status classification + history wire repair
+    verb + admin-path wiring'
+  criteria:
+  - 'PROOF: duckbrain s3 status classifies each mapped namespace''s git-history mirror
+    as absent, stale with the bundle age, or current, and s3 status --json exposes
+    the same per-namespace classification field. PROOF: s3 history wire <ns> creates
+    the s3daily remote idempotently, supports --all over unmapped namespaces, and
+    refuses to overwrite a different existing remote. PROOF: the HTTP/MCP admin namespace-creation
+    path wires the history remote or reports the gap in the creation response. FAILIF:
+    s3 status omits the history classification for a mapped namespace, or the wire
+    verb overwrites or destroys an existing remote, or vitest suites covering these
+    behaviors are missing or failing on the graded tree.'
+  status: complete
+  created_at: '2026-12-06T02:20:26.866952+00:00'
+  completed_at: '2026-12-06T03:12:29.251475+00:00'
