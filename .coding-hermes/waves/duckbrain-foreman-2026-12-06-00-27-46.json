@@ -1,0 +1,46 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-06-00-27-46",
+  "scheduler_tick_id": "duckbrain-foreman-2026-12-06-00-27-46",
+  "project": "duckbrain",
+  "block": "DOC",
+  "block_state_at_pick": "57/61 done per event 8981; resumed per RESUME-FIRST (event names next ready row)",
+  "base_sha": "52cea35e854129f979e9a39c6edba8344f2e37db",
+  "origin_main_at_pick": "52cea35e",
+  "wave_budget": 12,
+  "slots_computed": "max(1, min(6, 16 - ceil(9.88))) = 6",
+  "mode": "serial (1 implementation worker) + 1 foreman-direct verification leg",
+  "serial_reason": "Independence verified from rows + source: the 4 ready DOC rows collide on 2 file seams. S3-DR-HISTORY-001 edits src/s3/cli.ts (sync dispatch :1206) + src/s3/sync.ts (pull) + scripts/restore-proof.sh. S3-HISTORY-COVERAGE-001 edits src/s3/cli.ts (status verb + new history-wire verb) + freshness. S3-RESTORE-DRILL-001 edits scripts/restore-proof.sh + s3 status code + systemd timer. Each shares at least one seam with every other, so max mutually independent implementation set = 1. S3-READ-AMPLIFICATION-001 is file-silent (verification of landed 2cdc73aa arms) and runs foreman-direct in parallel.",
+  "rows": [
+    {
+      "id": "S3-DR-HISTORY-001",
+      "priority": "P1",
+      "track": "worker",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-DR-HISTORY-001",
+      "branch": "wt/S3-DR-HISTORY-001",
+      "brief": "/tmp/dbfm-1206-002746/brief-S3-DR-HISTORY-001.md",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "dispatch_channel": "hermes chat --query-file (dispatch plane probe OK 00:39Z: hermes -z answered OK; gateway /health 200 8.6ms)",
+      "status": "dispatched"
+    },
+    {
+      "id": "S3-READ-AMPLIFICATION-001",
+      "priority": "P1",
+      "track": "foreman-direct-verification",
+      "note": "Implementation 2cdc73aa verified ancestor of origin/main at pick. AC-1/AC-2 arms verified in-tree; production compaction arm is owner-gated per row AC — row stays open with residual named.",
+      "status": "foreman-verifying"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "S3-HISTORY-COVERAGE-001",
+      "seam": "src/s3/cli.ts verb dispatch + s3 status code shared with both other implementation rows"
+    },
+    {
+      "id": "S3-RESTORE-DRILL-001",
+      "seam": "scripts/restore-proof.sh shared with S3-DR-HISTORY-001; s3 status code shared with S3-HISTORY-COVERAGE-001; AC4 (two consecutive scheduled runs) is a multi-week arm"
+    }
+  ],
+  "gitreins": {"S3-DR-HISTORY-001": "task create + start before dispatch; standalone judge at merged tip; boardctl complete with evidence-run-id; task complete last"},
+  "dispatched_at": "2026-12-06T00:4xZ"
+}

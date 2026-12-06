@@ -4333,3 +4333,19 @@ tasks:
   status: complete
   created_at: '2026-12-05T21:54:28.120706+00:00'
   completed_at: '2026-12-06T00:10:10.317236+00:00'
+- id: S3-DR-HISTORY-001
+  title: DR restore discards namespace git history that is already in S3 - add s3
+    sync <ns> pull --with-history
+  criteria:
+  - 'FAILIF: a fixture namespace restored from a fake S3 remote whose current/git/<NS>
+    subtree carries refs does not end with restored HEAD equal to the remote tip after
+    s3 sync <NS> pull --with-history. FAILIF: s3 sync <NS> pull --with-history against
+    a remote with no current/git/<NS> prefix succeeds silently instead of failing
+    loudly naming the absent prefix. FAILIF: a plain s3 sync <NS> pull without the
+    flag does not print the count of discarded commits. PROOF: scripts/restore-proof.sh
+    has a history-assertion mode asserting restored commit count and HEAD sha equal
+    the source, and its --fault delete-history control makes the proof fail. PROOF:
+    npx vitest run src/s3/ exits 0 with the new pull-with-history fixture included.'
+  status: complete
+  created_at: '2026-12-06T00:43:33.981012+00:00'
+  completed_at: '2026-12-06T01:43:02.883639+00:00'
