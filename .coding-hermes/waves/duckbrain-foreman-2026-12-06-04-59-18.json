@@ -1,0 +1,41 @@
+{
+  "tick": "duckbrain-foreman-2026-12-06-04-59-18",
+  "wave_id": "duckbrain-foreman-2026-12-06-04-59-18",
+  "block_selection": "CROSS-BLOCK wave: DF-2026-42 (only ready row of its block, P1) + OPS-017 (only ready row of its block, P1). DOC block exhausted per prior tick duckbrain-foreman-2026-12-06-03-43-58 (no ready implementation rows; its next row S3-READ-AMPLIFICATION-001 is solo-mandatory and held). Resumed after the last tick's named next-steps: OPS-017 recovery and DF-2026-42 are the two top DRIVE lines from block_drive.py.",
+  "budget": 12,
+  "slots": 4,
+  "slots_calc": "max(1, min(6, 16 - ceil(11.80))) = 4 (loadavg 11.80/9.06/9.41, 16 cores)",
+  "mode": "wave (2 independent ready rows, parallel-by-seam)",
+  "base": "63c261f2",
+  "base_ref": "origin/main at tick start (parity 0/0, CI green 3/3)",
+  "workers": [
+    {
+      "row": "DF-2026-42",
+      "seam": "src/fabric/record-validation.ts, src/http/routes/fabric-records*.ts + new focused test file, docs/design/memory-fabric-protocol-mvp.md",
+      "worktree": "/home/kara/worktrees/duckbrain-DF-2026-42",
+      "branch": "wt/DF-2026-42",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-20261206-045918/brief-DF-2026-42.md",
+      "mode": "code worker"
+    },
+    {
+      "row": "OPS-017",
+      "seam": "live namespaces/scheduler git metadata ONLY (no source files; evidence under docs/evidence/ops017*/; backups under /home/kara/duckbrain-backups/)",
+      "worktree": null,
+      "cwd": "/home/kara/duckbrain",
+      "model": "morph-kimik31",
+      "provider": "morph",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-20261206-045918/brief-OPS-017.md",
+      "mode": "live-data recovery worker (writer-safe, phased, foreman deploys nothing)"
+    }
+  ],
+  "independence": "no depends_on edges between rows; disjoint seams (source code vs live namespace git metadata); deployment legs (daemon restart for DF-2026-42 AC4, s3 history live-arm) are foreman-executed POST-merge AFTER OPS-017 recovery is verified, to avoid colliding with the live writer",
+  "excluded": [
+    {"row": "S3-READ-AMPLIFICATION-001", "why": "owner-authorized compaction (PERF-DUCKBRAIN-002) but solo-mandatory per tick 2026-12-06-03-43-58; mutates live daemon-owned namespaces/ — seam-collides with OPS-017 live recovery in the same tick"},
+    {"row": "INT-CI-099", "why": "P2, src/tables/operations.ts seam, separate block, lower priority than the two P1 DRIVE rows"},
+    {"row": "RELEASE-2026-12-01-001", "why": "deployment row; the DF-2026-42 AC4 daemon restart lands through it/after it once this wave's merges are green"}
+  ],
+  "dispatch_attempts_cap": 3,
+  "dispatched_at": "2026-12-06T05:10:00Z"
+}
