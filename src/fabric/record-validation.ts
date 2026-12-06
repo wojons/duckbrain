@@ -63,6 +63,9 @@ export const FABRIC_KINDS = [
   "message",
   "config",
   "raw_note",
+  "lesson",
+  "completed",
+  "prd",
 ] as const;
 
 export type FabricKind = (typeof FABRIC_KINDS)[number];

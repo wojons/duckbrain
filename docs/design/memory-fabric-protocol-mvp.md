@@ -92,10 +92,10 @@ retention GC. Binding uniqueness on (chat_id, thread_id) is application-enforced
 uniqueness is single-PK only) — battery item (c) tests it.
 
 **`POST /api/fabric/v1/records:validate`** — **pre-flight verb only.** DuckBrain write paths
-are UNCHANGED in MVP: gating them would break every existing consumer (they funnel through
-rememberTool without kind/project fields; the real `kind` enum is
-person|event|concept|message|config|raw_note — the fabric's closed-enum kinds live in the
-validate verb and the plugin). Request: record + `{kind, project,
+remain independent of fabric envelope validation; the fabric write and pre-flight verbs share
+one closed `kind` enum: `person`, `event`, `concept`, `message`, `config`, `raw_note`,
+`lesson`, `completed`, `prd`. These kinds are also memory domains used for storage and recall.
+Request: record + `{kind, project,
 sources:[{uri, snapshot_hash}], actor:"plugin|deriver|jev"}` →
 `{valid:true, record_id, content_hash}` or `{valid:false, violations:[...]}`. Violation closed
 set: `KIND_NOT_IN_ENUM`, `PROJECT_MISSING`, `SIZE_OVER_CAP` (new machinery — no per-record cap

@@ -18,6 +18,9 @@ export const DomainEnum = z.enum([
   "message",
   "config",
   "raw_note",
+  "lesson",
+  "completed",
+  "prd",
 ]);
 
 export type Domain = z.infer<typeof DomainEnum>;

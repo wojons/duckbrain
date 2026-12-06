@@ -994,7 +994,7 @@ const memoryResponseSchema = {
     key: { type: "string", pattern: "^/" },
     domain: {
       type: "string",
-      enum: ["person", "event", "concept", "message", "config", "raw_note"],
+      enum: ["person", "event", "concept", "message", "config", "raw_note", "lesson", "completed", "prd"],
     },
     content: { type: "string" },
     attributes: { type: "object", additionalProperties: true },
@@ -1019,7 +1019,7 @@ const memoryRequestSchema = {
     key: { type: "string", pattern: "^/" },
     domain: {
       type: "string",
-      enum: ["person", "event", "concept", "message", "config", "raw_note"],
+      enum: ["person", "event", "concept", "message", "config", "raw_note", "lesson", "completed", "prd"],
     },
     content: { type: "string" },
     attributes: { type: "object", additionalProperties: true },
@@ -1057,7 +1057,7 @@ const memoryListParameters = [
     in: "query",
     schema: {
       type: "string",
-      enum: ["person", "event", "concept", "message", "config", "raw_note"],
+      enum: ["person", "event", "concept", "message", "config", "raw_note", "lesson", "completed", "prd"],
     },
   },
   { name: "author", in: "query", schema: { type: "string" } },
