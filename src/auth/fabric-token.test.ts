@@ -931,16 +931,18 @@ describe("DF-2026-29 negative controls: refused before minting", () => {
     const snapshot = readStoreFile(scratch);
     const entry = snapshot.apiKeys[0];
     expect(entry.tableGrants).toBeUndefined();
-    // Without tableGrants the WRITER role is enough (documented back-compat),
-    // but the entry is not a fabric-writer credential...
+    // The entry is not a fabric-writer credential...
     expect(() => parseFabricWriterTokenEntry(entry)).toThrow(
       /must grant rw on fabric_mounts, fabric_receipts, fabric_records, fabric_binding/,
     );
-    // ...and adding a grant map that omits them is refused at the gate.
+    // ...and since DF-2026-43 the ABSENT table map is no longer wildcard
+    // access to the fabric_* family: the namespace-scoped writer is refused
+    // at the gate instead of writing through on the role alone.
     const principal = await authenticate(snapshot, token);
     expect(
       authorizeTableAccess(principal, FABRIC_NS, FABRIC_MOUNTS_TABLE, "write"),
-    ).toEqual({ allowed: true });
+    ).toMatchObject({ allowed: false, reason: "table_grant" });
+    // A grant map that omits them is refused the same way.
     expect(
       authorizeTableAccess(
         { ...principal, tableGrants: { memories: "rw" } },

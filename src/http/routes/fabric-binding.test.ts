@@ -633,6 +633,74 @@ describe("DF-2026-37 — POST /binding writes through the registry, least-privil
 });
 
 // ---------------------------------------------------------------------------
+// 3b-bis. DF-2026-43 — an ABSENT table map is no longer wildcard access to
+//     fabric tables: a namespace-scoped token minted without --table-grant
+//     is refused the SAME 403 table_grant shape as a map that omits the
+//     table (least-privilege fail-closed, both shapes pinned).
+// ---------------------------------------------------------------------------
+
+describe("DF-2026-43 — a namespace-scoped token with NO table map is refused on fabric_binding", () => {
+  it("the absent-map mint is 403 FORBIDDEN reason table_grant naming fabric_binding", async () => {
+    const app = createAuthedApp(
+      writerPrincipal({ name: "no-table-map", tableGrants: undefined }),
+    );
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({
+        session_id: "agent-no-table-map",
+        chat_id: "c-no-table-map",
+        thread_id: "t-no-table-map",
+      }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+    expect(res.body.reason).toBe("table_grant");
+    expect(res.body.error).toContain("fabric_binding");
+    // Nothing persisted: the grant refusal happens before the registry runs.
+    const get = await httpRequest(createApp(), "GET", bindingUrl("agent-no-table-map"), {
+      headers: V1,
+    });
+    expect(get.status).toBe(404);
+  });
+
+  it("the map-present half of the pin: a map WITHOUT fabric_binding is the same refusal", async () => {
+    const app = createAuthedApp(
+      writerPrincipal({
+        name: "map-without-binding",
+        tableGrants: {
+          fabric_mounts: "rw",
+          fabric_receipts: "rw",
+          fabric_records: "rw",
+        },
+      }),
+    );
+    const res = await httpRequest(app, "POST", FABRIC_BINDING_ROUTE_PATH, {
+      headers: V1,
+      body: validBindingBody({ session_id: "agent-map-no-binding" }),
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+    expect(res.body.reason).toBe("table_grant");
+    expect(res.body.error).toContain("fabric_binding");
+  });
+
+  it("the read direction is fail-closed too: GET /binding with no table map is 403 table_grant", async () => {
+    const app = createAuthedApp(
+      writerPrincipal({ name: "no-table-map-reader", tableGrants: undefined }),
+    );
+    const res = await httpRequest(app, "GET", bindingUrl("agent-no-table-map-read"), {
+      headers: V1,
+    });
+    // The grant middleware runs before the handler, so this 403 answers even
+    // though the session is unbound (a 404 would mean the gate passed).
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("FORBIDDEN");
+    expect(res.body.reason).toBe("table_grant");
+    expect(res.body.error).toContain("fabric_binding");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 3c. DF-2026-38 — fail-closed identity: no explicit project+grade, no write
 // ---------------------------------------------------------------------------
 

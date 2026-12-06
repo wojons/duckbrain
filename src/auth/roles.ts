@@ -98,6 +98,27 @@ function namespaceGranted(
   );
 }
 
+/**
+ * DF-2026-43 — the fabric table family prefix. Every `fabric_*` table is a
+ * least-privilege surface whose credential contract REQUIRES an explicit
+ * entry in the principal's table map (the fabric-writer preset carries `rw`
+ * on the whole family), so a missing map must never stand in for wildcard
+ * access to it.
+ */
+const FABRIC_TABLE_PREFIX = "fabric_";
+
+/**
+ * DUCKBRAIN-001 scoping shape: a principal carrying either namespace field
+ * opted into being a scoped credential. Entries with NEITHER stay
+ * unrestricted and keep their exact pre-existing behavior.
+ */
+function isNamespaceScopedPrincipal(principal: GrantPrincipal): boolean {
+  return (
+    principal.namespaces !== undefined ||
+    principal.namespacePrefixes !== undefined
+  );
+}
+
 function namespaceDecision(
   principal: GrantPrincipal | undefined,
   namespace: string,
@@ -213,6 +234,21 @@ export function authorizeTableAccess(
         message: `Forbidden: principal '${principal.name}' has no ${operation} grant for table '${table}'`,
       };
     }
+  } else if (
+    table.startsWith(FABRIC_TABLE_PREFIX) &&
+    isNamespaceScopedPrincipal(principal)
+  ) {
+    // DF-2026-43: a namespace-scoped token minted WITHOUT a table map must
+    // not inherit the role's tables.* grant as a blanket table grant on the
+    // fabric_* family. The branch above already refuses a map that omits the
+    // table; this mirror fails the missing-map mint the same closed way,
+    // while non-fabric tables and legacy unrestricted entries keep their
+    // documented behavior.
+    return {
+      allowed: false,
+      reason: "table_grant",
+      message: `Forbidden: principal '${principal.name}' has no ${operation} grant for table '${table}'`,
+    };
   }
   return { allowed: true };
 }
