@@ -437,6 +437,20 @@ export const CAPABILITIES: readonly Capability[] = [
     mcp: ["s3_status"],
   },
   {
+    id: "s3.history",
+    // S3-HISTORY-COVERAGE-001: per-namespace git-history mirror repair. The
+    // verb mutates the HOST namespace repos' git config (adds the s3daily
+    // remote idempotently, refuses a different existing remote), so it stays
+    // a host CLI decision — s3_status carries the coverage report (AC1/AC2)
+    // and namespace creation reports the gap (AC4) on both HTTP and MCP.
+    summary: "Wire missing per-namespace git-history remotes (repair, idempotent)",
+    cli: { verb: "s3", sub: "history", dispatcher: S3_DISPATCHER },
+    na: {
+      http: "host-local repair of namespace repos' git remotes: granting it over HTTP would let any namespace writer rewrite its own repo's remote config; coverage is reported read-only via GET /api/ops/s3/status",
+      mcp: "same host-local repair shape as s3 config/clear-adjacent verbs; the coverage report is already reachable over MCP as s3_status",
+    },
+  },
+  {
     id: "s3.sync",
     // SURFACE-S3-001: sync is reachable over HTTP now — same engine, same
     // lock (a concurrent trigger is 409, not a queue), deadline-bounded.

@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**77 capabilities** cover 73 HTTP routes, 34 MCP tools and 32 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**78 capabilities** cover 73 HTTP routes, 34 MCP tools and 32 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -103,6 +103,7 @@ test also fails when the committed block is stale.
 | Capability | CLI | HTTP | MCP |
 | --- | --- | --- | --- |
 | `s3.status` — Object-store sync status (last push, object count, drift) | `s3 status` | `GET /api/ops/s3/status`, `GET /api/ns/:ns/s3` | `s3_status` |
+| `s3.history` — Wire missing per-namespace git-history remotes (repair, idempotent) | `s3 history` | n/a — host-local repair of namespace repos' git remotes: granting it over HTTP would let any namespace writer rewrite its own repo's remote config; coverage is reported read-only via GET /api/ops/s3/status | n/a — same host-local repair shape as s3 config/clear-adjacent verbs; the coverage report is already reachable over MCP as s3_status |
 | `s3.sync` — Trigger an S3 push/pull for a namespace | `s3 sync` | `POST /api/ns/:ns/s3/sync` | `s3_sync` |
 | `s3.query` — SQL over the object store's manifest/segments | `s3 query` | **pending** | n/a — arbitrary bucket-side SQL: its scan cost and the daemon credential scope cannot be bounded by a namespace grant, so it stays a host CLI decision (docs/api/ops-surface-decisions.md); s3_status answers the operational question without the SQL surface |
 | `s3.config` — Show the resolved S3 configuration | `s3 config` | **pending** | n/a — host-local configuration view: the same resolved store (endpoint/bucket/prefix/path style) is already carried by s3_status, so an MCP tool would duplicate one host-shaped view |
