@@ -56,6 +56,19 @@ class RestoreDrillTest(unittest.TestCase):
         self.assertIn('Last result: FAIL', status.stdout)
         self.assertIn('FAIL streak: 1', status.stdout)
 
+    def test_explicit_engine_failure_is_attributed(self):
+        (self.root / 'scripts' / 'restore-proof.sh').write_text(
+            '#!/usr/bin/env bash\necho "[S3] pull small: downloaded=2 failed=1 in 1594ms"\nexit 1\n'
+        )
+        result = self.run_drill('--namespaces', 'small other', '--fault', 'corrupt-one')
+        self.assertEqual(result.returncode, 1)
+        entries = self.load()[0]['per_namespace']
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]['ns'], 'small')
+        self.assertEqual(entries[0]['verdict'], 'FAIL')
+        self.assertEqual(entries[0]['rto_seconds'], 1.594)
+        self.assertIn('failed=1', entries[0]['error'])
+
     def test_retention_and_dry_run(self):
         dry = self.run_drill('--dry-run', '--namespaces', 'small')
         self.assertEqual(dry.returncode, 0)

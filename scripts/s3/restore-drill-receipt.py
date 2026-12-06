@@ -4,9 +4,9 @@
 Schedule example (replace path and namespace):
 0 3 * * 0 cd /path/to/duckbrain && AWS_PROFILE=duckbrain scripts/s3/restore-drill.sh --namespaces "<small-ns>" --with-history
 
-Per-namespace PASS derives from the proof's aggregate PASS. On failure the proof
-cannot reliably attribute the failure to individual namespaces, so the array is
-empty; null RTO means the engine did not report a duration.
+Per-namespace PASS derives from the proof's aggregate PASS. On failure only
+explicit engine-reported namespace failures are included. Null RTO means the
+engine did not report a duration.
 """
 import json
 import os
@@ -28,10 +28,14 @@ def write(directory, retention, rc, history, fault, namespaces, logfile):
     output = Path(logfile).read_text(encoding='utf-8', errors='replace')
     ns_list = namespaces.split()
     per_namespace = []
-    if int(rc) == 0:
-        for ns in ns_list:
-            matches = re.findall(r'\[S3\] pull ' + re.escape(ns) + r': [^\n]*? in (\d+)ms\s*$', output, re.MULTILINE)
-            per_namespace.append({'ns': ns, 'verdict': 'PASS', 'rto_seconds': int(matches[-1]) / 1000 if matches else None})
+    for ns in ns_list:
+        matches = re.findall(r'^\[S3\] pull ' + re.escape(ns) + r': ([^\n]*?) in (\d+)ms\s*$', output, re.MULTILINE)
+        rto = int(matches[-1][1]) / 1000 if matches else None
+        if int(rc) == 0:
+            per_namespace.append({'ns': ns, 'verdict': 'PASS', 'rto_seconds': rto})
+        elif matches and re.search(r'\bfailed=[1-9][0-9]*\b', matches[-1][0]):
+            per_namespace.append({'ns': ns, 'verdict': 'FAIL', 'rto_seconds': rto,
+                                  'error': 'Engine reported ' + matches[-1][0]})
     receipt = {
         'schema_version': 1,
         'drill_id': drill_id,
@@ -39,7 +43,7 @@ def write(directory, retention, rc, history, fault, namespaces, logfile):
         'namespaces': ns_list,
         'mode': {'with_history': history == '1', 'fault': fault or None},
         'per_namespace': per_namespace,
-        'per_namespace_scope': 'aggregate proof PASS' if int(rc) == 0 else 'not attributable from proof output',
+        'per_namespace_scope': 'aggregate proof PASS' if int(rc) == 0 else 'explicit engine failures only; others not attributable',
         'overall': 'PASS' if int(rc) == 0 else 'FAIL',
         'restore_proof_exit_code': int(rc),
         'output_tail': '\n'.join(output.splitlines()[-30:])[-12000:],

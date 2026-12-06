@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "drill_id": "20261206T035355676738Z",
+  "timestamp_utc": "2026-12-06T03:53:55.676738Z",
+  "namespaces": [
+    "kara-hermes"
+  ],
+  "mode": {
+    "with_history": false,
+    "fault": "corrupt-one"
+  },
+  "per_namespace": [
+    {
+      "ns": "kara-hermes",
+      "verdict": "FAIL",
+      "rto_seconds": 1.482,
+      "error": "Engine reported downloaded=2 skipped=0 verified=2 unverified=0 failed=1"
+    }
+  ],
+  "per_namespace_scope": "explicit engine failures only; others not attributable",
+  "overall": "FAIL",
+  "restore_proof_exit_code": 1,
+  "output_tail": "[restore-proof] === 6/8 prove equivalence — namespace list, file count, per-file sha256 ===\n[restore-proof] namespace list: PASS (kara-hermes )\n[restore-proof] file count MISMATCH: baseline=3 restored=2\n[restore-proof] per-file sha256 MISMATCH — the restore is NOT byte-identical:\n-5a16e4fe06198ee4c85ee596c027c492153de9781a9305c25f670d1b34bb2857  ./kara-hermes/raw_note/2026-11/current.jsonl\n[restore-proof] divergent manifest lines: baseline-only=1 restored-only=0\n[restore-proof] (engine state — namespaces/.s3state manifest, *.db/*.parquet caches — is not part of the comparison; walkLocal() never syncs it)\n\n[restore-proof] === 7/8 read a known key through a scratch daemon on port 28785 ===\n[restore-proof] health: HTTP 503 {\"status\":\"degraded\",\"uptime\":1.022620133,\"timestamp\":\"2026-12-06T03:53:51.079Z\",\"embedding\":{\"provider\":\"\",\"model\":\"text-embedding-qwen3-embedding-0.6b\",\"healthy\":false,\"providers\":[{\"id\":\"openai\",\"healthy\":false,\"note\"\n[restore-proof] daemon namespace census: kara-hermes\n[restore-proof] daemon namespace list == restored namespaces: PASS\n[restore-proof] could not pick a known key from kara-hermes (list response: {\"items\":[],\"total\":0,\"offset\":0,\"limit\":5,\"hasMore\":false,\"nextOffset\":null,\"count\":0,\"memories\":[]})\n\n[restore-proof] === 8/8 RTO — measured, plus a LABELLED projection for namespaces too large for one run ===\nnamespace                   files        bytes   push_s    pull_s files_per_s\nkara-hermes                     3         1795        2       1.5        2.02\n[restore-proof] MEASURED restore: 3 files, 1795 bytes, 1 namespace(s); wall clock 3s (push 2s); 3 failing criterion(a)\n[restore-proof] MEASURED RTO (largest namespace exercised): kara-hermes — 1795 bytes / 3 files restored in 1.5s\n[restore-proof] Largest production namespaces under /home/kara/duckbrain/namespaces (syncable files only):\n  PROJECTION (not measured): scheduler                  259532 files   2968782576 bytes -> ~128208s (~35.6h) at the measured sequential rate\n  PROJECTION (not measured): pokemon-global              49685 files     97501051 bytes -> ~24544s (~6.8h) at the measured sequential rate\n  PROJECTION (not measured): fleet-quality               29091 files    242987767 bytes -> ~14370s (~4.0h) at the measured sequential rate\n[restore-proof] projection = files x 0.4940s per object (rate measured on the largest namespace above, at S3_SYNC_CONCURRENCY=8); per-object latency dominates, so the rate is a function of the pool width\n\n[restore-proof] === result ===\n[restore-proof] NEGATIVE CONTROL RESULT: PASS — fault 'corrupt-one' was caught AT THE ENGINE (exit 1, key named, no unproven bytes written).\n[restore-proof] Exit 1 is the EXPECTED outcome of a --fault run: the restore is incomplete BY DESIGN, and a proof whose control still passed would be worthless.\n[restore-proof] The criteria counted above (3) describe the resulting gap; the control's job was to make the engine report it, which it did.\n[restore-proof] cleanup: {\"bucket\":\"duckbrain\",\"prefix\":\"restore-proof/20261206T035340Z/\",\"deleted\":4,\"remaining\":0}"
+}

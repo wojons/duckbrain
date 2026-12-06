@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "drill_id": "20261206T035231334277Z",
+  "timestamp_utc": "2026-12-06T03:52:31.334277Z",
+  "namespaces": [
+    "kara-hermes"
+  ],
+  "mode": {
+    "with_history": true,
+    "fault": null
+  },
+  "per_namespace": [
+    {
+      "ns": "kara-hermes",
+      "verdict": "PASS",
+      "rto_seconds": 2.425
+    }
+  ],
+  "per_namespace_scope": "aggregate proof PASS",
+  "overall": "PASS",
+  "restore_proof_exit_code": 0,
+  "output_tail": "[restore-proof] file count: PASS (3 files)\n[restore-proof] per-file sha256 (ALL 3 files): PASS — no differences\n[restore-proof] (engine state — namespaces/.s3state manifest, *.db/*.parquet caches — is not part of the comparison; walkLocal() never syncs it)\n\n[restore-proof] === 6b/8 prove history — restored HEAD sha + commit count equal the source ===\n[restore-proof] HEAD sha   [kara-hermes]: PASS (cd8578186ec4687a7bd5f74cbfcc26f5f6936475)\n[restore-proof] commit count [kara-hermes]: PASS (1)\n\n[restore-proof] === 7/8 read a known key through a scratch daemon on port 28849 ===\n[restore-proof] health: HTTP 503 {\"status\":\"degraded\",\"uptime\":1.018233989,\"timestamp\":\"2026-12-06T03:52:24.443Z\",\"embedding\":{\"provider\":\"\",\"model\":\"text-embedding-qwen3-embedding-0.6b\",\"healthy\":false,\"providers\":[{\"id\":\"openai\",\"healthy\":false,\"note\"\n[restore-proof] daemon namespace census: kara-hermes\n[restore-proof] daemon namespace list == restored namespaces: PASS\n[restore-proof] known-key read: GET /api/memories/key/hardware/map1602-hmb-re-feasibility?namespace=kara-hermes -> HTTP 200\n[restore-proof] known-key read: PASS (1350 bytes served from the restored tree)\n\n[restore-proof] === 8/8 RTO — measured, plus a LABELLED projection for namespaces too large for one run ===\nnamespace                   files        bytes   push_s    pull_s files_per_s\nkara-hermes                    32        33498        3       2.4       13.20\n[restore-proof] MEASURED restore: 3 files, 33498 bytes, 1 namespace(s); wall clock 5s (push 3s); 0 failing criterion(a)\n[restore-proof] MEASURED RTO (largest namespace exercised): kara-hermes — 33498 bytes / 32 files restored in 2.4s\n[restore-proof] Largest production namespaces under /home/kara/duckbrain/namespaces (syncable files only):\n  PROJECTION (not measured): scheduler                  259532 files   2968782576 bytes -> ~19672s (~5.5h) at the measured sequential rate\n  PROJECTION (not measured): pokemon-global              49685 files     97501051 bytes -> ~3766s (~1.0h) at the measured sequential rate\n  PROJECTION (not measured): fleet-quality               29091 files    242987767 bytes -> ~2205s (~0.6h) at the measured sequential rate\n[restore-proof] projection = files x 0.0758s per object (rate measured on the largest namespace above, at S3_SYNC_CONCURRENCY=8); per-object latency dominates, so the rate is a function of the pool width\n\n[restore-proof] === result ===\n[restore-proof] PASS — restore is byte-identical for 3 files across 1 namespace(s), and a scratch daemon read a known key out of the restored tree.\n[restore-proof] cleanup: {\"bucket\":\"duckbrain\",\"prefix\":\"restore-proof/20261206T035211Z/\",\"deleted\":4,\"remaining\":0}\n[restore-proof] cleanup(history): {\"bucket\":\"duckbrain\",\"prefix\":\"restore-proof/20261206T035211Z-git/\",\"deleted\":1,\"remaining\":0}"
+}
