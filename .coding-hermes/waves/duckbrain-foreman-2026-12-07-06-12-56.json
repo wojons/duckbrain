@@ -1,0 +1,28 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-07-06-12-56",
+  "block": "DDL-EVOLVE-003 (resume block from tick 2026-12-07-04-45-20: block 2/3 done, DDL-EVOLVE-001+002 closed, 003 is last ready row)",
+  "selected_via": "RESUME-FIRST: last tick's board event/commit d558664c names 'next DDL-EVOLVE-003'; row still pending/ready; block Drive rank #3, 66% complete",
+  "wave_shape": "serial",
+  "serial_reason": "slots=1 (nproc=16, loadavg1=32.53 -> 16-33 < 1 -> max(1,..)=1); box heavily loaded",
+  "wave_budget": 12,
+  "admitted_slots": 1,
+  "base_sha": "d558664c",
+  "rows": [
+    {
+      "id": "DDL-EVOLVE-003",
+      "priority": "P2",
+      "status_at_pick": "pending",
+      "worktree": "/home/kara/worktrees/duckbrain-DDL-EVOLVE-003",
+      "branch": "wt/DDL-EVOLVE-003",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "brief": "/tmp/brief-DDL-EVOLVE-003-df20261207-0612.md",
+      "seam": "src/serialization/schemaJson.ts formatSchemaDocument (canonical render omits policy) + src/tables/declare.ts:379 merge decision; fixture beside src/http/routes/tables-evolve-ddlevolve001.test.ts",
+      "excluded_rows_same_seam": []
+    }
+  ],
+  "skipped_rows": [
+    {"id": "S3-READ-AMPLIFICATION-001", "reason": "block rank #1 but deferred=true, owner-authorization conflict (BREW vs AC owner-gate) unresolved per ticks 02-30-57/04-45-20"},
+    {"id": "DB-5 / DUCKBRAIN-001 / DISPATCH-GATEWAY-001", "reason": "owner-gated / live-credential / gateway-plane rows, not dispatchable this tick"}
+  ]
+}

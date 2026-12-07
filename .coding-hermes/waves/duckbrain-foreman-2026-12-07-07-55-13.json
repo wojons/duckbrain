@@ -1,0 +1,35 @@
+{
+  "tick": "duckbrain-foreman-2026-12-07-07-55-13",
+  "block": "README-19-R4 (P2, 86% done, 4 ready rows)",
+  "wave_mode": "serial (slots=1: loadavg 26.12/16c at tick start; WAVE_BUDGET=12 was ceiling, slots ruled)",
+  "selection": {
+    "ranked_blocks_skipped": [
+      {"block": "S3-HISTORY-PUSH-STALL-001", "reason": "only row S3-READ-AMPLIFICATION-001 in_progress: owner-conflict (BREW vs row AC, unresolved per tick 02-30-57 ruling) AND production compaction needs a solo quiet box; box loaded 26/16"},
+      {"block": "DB-009", "reason": "DB-5 deferred on live-adoption arm until owner-authorized :3000 restart (review 2026-12-21)"},
+      {"block": "DUCKBRAIN-001", "reason": "worker_status=deferred, review 2026-12-13"},
+      {"block": "DISPATCH-GATEWAY-001", "reason": "routes to gateway ops, not this repo"},
+      {"block": "JUDGE-DUCKBRAIN-002", "reason": "JUDGE-DUCKBRAIN-001 owner-funding (402); judge-lane state changed since filing, both rows stale-premise candidates but lower rank than README-19-R4 P2"},
+      {"block": "DF-CENTRAL-BOARD-001", "reason": "cross-project single-writer board service architecture, not one-tick work"}
+    ],
+    "chosen": "README-19-R4: highest-priority eligible block (P2 top row, 86% done - finishing removes a standing claim)"
+  },
+  "rows": [
+    {
+      "id": "README-19",
+      "priority": "P2",
+      "path": "foreman-direct (premise stale at tip: isolated repro 2026-12-07 GET ?contains=hello -> 200 + snippet, daemon ALIVE, health 200 post-trigger at tip 4c329cdd; RETR-001/008 coverage is mock-based so the row's demanded native-abort regression test is still missing)",
+      "worktree": "main tree (one-file test addition)",
+      "branch": "main"
+    },
+    {
+      "id": "README-20",
+      "priority": "P4",
+      "path": "worker",
+      "worktree": "/home/kara/worktrees/duckbrain-README-20",
+      "branch": "wt/README-20",
+      "brief": "/tmp/brief-README-20-df20261207-0755.md"
+    }
+  ],
+  "model": "z-ai/glm-5.3-flashx @ commandcode (AUTHORITATIVE worker seat)",
+  "rows_left_after": ["README-22 (P5 docs)"]
+}
