@@ -29,7 +29,7 @@ test also fails when the committed block is stale.
      Do not edit by hand: `pnpm docs:surface` rewrites this block, and
      src/surface/parity.test.ts fails when it is stale. -->
 
-**79 capabilities** cover 73 HTTP routes, 34 MCP tools and 32 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
+**81 capabilities** cover 73 HTTP routes, 34 MCP tools and 32 CLI verbs. `pending` means the surface does not implement it yet; `n/a` carries the reason it never will.
 
 ### Memory records
 
@@ -90,6 +90,8 @@ test also fails when the committed block is stale.
 | `table.declare` — Declare a table (`tables declare`: schema + adoption of matching files) | `tables declare` | `POST /api/ns/:ns/tables/:table/declare` | `tables_declare` |
 | `table.alter` — Evolve a declared table (addColumn / retypeColumn; force-rescript refused) | `tables alter` | `POST /api/ns/:ns/tables/:table/alter` | `tables_alter` |
 | `table.audit-keys` — Audit declared table primary keys | `tables audit-keys` | n/a — Host-local diagnostic | n/a — Host-local diagnostic |
+| `table.census` — Census declared-schema adoption across namespaces (read-only) | `tables census` | n/a — Host-local diagnostic | n/a — Host-local diagnostic |
+| `table.adopt` — Adopt a namespace onto schema.json from legacy table.json declarations | `tables adopt` | n/a — Host-local file-level adoption | n/a — Host-local file-level adoption |
 | `table.transaction` — Atomic multi-statement transaction envelope | n/a — Transaction envelopes are exposed through the HTTP API, not the host CLI. | `POST /api/ns/:ns/tables/_transaction` | **pending** |
 
 ### Query

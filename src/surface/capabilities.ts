@@ -407,6 +407,26 @@ export const CAPABILITIES: readonly Capability[] = [
     na: { http: "Host-local diagnostic", mcp: "Host-local diagnostic" },
   },
   {
+    // DB-5: declared-schema adoption visibility — read-only census over a
+    // namespaces root (per-ns schema.json vs legacy *.table.json counts,
+    // write volume, top write-volume namespaces). Host CLI only: it reads
+    // namespace FILES, which live on the daemon host.
+    id: "table.census",
+    summary: "Census declared-schema adoption across namespaces (read-only)",
+    cli: { verb: "tables", sub: "census", dispatcher: TABLES_DISPATCHER },
+    na: { http: "Host-local diagnostic", mcp: "Host-local diagnostic" },
+  },
+  {
+    // DB-5: adopt a namespace's legacy *.table.json declarations onto
+    // schema.json (legacy files renamed to *.adopted, never deleted;
+    // idempotent; --dry-run plans without writing). Host CLI only: it
+    // mutates namespace FILES, which live on the daemon host.
+    id: "table.adopt",
+    summary: "Adopt a namespace onto schema.json from legacy table.json declarations",
+    cli: { verb: "tables", sub: "adopt", dispatcher: TABLES_DISPATCHER },
+    na: { http: "Host-local file-level adoption", mcp: "Host-local file-level adoption" },
+  },
+  {
     id: "table.transaction",
     summary: "Atomic multi-statement transaction envelope",
     na: { cli: "Transaction envelopes are exposed through the HTTP API, not the host CLI." },
