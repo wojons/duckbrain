@@ -1877,3 +1877,5 @@
 {"id":9045,"timestamp":"2026-12-07T10:55:01Z","event_type":"task_updated","task_id":"README-22","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
 {"id":9046,"timestamp":"2026-12-07T10:55:01Z","event_type":"task_updated","task_id":"DOGFOOD-037","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
 {"id":9047,"timestamp":"2026-12-07T11:16:46Z","event_type":"task_completed","task_id":"README-22","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"fb860cad\"}"}
+{"id":9048,"timestamp":"2026-12-07T16:17:18Z","event_type":"task_completed","task_id":"DOGFOOD-037","actor":"foreman","tick_number":null,"detail":"{\"status\":\"complete\",\"evidence_run_id\":\"df3e2ad3\"}"}
+{"id":9049,"timestamp":"2026-12-07T16:30:38Z","event_type":"task_updated","task_id":"DOGFOOD-037","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}"}
