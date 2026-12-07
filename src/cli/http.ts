@@ -26,6 +26,7 @@ import {
   stopServer,
   registerTools,
   installProfilesListInterception,
+  installInvalidArgsErrorContract,
 } from "../mcp/server.js";
 import {
   authMiddleware,
@@ -1223,6 +1224,9 @@ export function createHttpServer(options: HttpServerOptions = {}): Express {
   if (!mcpToolsRegistered) {
     registerTools();
     installProfilesListInterception();
+    // DOGFOOD-037: invalid-args tool calls carry a machine-readable error
+    // (parseable INVALID_ARGUMENTS JSON, not 'MCP error -32602' prose).
+    installInvalidArgsErrorContract();
     mcpToolsRegistered = true;
   }
   const mcpMutex = new Mutex();

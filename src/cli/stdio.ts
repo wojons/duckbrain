@@ -16,6 +16,7 @@ import {
   stopServer,
   registerTools,
   installProfilesListInterception,
+  installInvalidArgsErrorContract,
 } from "../mcp/server.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
@@ -37,6 +38,9 @@ export async function startStdioMode(): Promise<void> {
     // active on the stdio surface too (select_profiles shapes THIS
     // session's discovery).
     installProfilesListInterception();
+    // DOGFOOD-037: invalid-args tool calls carry a machine-readable error
+    // (parseable INVALID_ARGUMENTS JSON, not 'MCP error -32602' prose).
+    installInvalidArgsErrorContract();
 
     // Create stdio transport for MCP protocol
     const transport = new StdioServerTransport();

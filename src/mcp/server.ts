@@ -459,6 +459,119 @@ function registerCustomToolsOnServer(manager: CustomRuntimeManager): void {
  * a profile can never make an unauthorized call succeed.
  */
 let profilesListInterceptionInstalled = false;
+
+/**
+ * DOGFOOD-037: machine-readable invalid-arguments contract for tools/call.
+ *
+ * The MCP SDK (1.32.2) validates arguments against the registered zod schema
+ * before the handler runs and, on failure, converts its McpError(-32602) into
+ * `{ content: [{type:"text", text: "MCP error -32602: ..."}], isError: true }`
+ * — a success-shaped RESULT whose text is protocol-error prose. A machine
+ * client JSON.parse()ing the content gets a SyntaxError and cannot classify
+ * the failure. This interception (same seam as the profiles tools/list
+ * filter) validates the arguments against the tool's own registered schema
+ * first; on rejection it returns an isError result whose content text is a
+ * parseable JSON object with a stable code:
+ *
+ *   { "error": "invalid_arguments", "code": "INVALID_ARGUMENTS",
+ *     "tool": "<name>", "issues": [{ "path": "...", "message": "..." }] }
+ *
+ * Anything that parses clean (and every tool without a schema, or an unknown
+ * tool name) delegates to the SDK's unchanged handler — valid calls keep the
+ * exact legacy behavior. Installed AFTER registerTools(), like the profiles
+ * filter; idempotent.
+ */
+export const INVALID_ARGUMENTS_CODE = "INVALID_ARGUMENTS";
+
+let invalidArgsInterceptionInstalled = false;
+export function installInvalidArgsErrorContract(): void {
+  if (invalidArgsInterceptionInstalled) return;
+  const protocol = (server as unknown as { server: ProtocolLike }).server;
+  const existing = protocol._requestHandlers.get("tools/call");
+  if (!existing) {
+    throw new Error(
+      "installInvalidArgsErrorContract: no tools/call handler found — call registerTools() first",
+    );
+  }
+  type RegisteredToolLike = {
+    inputSchema?: unknown;
+    enabled?: boolean;
+  };
+  // `_registeredTools` lives on the McpServer instance itself (the inner
+  // Protocol only carries `_requestHandlers` — that is why the tools/call
+  // handler lookup above goes through `.server` and this map does not).
+  const registeredTools = (
+    server as unknown as { _registeredTools: Record<string, RegisteredToolLike> }
+  )._registeredTools;
+
+  protocol._requestHandlers.set("tools/call", async (request: unknown) => {
+    const req = request as {
+      params?: { name?: string; arguments?: Record<string, unknown> };
+    };
+    const toolName = req.params?.name;
+    const tool = toolName !== undefined ? registeredTools[toolName] : undefined;
+    const schema = tool?.inputSchema;
+    const parseable =
+      tool?.enabled !== false &&
+      !!schema &&
+      typeof (schema as { safeParse?: unknown }).safeParse === "function";
+    if (parseable) {
+      // Same zod schema the SDK validates with — same result, but we get to
+      // shape the failure instead of letting the SDK stringify its McpError.
+      // Prefer safeParseAsync (what the SDK itself uses: some schemas carry
+      // async refinements a sync parse would throw on); if our validation
+      // itself throws, fall through to the SDK handler so behavior stays
+      // exactly what it was before this interception existed.
+      try {
+        const zodSchema = schema as {
+          safeParseAsync?: (v: unknown) => Promise<unknown>;
+          safeParse: (v: unknown) => unknown;
+        };
+        const parse = zodSchema.safeParseAsync
+          ? zodSchema.safeParseAsync.bind(zodSchema)
+          : zodSchema.safeParse.bind(zodSchema);
+        const parsed = (await parse(req.params?.arguments ?? {})) as
+          | { success: true; data: unknown }
+          | {
+              success: false;
+              error: {
+                issues: Array<{ path?: PropertyKey[]; message?: string }>;
+              };
+            };
+        if (!parsed.success) {
+          const payload = {
+            error: "invalid_arguments",
+            code: INVALID_ARGUMENTS_CODE,
+            tool: toolName,
+            issues: parsed.error.issues.map((issue) => ({
+              path: Array.isArray(issue.path)
+                ? issue.path.map(String).join(".")
+                : "",
+              ...(typeof issue.message === "string"
+                ? { message: issue.message }
+                : {}),
+            })),
+          };
+          return {
+            content: [
+              {
+                type: "text" as const,
+                text: safeJsonStringify(payload, 2),
+              },
+            ],
+            isError: true as const,
+          };
+        }
+      } catch {
+        // Our validation path misbehaved (e.g. an unusual schema shape):
+        // delegate unchanged instead of making things worse.
+      }
+    }
+    return existing(request, undefined as never);
+  });
+  invalidArgsInterceptionInstalled = true;
+}
+
 export function installProfilesListInterception(): void {
   if (profilesListInterceptionInstalled) return;
   const protocol = (server as unknown as { server: ProtocolLike }).server;
@@ -497,6 +610,8 @@ export async function startServer(): Promise<void> {
   // Register all tools
   registerTools();
   installProfilesListInterception();
+  // DOGFOOD-037: invalid-args tool calls carry a machine-readable error.
+  installInvalidArgsErrorContract();
 
   // Log debug info to stderr
   console.error("DuckBrain MCP server starting...");
