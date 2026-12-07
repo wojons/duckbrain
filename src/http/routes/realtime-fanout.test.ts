@@ -20,6 +20,7 @@ import {
   memoryInput,
   type RecordingSink,
   type RealtimeFixture,
+  waitFor,
 } from "../realtime/fixtures";
 
 const fixtures: RealtimeFixture[] = [];
@@ -202,18 +203,25 @@ describe("DB-SUPA-5 bounded fan-out", () => {
     // The documented default interval is 15 seconds.
     expect(getConfig(".").realtime.heartbeatMs).toBe(15_000);
 
+    // Heartbeats are timer-driven: assertions synchronize on the heartbeat
+    // frames actually arriving at the sink (bounded wait on state) instead of
+    // a wall-clock sleep, which starves under a loaded parallel run and
+    // observes fewer ticks than the interval nominally allows.
+    const heartbeats = (sink: RecordingSink) =>
+      sink.sse().filter((frame) => frame.comment !== null);
+
     const live = createRecordingSink();
     const liveSub = await subscribe(hub, ns, live);
-    await delay(120);
+    await waitFor(
+      () => heartbeats(live).length >= 2,
+      5_000,
+      "two heartbeat comment frames",
+    );
 
-    const comments = live
-      .sse()
-      .filter((frame) => frame.comment !== null)
-      .map((frame) => frame.comment);
-    expect(comments.length).toBeGreaterThanOrEqual(2);
+    const comments = heartbeats(live).map((frame) => frame.comment);
     for (const comment of comments) expect(comment).toBe("heartbeat");
     // A heartbeat is a comment frame: no event, no data, no SSE id.
-    for (const frame of live.sse().filter((f) => f.comment !== null)) {
+    for (const frame of heartbeats(live)) {
       expect(frame.event).toBeNull();
       expect(frame.data).toBeNull();
       expect(frame.id).toBeNull();
@@ -225,11 +233,18 @@ describe("DB-SUPA-5 bounded fan-out", () => {
     const stalled = createRecordingSink(true);
     const stalledSub = await subscribe(hub, ns, stalled);
     const stalledBefore = stalled.frames.length;
-    await delay(150);
+    // The negative is meaningful, not vacuous: wait for a real heartbeat tick
+    // on the live subscriber after `stalled` joined (both intervals are
+    // serviced by the same timer phase), then assert the stalled sink — whose
+    // socket never drained — demonstrably skipped the ticks it was due.
+    const liveHeartbeatsBefore = heartbeats(live).length;
+    await waitFor(
+      () => heartbeats(live).length > liveHeartbeatsBefore,
+      5_000,
+      "a heartbeat tick after the stalled subscriber joined",
+    );
     expect(stalled.frames.length).toBe(stalledBefore);
-    expect(
-      stalled.sse().filter((frame) => frame.comment !== null),
-    ).toHaveLength(0);
+    expect(heartbeats(stalled)).toHaveLength(0);
 
     // Pending queue state is dropped and the timer removed on close.
     await commitRows(fixture, hub, 1);
@@ -248,18 +263,30 @@ describe("DB-SUPA-5 bounded fan-out", () => {
     stalledSub.close();
     expect(hub.countFor(ns)).toBe(0);
 
-    // No heartbeat or queued frame arrives after the close removed the state.
-    await delay(150);
-    expect(live.frames.length).toBe(liveFramesAfterCommit);
-    expect(stalled.frames.length).toBe(stalledBefore);
-
-    // Reconnecting rebuilds clean state and works.
+    // Reconnecting rebuilds clean state and works. Reconnecting BEFORE the
+    // post-close observation gives the negative a real event to synchronize
+    // on: once the reconnected sink has seen its own heartbeat, the heartbeat
+    // machinery has demonstrably ticked since the closes — yet the closed
+    // subscribers must still have received nothing.
     const again = createRecordingSink();
     await subscribe(hub, ns, again);
     expect(hub.countFor(ns)).toBe(1);
     expect(hub.namespaceCount).toBe(1);
+    await waitFor(
+      () => heartbeats(again).length >= 1,
+      5_000,
+      "a heartbeat after reconnecting",
+    );
+    // No heartbeat or queued frame arrives after the close removed the state.
+    expect(live.frames.length).toBe(liveFramesAfterCommit);
+    expect(stalled.frames.length).toBe(stalledBefore);
+
     await commitRows(fixture, hub, 1, 2);
-    await delay(50);
+    await waitFor(
+      () => again.changeEvents().length >= 1,
+      5_000,
+      "the committed change after reconnecting",
+    );
     expect(again.changeEvents()).toHaveLength(1);
   }, 30_000);
 });
