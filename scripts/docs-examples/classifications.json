@@ -422,6 +422,16 @@
     "reason": "PLACEHOLDER_CREDENTIAL",
     "claim": "Basic-auth example needs a bcrypt `passwordHash` in the auth store and a daemon running `--auth=basic`; the harness daemon runs --auth=none."
   },
+  "docs/guide/cli-reference.md:619": {
+    "mode": "execute",
+    "claim": "`config show/get/set` print the effective JSON, read one key and persist a new `defaultNamespace`.",
+    "checks": {
+      "stdout": [
+        "defaultNamespace",
+        "my-project"
+      ]
+    }
+  },
   "docs/guide/cli-reference.md:73": {
     "mode": "skip",
     "reason": "SYSTEMD_HOST_SERVICE",
@@ -506,7 +516,7 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:292": {
+  "docs/guide/cli-reference.md:368": {
     "mode": "execute",
     "claim": "`squash --stats` and `squash --dry-run` report compaction state, and `--segments --partition=<domain>/<YYYY-MM>` repairs one explicit partition.",
     "checks": {
@@ -516,7 +526,7 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:316": {
+  "docs/guide/cli-reference.md:392": {
     "mode": "execute",
     "claim": "`embeddings providers` prints the configured provider/model and the available providers.",
     "checks": {
@@ -526,22 +536,22 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:361": {
+  "docs/guide/cli-reference.md:437": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "Namespace lifecycle menu: `delete-disk` targets a pre-existing namespace and `clear-s3` destroys remote objects, which needs a configured object store."
   },
-  "docs/guide/cli-reference.md:382": {
+  "docs/guide/cli-reference.md:458": {
     "mode": "skip",
     "reason": "REMOTE_GIT",
     "claim": "`remote add` configures a git remote at `git@github.com:…` — a remote host this suite must not contact."
   },
-  "docs/guide/cli-reference.md:401": {
+  "docs/guide/cli-reference.md:477": {
     "mode": "skip",
     "reason": "REMOTE_GIT",
     "claim": "`pull`/`push` run git pull/push against the namespace's configured remote (network + remote-write side effects)."
   },
-  "docs/guide/cli-reference.md:428": {
+  "docs/guide/cli-reference.md:504": {
     "mode": "execute",
     "claim": "`duckbrain s3 status` prints the effective S3 configuration and per-namespace sync state without listing a bucket.",
     "checks": {
@@ -550,17 +560,17 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:441": {
+  "docs/guide/cli-reference.md:517": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`s3 sync all push|pull` pushes/pulls object-store data and needs a configured bucket and credentials."
   },
-  "docs/guide/cli-reference.md:453": {
+  "docs/guide/cli-reference.md:529": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`s3 query` reads `s3://` paths through DuckDB httpfs and needs the configured object store."
   },
-  "docs/guide/cli-reference.md:463": {
+  "docs/guide/cli-reference.md:539": {
     "mode": "execute",
     "claim": "`s3 config` prints the effective store configuration with secrets redacted.",
     "checks": {
@@ -570,12 +580,12 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:480": {
+  "docs/guide/cli-reference.md:556": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "`s3 clear` destroys the namespace's remote objects (dry-run first) and needs a configured object store."
   },
-  "docs/guide/cli-reference.md:494": {
+  "docs/guide/cli-reference.md:570": {
     "mode": "execute",
     "claim": "`s3 ghosts` lists and prunes ghost sync manifests from local state files; the listing works while S3 is disabled.",
     "checks": {
@@ -584,7 +594,7 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:518": {
+  "docs/guide/cli-reference.md:594": {
     "mode": "execute",
     "claim": "`duckbrain git bare` is a doctor-style identity report (exit 0 when healthy) and `git repair-identity` is idempotent.",
     "checks": {
@@ -593,17 +603,16 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:543": {
+  "docs/guide/cli-reference.md:800": {
     "mode": "execute",
-    "claim": "`config show/get/set` print the effective JSON, read one key and persist a new `defaultNamespace`.",
+    "claim": "`config show/get/set defaultNamespace` print and persist the configuration.",
     "checks": {
       "stdout": [
-        "defaultNamespace",
-        "my-project"
+        "defaultNamespace"
       ]
     }
   },
-  "docs/guide/cli-reference.md:564": {
+  "docs/guide/cli-reference.md:640": {
     "mode": "execute",
     "claim": "`servers add` records a named `user@server` entry in `~/.duckbrain/servers.json` and `servers list` prints it (local file only).",
     "checks": {
@@ -613,7 +622,7 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:612": {
+  "docs/guide/cli-reference.md:688": {
     "mode": "execute",
     "claim": "`token create` with a namespace, a role and a per-table grant mints a token (the table must be DECLARED), then `token list` and `token revoke` follow.",
     "checks": {
@@ -622,12 +631,12 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:634": {
+  "docs/guide/cli-reference.md:710": {
     "mode": "skip",
     "reason": "REMOTE_SSH",
     "claim": "`ssh-test`/`ssh-connect`/`--socket=prod` open an SSH tunnel to a remote `user@server`, which does not resolve here."
   },
-  "docs/guide/cli-reference.md:666": {
+  "docs/guide/cli-reference.md:742": {
     "mode": "execute",
     "claim": "`tables declare` writes schema.json for the new table, and `--legacy` writes `tables/<table>.table.json` instead.",
     "checks": {
@@ -641,7 +650,7 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:681": {
+  "docs/guide/cli-reference.md:757": {
     "mode": "execute",
     "claim": "`duckbrain status --namespace=default` prints the namespace health block.",
     "checks": {
@@ -651,31 +660,22 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:689": {
+  "docs/guide/cli-reference.md:765": {
     "mode": "skip",
     "reason": "NEEDS_EXTERNAL_NETWORK",
     "claim": "Mixed block: remember and `recall --prefix` are offline, but `recall --query=` is semantic search and the docs say it needs a reachable embedding provider."
   },
-  "docs/guide/cli-reference.md:705": {
+  "docs/guide/cli-reference.md:781": {
     "mode": "skip",
     "reason": "NEEDS_EXTERNAL_NETWORK",
     "claim": "Mixed block: list-keys and keyword search are offline, but `recall --query=` is semantic search and the docs say it needs a reachable embedding provider."
   },
-  "docs/guide/cli-reference.md:714": {
+  "docs/guide/cli-reference.md:790": {
     "mode": "skip",
     "reason": "REMOTE_GIT",
     "claim": "Namespace workflow ending in `remote add git@github.com:…` plus `push` — a remote git host."
   },
-  "docs/guide/cli-reference.md:724": {
-    "mode": "execute",
-    "claim": "`config show/get/set defaultNamespace` print and persist the configuration.",
-    "checks": {
-      "stdout": [
-        "defaultNamespace"
-      ]
-    }
-  },
-  "docs/guide/cli-reference.md:732": {
+  "docs/guide/cli-reference.md:808": {
     "mode": "execute",
     "claim": "`git bare` and `git repair-identity` are the identity-hygiene verbs (idempotent, no pins to repair on a healthy root).",
     "checks": {
@@ -684,9 +684,41 @@
       ]
     }
   },
-  "docs/guide/cli-reference.md:739": {
+  "docs/guide/cli-reference.md:815": {
     "mode": "skip",
     "reason": "EXTERNAL_S3",
     "claim": "S3 walkthrough (`s3 status`, `s3 sync`, `s3 query` over s3://) and needs a configured object store."
+  },
+  "docs/guide/cli-reference.md:309": {
+    "mode": "execute",
+    "claim": "Create and query a conforming incidents template row.",
+    "checks": {
+      "stdout": [
+        "\"day\":\"2026-01-02\"",
+        "\"incidents\":1"
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:324": {
+    "mode": "execute",
+    "claim": "Create and query a conforming status template row.",
+    "checks": {
+      "stdout": [
+        "\"project\":\"alpha\"",
+        "\"priority\":\"1\"",
+        "\"enabled\":\"true\"",
+        "\"last_tick\":\"2026-01-02T00:00:00Z\""
+      ]
+    }
+  },
+  "docs/guide/cli-reference.md:339": {
+    "mode": "execute",
+    "claim": "Create and query a conforming cost template row.",
+    "checks": {
+      "stdout": [
+        "\"day\":\"2026-01-02\"",
+        "\"cost_usd\":1\\.25"
+      ]
+    }
   }
 }

@@ -259,6 +259,8 @@ duckbrain search "GAP-020"
 duckbrain query "SELECT key, timestamp FROM memories WHERE key LIKE '/projects/%'"
 ```
 
+Saved `query --template` row shapes: `incidents-by-day` selects `/incidents/%` keys and extracts `YYYY-MM-DD` as the day (no JSON fields); `per-project-status` selects `/fleet/projects/%/status` keys such as `/fleet/projects/alpha/status` and reads `embedding_text` JSON paths `$.priority`, `$.enabled`, and `$.last_tick`; `cost-series` selects `/usage/%` keys and reads `attributes.$.date` and `embedding_text.$.totals.estimated_cost_usd`. See the [CLI reference](docs/guide/cli-reference.md#saved-template-row-shapes) for defaults and runnable examples.
+
 The HTTP server listens on TCP (default `127.0.0.1:3000`) and, when `--unix-socket` is given, on a Unix domain socket as well. Socket permissions are applied after bind (`--unix-socket-mode`, default `0660`) and the socket can be chowned to a group with `--unix-socket-group` (name or numeric GID). Stale socket files are removed automatically on startup.
 
 **Declared tables (REST):** `duckbrain tables declare <ns> <table> --column name=type ...` writes the table declaration the table→REST layer serves — see [docs/api/http-api.md](docs/api/http-api.md#declare-a-table). The layer is merged on `main` and verified end to end on 2026-12-03 (declare → insert → read → primary-key filter → served `openapi.json`; [evidence](docs/evidence/declared-tables-live-2026-12-03.md)); what is missing is a tagged release, not the feature.

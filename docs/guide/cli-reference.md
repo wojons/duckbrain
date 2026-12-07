@@ -273,6 +273,82 @@ duckbrain query "SELECT count(*) AS n FROM memories" --namespace=hermes-telemetr
 duckbrain query --template cost-series
 ```
 
+#### Saved template row shapes
+
+Templates query current, non-tombstoned memories. Their SQL selects the following
+shapes (see `src/duckdb/query-surface.ts#QUERY_TEMPLATES`):
+
+- `incidents-by-day` (default namespace `hermes-telemetry`): selects keys
+  matching `LIKE '/incidents/%'`, extracts the first `YYYY-MM-DD` after
+  `/incidents/` as `day`, and counts rows as `incidents`. It projects no JSON
+  fields. Keys without a matching date group under an empty day.
+- `per-project-status` (default `coding-hermes`): selects keys matching
+  `LIKE '/fleet/projects/%/status'`, such as `/fleet/projects/alpha/status`.
+  It extracts the project name from the key and projects `$.priority`,
+  `$.enabled`, and `$.last_tick` from **`embedding_text` JSON**, plus the row
+  timestamp. It returns the latest timestamped row per project. Non-JSON text
+  or missing fields produces NULL; putting fields only in attributes or a
+  distinct content field does not satisfy this template. JSON values are
+  returned as strings.
+- `cost-series` (default `hermes-telemetry`): selects keys matching
+  `LIKE '/usage/%'`, conventionally `/usage/YYYY-MM-DD`. It projects `day`
+  from `attributes.$.date` and `cost_usd` from
+  `embedding_text.$.totals.estimated_cost_usd`, cast to DOUBLE. These values
+  are not derived from the key; missing fields or an uncastable cost yield NULL.
+
+The following examples use an initially empty scratch namespace. Set
+`DUCKBRAIN_NAMESPACES_PATH` to an absolute scratch directory before running
+these commands; do not point it at production. Each `remember --content` value
+is stored as `embedding_text` by the CLI. With namespace auto-creation enabled,
+these commands create `template-example`; otherwise create it first. Remember
+output includes a generated ID. Query output below omits runtime warnings and
+the automatic row-cap note.
+
+**Incidents:**
+
+```bash
+duckbrain remember /incidents/2026-01-02 --domain=event --content='Example incident' --namespace=template-example
+duckbrain query --template=incidents-by-day --namespace=template-example
+```
+
+Expected query output:
+
+```text
+columns: day, incidents
+rows: 1
+{"day":"2026-01-02","incidents":1}
+```
+
+**Project status:**
+
+```bash
+duckbrain remember /fleet/projects/alpha/status --domain=config --content='{"priority":1,"enabled":true,"last_tick":"2026-01-02T00:00:00Z"}' --namespace=template-example
+duckbrain query --template=per-project-status --namespace=template-example
+```
+
+Expected query output (the stored row timestamp varies):
+
+```text
+columns: project, priority, enabled, last_tick, timestamp
+rows: 1
+{"project":"alpha","priority":"1","enabled":"true","last_tick":"2026-01-02T00:00:00Z","timestamp":"2026-12-07T20:15:24.090Z"}
+```
+
+**Cost series:**
+
+```bash
+duckbrain remember /usage/2026-01-02 --domain=event --content='{"totals":{"estimated_cost_usd":1.25}}' --attr='{"date":"2026-01-02"}' --namespace=template-example
+duckbrain query --template=cost-series --namespace=template-example
+```
+
+Expected query output:
+
+```text
+columns: day, cost_usd
+rows: 1
+{"day":"2026-01-02","cost_usd":1.25}
+```
+
 ### `duckbrain squash`
 
 ```
