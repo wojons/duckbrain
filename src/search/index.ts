@@ -52,6 +52,9 @@ export const SEARCH_ROW_COLUMNS =
  * defect analysis and the disclosed security trade-off.
  */
 import { EXTENSION_LOAD_DB_CONFIG } from "../duckdb/extension-safety";
+// README-19-R4: per-namespace inter-process lock around sidecar DuckDB use.
+import { withNamespaceLock } from "../duckdb/lock";
+import { openDatabaseAsync } from "../duckdb/open";
 export { EXTENSION_LOAD_DB_CONFIG as DB_CONFIG };
 const DB_CONFIG = EXTENSION_LOAD_DB_CONFIG;
 
@@ -443,7 +446,7 @@ export async function rebuildNamespaceIndex(
   const joined = rebuildInFlight.get(key);
   if (joined) return joined;
 
-  const run = acquireRebuildLockAndRebuild(namespacePath).finally(() => {
+  const run = rebuildNamespaceIndexOwned(namespacePath).finally(() => {
     // Only the owner registers, so this never clears a successor's entry.
     if (rebuildInFlight.get(key) === run) rebuildInFlight.delete(key);
   });
@@ -452,12 +455,45 @@ export async function rebuildNamespaceIndex(
 }
 
 /**
- * Acquire the cross-process lock and run the rebuild, releasing the lock when
- * done. Callers MUST go through rebuildNamespaceIndex so that same-process
- * callers share one build instead of racing each other for the lock.
+ * README-19-R4: a rebuild WIPEs the sidecar directory before recreating it.
+ * Under the rebuild lock alone, a concurrent reader could pass its index.db
+ * existence check and then open a file the wiper just removed — one of the
+ * "Connection was never established" abort vectors. The rebuild therefore
+ * runs under the same per-namespace inter-process lock the read path uses
+ * (namespace lock BEFORE rebuild lock — one strict order everywhere, so
+ * readers can never hold the rebuild lock while a rebuild waits for the
+ * namespace lock).
+ *
+ * The DF-1013-04 reuse contract is preserved across processes via the meta
+ * timestamp: a caller that queued behind a peer's rebuild and finds a sidecar
+ * indexed AFTER it entered REUSES that sidecar instead of rebuilding an
+ * identical index — N concurrent callers still cost exactly one rebuild.
+ */
+async function rebuildNamespaceIndexOwned(
+  namespacePath: string,
+): Promise<IndexMeta> {
+  const enteredAt = Date.now();
+  return withNamespaceLock(namespacePath, () =>
+    acquireRebuildLockAndRebuild(namespacePath, enteredAt),
+  );
+}
+
+/** A sidecar indexed at-or-after this epoch ms counts as fresh for reuse. */
+function metaIsFreshFor(meta: IndexMeta | null, enteredAt: number): boolean {
+  if (!meta) return false;
+  const indexedAt = Date.parse(meta.indexedAt);
+  return Number.isFinite(indexedAt) && indexedAt >= enteredAt;
+}
+
+/**
+ * Acquire the cross-process rebuild lock and run the rebuild, releasing the
+ * lock when done. Callers MUST go through rebuildNamespaceIndex so that
+ * same-process callers share one build instead of racing each other for the
+ * lock.
  */
 async function acquireRebuildLockAndRebuild(
   namespacePath: string,
+  enteredAt: number,
 ): Promise<IndexMeta> {
   // A namespace that does not exist cannot be locked: openSync(lockPath, "wx")
   // fails with ENOENT, which is neither "I own it" nor "someone else owns it",
@@ -471,6 +507,19 @@ async function acquireRebuildLockAndRebuild(
   for (;;) {
     if (tryAcquireRebuildLock(lockPath)) {
       try {
+        // README-19-R4: we queued on the namespace lock while a peer
+        // rebuilt this namespace. If its sidecar landed after we entered,
+        // it covers everything we wanted — reuse it instead of wiping and
+        // rebuilding an identical index.
+        const freshMeta = readIndexMeta(namespacePath);
+        if (freshMeta && metaIsFreshFor(freshMeta, enteredAt)) {
+          try {
+            fs.unlinkSync(lockPath);
+          } catch {
+            // Lock file already gone — done.
+          }
+          return freshMeta;
+        }
         // Single-flight across processes: this call OWNS the sidecar until
         // the rename + meta land, then releases the lock by deleting it.
         const meta = await rebuildNamespaceIndexLocked(namespacePath);
@@ -496,10 +545,12 @@ async function acquireRebuildLockAndRebuild(
     // clear, then REUSE its result — never rebuild again on top of it.
     await sleep(REBUILD_LOCK_POLL_MS);
     if (!fs.existsSync(lockPath)) {
-      // Winner finished: the sidecar is fresh. Report its stats.
+      // Winner finished: the sidecar is fresh. Report its stats, but only
+      // when it is a rebuild WE were waiting for (indexed after we entered);
+      // a pre-existing meta older than our entry means the winner's lock
+      // vanished without producing a usable index — race again.
       const meta = readIndexMeta(namespacePath);
-      if (meta) return meta;
-      // Meta missing/unparseable — fall through and race again.
+      if (meta && metaIsFreshFor(meta, enteredAt)) return meta;
       continue;
     }
   }
@@ -560,7 +611,9 @@ async function rebuildNamespaceIndexLocked(
     "utf8",
   );
 
-  const db = new Database(tmpDbPath, DB_CONFIG);
+  // README-19-R4: await the binding's async open (see duckdb/open.ts) — the
+  // INSTALL/LOAD statements below must never race a half-open connection.
+  const db = await openDatabaseAsync(tmpDbPath, DB_CONFIG);
   try {
     // Explicit INSTALL before LOAD, mirroring src/duckdb/vss.ts. INSTALL fts
     // is idempotent (a no-op when already installed) and required on fresh
@@ -841,6 +894,20 @@ async function runEnsureFreshIndex(
  * caller keeps the pre-change behavior for that namespace.
  */
 export async function ensureFreshIndex(
+  namespacePath: string,
+  opts: EnsureFreshIndexOptions = {},
+): Promise<EnsureFreshIndexResult> {
+  // README-19-R4: the freshness check, and any auto-build it triggers (a
+  // sidecar WIPE + rebuild), runs under the per-namespace inter-process
+  // lock so concurrent CLI/MCP readers of one namespace can never overlap
+  // a rebuild with their own sidecar open — the crash behind the
+  // intermittent "Connection was never established" aborts.
+  return withNamespaceLock(namespacePath, () =>
+    runEnsureFreshIndexLocked(namespacePath, opts),
+  );
+}
+
+async function runEnsureFreshIndexLocked(
   namespacePath: string,
   opts: EnsureFreshIndexOptions = {},
 ): Promise<EnsureFreshIndexResult> {

@@ -15,6 +15,9 @@ import fs from "fs";
 import { createHash } from "crypto";
 import { deepConvertBigInts } from "../utils/serialize";
 import { compareChunkNames } from "../storage/jsonl";
+// README-19-R4: the binding opens DuckDB asynchronously; queries must wait
+// for the open to settle before the first statement (duckdb/open.ts).
+import { whenDatabaseOpen } from "./open";
 import {
   scanMalformedLinesDetailed,
   warnOnCorruption,
@@ -693,7 +696,13 @@ export function queryMemories(
   `;
 
   // Use db.all() directly instead of prepared statements to avoid parameter binding issues
-  return new Promise((resolve, reject) => {
+  // README-19-R4: await the tracked open (duckdb/open.ts) before the first
+  // statement — a query issued while the binding's async open is still in
+  // flight can win the libuv threadpool race under concurrent load and fail
+  // with "Connection was never established".
+  return whenDatabaseOpen(db).then(
+    () =>
+      new Promise((resolve, reject) => {
     try {
       db.all(sql, (err: any, result: any) => {
         if (err) {
@@ -724,7 +733,8 @@ export function queryMemories(
       console.error("DuckDB query error:", error);
       resolve([]);
     }
-  });
+      }),
+  );
 }
 
 /**
@@ -779,7 +789,11 @@ export function countMemories(
   `;
 
   // Use db.all() directly instead of prepared statements to avoid parameter binding issues
-  return new Promise((resolve, reject) => {
+  // README-19-R4: await the tracked open (duckdb/open.ts) before the first
+  // statement — see the note in queryMemories.
+  return whenDatabaseOpen(db).then(
+    () =>
+      new Promise((resolve, reject) => {
     try {
       db.all(sql, (err: any, result: any) => {
         if (err) {
@@ -805,7 +819,8 @@ export function countMemories(
       console.error("DuckDB count error:", error);
       resolve(0);
     }
-  });
+      }),
+  );
 }
 
 /** Combined query+total result (PERF-003). */
@@ -892,26 +907,30 @@ interface RawJsonRow {
  * connection, BUG-034); every other error resolves to an empty result set.
  */
 function runRawQuery(db: Database, sql: string): Promise<any[]> {
-  return new Promise((resolve, reject) => {
-    try {
-      db.all(sql, (err: any, result: any) => {
-        if (err) {
-          const errMsg = err?.message || String(err);
-          if (
-            /connection.*never established|closed already|locked/i.test(errMsg)
-          ) {
-            reject(new Error(`DUCKDB_CONNECTION_LOST: ${errMsg}`));
+  // README-19-R4: await the tracked open (duckdb/open.ts) before the first
+  // statement — see the note in queryMemories.
+  return whenDatabaseOpen(db).then(() =>
+    new Promise((resolve, reject) => {
+      try {
+        db.all(sql, (err: any, result: any) => {
+          if (err) {
+            const errMsg = err?.message || String(err);
+            if (
+              /connection.*never established|closed already|locked/i.test(errMsg)
+            ) {
+              reject(new Error(`DUCKDB_CONNECTION_LOST: ${errMsg}`));
+              return;
+            }
+            resolve([]);
             return;
           }
-          resolve([]);
-          return;
-        }
-        resolve(Array.isArray(result) ? result : []);
-      });
-    } catch (error) {
-      resolve([]);
-    }
-  });
+          resolve(Array.isArray(result) ? result : []);
+        });
+      } catch (error) {
+        resolve([]);
+      }
+    }),
+  );
 }
 
 /**
@@ -1710,7 +1729,11 @@ export async function queryMemoriesWithTotalFused(
     ORDER BY kind DESC
   `;
 
-  return new Promise<QueryMemoriesWithTotalResult>((resolve, reject) => {
+  // README-19-R4: await the tracked open (duckdb/open.ts) before the first
+  // statement — see the note in queryMemories.
+  return whenDatabaseOpen(db).then(
+    () =>
+      new Promise<QueryMemoriesWithTotalResult>((resolve, reject) => {
     try {
       db.all(sql, (err: any, result: any) => {
         if (err) {
@@ -1749,7 +1772,8 @@ export async function queryMemoriesWithTotalFused(
       console.error("DuckDB query error:", error);
       resolve(empty);
     }
-  });
+      }),
+  );
 }
 
 /**

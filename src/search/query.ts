@@ -11,7 +11,8 @@
 
 import path from "path";
 import fs from "fs";
-import { Database } from "duckdb";
+import { openDatabaseAsync } from "../duckdb/open";
+import type { Database } from "duckdb";
 import {
   indexDbPath,
   SearchIndexMissingError,
@@ -32,6 +33,8 @@ import {
   buildAttributeConditions,
   buildValidityConditions,
 } from "../duckdb/queries";
+// README-19-R4: per-namespace inter-process lock around sidecar DuckDB use.
+import { withNamespaceLock } from "../duckdb/lock";
 
 /** Safety cap on the candidate pool — mirrors recallTool's MAX_CANDIDATES. */
 export const MAX_KEYWORD_CANDIDATES = 1000;
@@ -295,6 +298,29 @@ async function collectKeywordCandidates(
    *  missing-index error so the refusal is visible to the operator. */
   autoBuildNote?: string,
 ): Promise<IndexRow[]> {
+  // README-19-R4: the candidate fetch opens the shared sidecar database
+  // read-write — DuckDB admits exactly ONE such opener per host, so N
+  // concurrent readers of one namespace race for the single-writer file
+  // lock and the losers die with "Connection was never established" (or
+  // drag the native allocator into sysmalloc aborts). Serialize the open +
+  // query + close per namespace across processes; different namespaces
+  // never serialize against each other. Nested same-namespace calls (e.g.
+  // keywordSearch already holding the lock) re-enter via the async-chain
+  // scope tracked in duckdb/lock.ts.
+  return withNamespaceLock(namespacePath, () =>
+    collectKeywordCandidatesUnlocked(namespacePath, query, opts, autoBuildNote),
+  );
+}
+
+async function collectKeywordCandidatesUnlocked(
+  namespacePath: string,
+  query: string,
+  opts: KeywordSearchOptions,
+  /** DB-GAP-047: why the read-path auto-build did not produce an index
+   *  (over-bound namespace / rebuild failure) — appended to the
+   *  missing-index error so the refusal is visible to the operator. */
+  autoBuildNote?: string,
+): Promise<IndexRow[]> {
   const maxCandidates = opts.maxCandidates ?? MAX_KEYWORD_CANDIDATES;
   const namespace = path.basename(namespacePath);
 
@@ -310,7 +336,13 @@ async function collectKeywordCandidates(
   const ftsTokens = prefix ? kept.filter((t) => t !== prefix) : kept;
 
   const candidates = new Map<string, IndexRow>();
-  const db = new Database(dbPath, DB_CONFIG);
+  // README-19-R4: the binding opens the database ASYNCHRONOUSLY — issuing
+  // the first query immediately after construction races the open on the
+  // libuv threadpool, and under concurrent process load the query can win
+  // that race ("Connection was never established"). Await the open callback
+  // so every subsequent statement runs in binding-observed order (and a
+  // real open error surfaces here instead of being silently swallowed).
+  const db = await openDatabaseAsync(dbPath, DB_CONFIG);
   // RETR-003: same timestamp + chat-archive-facet bounds as queryMemories —
   // applied to BOTH candidate passes so the keyword leg of a time-scoped
   // recall never surfaces out-of-window rows.

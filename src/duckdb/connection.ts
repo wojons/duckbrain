@@ -14,6 +14,7 @@ import os from "os";
 import crypto from "crypto";
 import { loadVSSExtension, enablePersistence } from "./vss";
 import { EXTENSION_LOAD_DB_CONFIG } from "./extension-safety";
+import { openDatabaseAsync, openDatabaseTracked } from "./open";
 import { isPidAlive } from "../utils/pidfile";
 
 /**
@@ -74,7 +75,9 @@ export async function initDuckDB(
   // its own; see src/duckdb/extension-safety.ts). The singleton path in
   // getSingletonConnection keeps the stricter DATABASE_CONFIG on purpose:
   // it never loads extensions.
-  const db = new Database(dbPath, EXTENSION_LOAD_DB_CONFIG);
+  // README-19-R4: await the binding's async open (duckdb/open.ts) before
+  // loadVSSExtension issues its INSTALL/LOAD statements.
+  const db = await openDatabaseAsync(dbPath, EXTENSION_LOAD_DB_CONFIG);
 
   // Load VSS extension
   await loadVSSExtension(db);
@@ -109,11 +112,12 @@ export function getDuckDBConnection(
       return getSingletonConnection(namespacePath);
 
     case "per-query":
-      // Create new connection each time (for testing)
+      // Create new connection each time (for testing). Tracked so the query
+      // helpers await its async open (README-19-R4).
       const dbPath = namespacePath.startsWith(":memory:")
         ? namespacePath
         : path.join(namespacePath, "duckdb.db");
-      return new Database(dbPath, DATABASE_CONFIG);
+      return openDatabaseTracked(dbPath, DATABASE_CONFIG);
 
     default:
       throw new Error(`Unknown connection mode: ${mode}`);
@@ -333,9 +337,13 @@ function getSingletonConnection(namespacePath: string): Database {
     }
   }
 
-  // Create fresh connection on a per-process scratch file (GAP-001)
+  // Create fresh connection on a per-process scratch file (GAP-001).
+  // README-19-R4: the binding opens asynchronously; the open is TRACKED so
+  // the query helpers in queries.ts can await it before the first statement
+  // (otherwise a query can win the race on a loaded machine and fail with
+  // "Connection was never established").
   const dbPath = singletonDbPath(namespacePath);
-  const db = new Database(dbPath, DATABASE_CONFIG);
+  const db = openDatabaseTracked(dbPath, DATABASE_CONFIG);
   dbCache.set(namespacePath, { db, dbPath, createdAt: Date.now() });
 
   return db;
