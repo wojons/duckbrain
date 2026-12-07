@@ -860,7 +860,7 @@ async function listKeysCommand(args: string[]): Promise<void> {
   // CLI-FLAG-PARITY-001: every list-keys flag takes a value, so all six join
   // the space-form list — `list-keys --namespace default --limit 5` used to
   // bind namespace="true" and silently list the wrong namespace.
-  const { flags } = parseArgs(
+  const { positional, flags } = parseArgs(
     normalizeSpaceFormFlags(args, [
       "--namespace",
       "--limit",
@@ -870,6 +870,32 @@ async function listKeysCommand(args: string[]): Promise<void> {
       "--regex",
     ]),
   );
+
+  // DOGFOOD-027-R2: list-keys takes no positional value, but an unrecognized
+  // positional argument used to be silently dropped — `duckbrain list-keys
+  // /pm-nsform/` fell back to the config-default namespace and printed "No
+  // keys found" with exit 0 instead of naming the requested namespace.
+  // Reject loudly with usage; never silently ignore.
+  if (positional.length > 0) {
+    console.error(
+      `Error: unrecognized argument(s) for list-keys: ${positional.join(" ")}`,
+    );
+    console.error(
+      "Usage: duckbrain list-keys [--namespace=<name>] [--prefix=<prefix>] [--depth=<n>] [--limit=<n>] [--offset=<n>] [--regex=<regex>]",
+    );
+    process.exit(1);
+  }
+
+  // DF-2026-9 sentinel guard (same as `status`): a dangling `--namespace`
+  // with no value survives normalizeSpaceFormFlags bare and parseArgs binds
+  // the "true" sentinel — refuse it loudly instead of resolving namespace
+  // "true".
+  if (flags.namespace === "true") {
+    console.error(
+      "Error: --namespace requires a value. Usage: duckbrain list-keys [--namespace=<name>]",
+    );
+    process.exit(1);
+  }
 
   const input: any = {
     namespace: flags.namespace || getDefaultNamespace(),
