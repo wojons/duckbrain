@@ -4682,3 +4682,63 @@ tasks:
     prose MCP error -32602 text'
   status: in_progress
   created_at: '2026-12-07T11:34:16.907058+00:00'
+  completed_at: '2026-12-07T16:17:28.067014+00:00'
+- id: DOGFOOD-027-R2
+  title: list-keys space-form --namespace misparses to true
+  criteria:
+  - 'PROOF: a regression test proves list-keys space-form --namespace resolves the
+    intended scratch namespace via the shared normalizeSpaceFormFlags helper (exit
+    0, resolved namespace contains no literal true) and the equals/space/positional
+    arm outputs are recorded on the board row. FAILIF: space-form --namespace still
+    resolves to true or listKeysCommand retains a bare parseArgs path for --namespace.'
+  status: in_progress
+  created_at: '2026-12-07T19:57:54.844094+00:00'
+- id: DOGFOOD-032
+  title: read-verb stdout polluted by internal traces
+  criteria:
+  - 'PROOF: a test pipes recall, list-keys and search stdout through a JSON parser,
+    and node bin/duckbrain.js recall --key=<existing-key> 2>/dev/null prints only
+    JSON (exit 0) with internal traces moved to stderr or behind an explicit verbose
+    switch. FAILIF: stdout of any read verb still contains the Cleared stale DuckDB
+    connections or Tool called with input trace lines.'
+  status: in_progress
+  created_at: '2026-12-07T19:57:58.279419+00:00'
+- id: DOGFOOD-033
+  title: realtime-fanout heartbeat flaky under parallel load
+  criteria:
+  - 'PROOF: the realtime-fanout heartbeat assertion no longer depends on wall-clock
+    sleep inside a loaded parallel run, three consecutive full-suite runs at default
+    worker count pass 3/3, and npx vitest run src/http/routes/realtime-fanout.test.ts
+    passes in isolation. FAILIF: any of the three consecutive full-suite runs fails
+    on the realtime-fanout heartbeat test.'
+  status: in_progress
+  created_at: '2026-12-07T19:57:59.760043+00:00'
+- id: DOGFOOD-034
+  title: SDK tarball consumer cannot read consumer-declared tables
+  criteria:
+  - 'PROOF: running node .coding-hermes/evidence/dogfood-2026-11-23/consumer2/use5.mjs
+    inside a fresh consumer tree installed from duckbrain-sdk-0.1.0.tgz (public exports
+    only) against a scratch daemon exits 0 and prints the declared table rows for
+    a filtered ordered limited read. FAILIF: that run raises DuckBrainApiError, calls
+    fetch, or reaches into packages/sdk/src.'
+  status: in_progress
+  created_at: '2026-12-07T19:58:01.519560+00:00'
+- id: DOGFOOD-035
+  title: SDK README omits createMemory required-field contract
+  criteria:
+  - 'PROOF: packages/sdk/README.md Coverage section names the required createMemory
+    field contract (key, domain, content) with a minimal working body and grep finds
+    domain in that section. FAILIF: the Coverage section omits the required createMemory
+    field contract.'
+  status: in_progress
+  created_at: '2026-12-07T19:58:02.592194+00:00'
+- id: DOGFOOD-040
+  title: query --template row shapes undocumented
+  criteria:
+  - 'PROOF: npm run docs:check passes and docs/guide/cli-reference.md documents the
+    key prefix and JSON field path for incidents-by-day, per-project-status and cost-series,
+    with a runnable example per template reproducing non-NULL output on a scratch
+    namespace. FAILIF: docs:check fails or any of the three templates lacks a documented
+    key prefix or projected JSON field path.'
+  status: in_progress
+  created_at: '2026-12-07T19:58:03.740314+00:00'
