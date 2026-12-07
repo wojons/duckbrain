@@ -121,6 +121,16 @@ delete), the declared-table registry (`list_tables`), declaration
 `_transaction` envelope) with the documented filter/order/limit/count
 vocabulary, and the namespace SSE feed.
 
+`createMemory` requires `key`, `domain`, and `content` in its body. The key
+must start with `/`, the domain must be a valid domain, and content must be a
+non-blank string. A minimal body is:
+
+```ts
+await client.createMemory({
+  body: { key: "/sdk/hello", domain: "concept", content: "Hello from the SDK" },
+});
+```
+
 ## Runnable example
 
 `examples/sdk-quickstart/index.ts` — declares a table, inserts and selects rows,
