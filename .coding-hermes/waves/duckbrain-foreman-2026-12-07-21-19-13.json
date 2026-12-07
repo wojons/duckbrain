@@ -1,0 +1,56 @@
+{
+  "tick": "duckbrain-foreman-2026-12-07-21-19-13",
+  "block": "DOGFOOD-040",
+  "resume_of": "duckbrain-foreman-2026-12-07-19-37-36",
+  "plan_review": "plan-unreviewed (mechanical merge continuation of a reviewed wave; 2 COS spawn failures last tick, gateway plane degraded)",
+  "base_sha": "6dfc84ae",
+  "wave_budget": 12,
+  "slots": 3,
+  "mode": "wave+merge (3 product branches already rebased by prior tick, merged serially this tick; 1 worker dispatch)",
+  "rows": [
+    {
+      "id": "DOGFOOD-035",
+      "action": "merge",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-035",
+      "branch": "wt/DOGFOOD-035",
+      "product_tip": "818a7a1f",
+      "gate": "docs-only; tier1 suite at judge serves as merged-tree gate"
+    },
+    {
+      "id": "DOGFOOD-040",
+      "action": "merge",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-040",
+      "branch": "wt/DOGFOOD-040",
+      "product_tip": "2a88c65c",
+      "gate": "npm run docs:check + docs content grep; tier1 suite at judge"
+    },
+    {
+      "id": "DOGFOOD-033",
+      "action": "merge+stability-evidence",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-033",
+      "branch": "wt/DOGFOOD-033",
+      "product_tip": "1de3b987",
+      "gate": "focused realtime-fanout pass + full-suite stability runs recorded at merged tip (criterion: 3 consecutive full-suite passes)"
+    },
+    {
+      "id": "DOGFOOD-032",
+      "action": "worker-dispatch attempt2",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-032",
+      "branch": "wt/DOGFOOD-032",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "brief": "/tmp/duckbrain-032-attempt2-brief.md",
+      "attempt1_state": "self-rejected, no commit; delta preserved in worktree (M src/cli/human.ts, +src/cli/cli-stdout-dogfood032.test.ts, +.scratch-ns/)"
+    }
+  ],
+  "adopted": {
+    "id": "DOGFOOD-027-R2",
+    "product_commit": "2f144073",
+    "verdict_dirs": ["193fb3f6", "79b7f5cc"],
+    "state": "row in_progress; verdict caps on evaluator unclassified-findings defect; disclosed on row"
+  },
+  "held": {
+    "id": "DOGFOOD-034",
+    "reason": "gate-arm defect needs COS/owner arm repair (use5.mjs internally inconsistent)"
+  }
+}
