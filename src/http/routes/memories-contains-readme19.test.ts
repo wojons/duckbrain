@@ -31,6 +31,7 @@ import { createServer, Server } from "http";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { removeTempDirSafely } from "../../testing/race-safe-daemon";
 
 let server: Server;
 let port: number;
@@ -219,7 +220,30 @@ describe("README-19: GET /api/memories?contains= never aborts the daemon", () =>
       process.env.DUCKBRAIN_NAMESPACES_PATH = oldNamespacesPath;
     }
     if (scratchDir) {
-      fs.rmSync(scratchDir, { recursive: true, force: true });
+      // INT-CI-102: the bare fs.rmSync raced async scratch writes (an
+      // .embeddings cache flush / DuckDB temp file landing after rmSync had
+      // started walking the tree) and threw ENOTEMPTY from rmdir, failing the
+      // whole FILE in CI (run 47914772173) even though all 3081 tests passed.
+      // Same class as INT-CI-043 / TESTQ-2026-11-08-1. Reuse the established
+      // race-safe teardown (bounded retry, never throws — see
+      // fe0dcf57 / e0d4b42b); if the dir survives every retry, log its
+      // listing as diagnostics. A leftover /tmp scratch dir must never red
+      // the suite, so nothing is asserted and nothing is rethrown here.
+      await removeTempDirSafely(scratchDir);
+      try {
+        if (fs.existsSync(scratchDir)) {
+          const leftover = fs
+            .readdirSync(scratchDir, { recursive: true })
+            .slice(0, 20);
+          console.warn(
+            `[INT-CI-102] scratch dir survived teardown retries ` +
+              `(left in place, harmless): ${scratchDir}\n` +
+              leftover.map((e) => `  ${e}`).join("\n"),
+          );
+        }
+      } catch {
+        // Diagnostics are best-effort; never throw from afterAll.
+      }
     }
   });
 
