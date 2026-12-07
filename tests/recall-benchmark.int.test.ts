@@ -17,8 +17,10 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { spawnSync } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import fs from "fs";
+import http from "http";
+import type { AddressInfo } from "node:net";
 import os from "os";
 import path from "path";
 
@@ -176,6 +178,94 @@ describe("DF-2026-17 recall benchmark runner (end-to-end, scratch instance)", ()
         expect(r.stdout).toContain("/sync/coding-hermes/does-not-exist");
         expect(r.stdout).toContain("verdict: FAIL");
       } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe("DF-2026-17 all-error run (DBR-003 regression)", () => {
+  // Async spawn: spawnSync would block THIS process's event loop, and the
+  // fake surface lives in this process — a blocked loop can never accept
+  // the runner's connections (health wait times out at 90s, exit 2).
+  function runBenchmarkAsync(
+    args: string[],
+  ): Promise<{ status: number | null; stdout: string; stderr: string }> {
+    return new Promise((resolve, reject) => {
+      const child = spawn("node", [RUNNER, ...args], {
+        cwd: REPO,
+        env: { ...process.env },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (d) => (stdout += d));
+      child.stderr.on("data", (d) => (stderr += d));
+      const timer = setTimeout(() => child.kill("SIGKILL"), 110_000);
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        resolve({ status: code, stdout, stderr });
+      });
+    });
+  }
+
+  it(
+    "never scores errored requests as correct refusals",
+    { timeout: 120_000 },
+    async () => {
+      // A surface that answers /health 200 but errors every benchmark
+      // request (404 + error envelope) — the "every request errors" run
+      // the board row describes. No daemon boot needed: base-url mode.
+      const server = http.createServer((req, res) => {
+        if (req.url?.startsWith("/health")) {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+        res.writeHead(404, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "namespace not found" }));
+      });
+      const signal: Promise<void> = new Promise((resolve) =>
+        server.listen(0, "127.0.0.1", resolve),
+      );
+      await signal;
+      const addr = server.address() as AddressInfo;
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "df202617-allerror-"));
+      const jsonPath = path.join(tmp, "report.json");
+      try {
+        const r = await runBenchmarkAsync([
+          "--base-url",
+          baseUrl,
+          "--json",
+          jsonPath,
+        ]);
+        // Every case misses -> quality failure, exit 1 (not 2: the health
+        // handshake succeeded, so this is a measurement, not infra break).
+        expect(r.status).toBe(1);
+
+        const report = readReport(jsonPath);
+        expect(report.cases.executed).toBe(20);
+        expect(report.cases.passed).toBe(0);
+        expect(report.cases.missed).toBe(20);
+
+        // THE BUG: an all-error run must NOT report correct refusals.
+        expect(report.rates.correctRefusalRate.numerator).toBe(0);
+        expect(report.rates.correctRefusalRate.denominator).toBe(5);
+        // Errored requests are unanswered, and unanswered is never correct.
+        expect(report.rates.unansweredRate.numerator).toBe(20);
+        for (const result of report.results) {
+          expect(result.unanswered, `case ${result.id} unanswered`).toBe(true);
+          expect(result.verdict, `case ${result.id} verdict`).toBe("MISS");
+        }
+        expect(report.exitCode).toBe(1);
+      } finally {
+        server.close();
         fs.rmSync(tmp, { recursive: true, force: true });
       }
     },
