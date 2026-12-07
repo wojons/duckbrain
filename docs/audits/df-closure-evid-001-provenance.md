@@ -345,14 +345,18 @@ artifact publication leg failed and is tracked separately."
 2. **ID reuse is live in this repo** (DB-002: 2026-07-11 code fix vs 2026-08-01
    investigation). Any backfill must key on the row's creation era, not on the id
    substring in `git log`.
-3. **The closeout primary source for tick-era rows is `events.jsonl`.** DF-0925-01 and
-   DF-0925-03 lost `commit_hash`/`worker_summary` when the rows were rewritten as closed;
-   the `task_completed` events (ids 1 and 2) carry them, and git corroborates.
+3. **The close path never wrote `commit_hash`/`worker_summary` into the task rows.** For
+   DF-0925-01 and DF-0925-03 every revision of `tasks.jsonl` across the close window was
+   checked: the rows go `pending → complete` with `completed_at`/`worker_status` only,
+   and both fields stay absent. The values exist solely in the `task_completed` events
+   (events.jsonl ids 1 and 2), which git corroborates.
 4. **The nulls are migration-era.** The first JSONL appearance of DB-002 (`814a178f`) already
    has the three fields as `null`, with `completed_at`/`foreman_note` intact.
-5. **Board truncation recovery reverted and re-closed three of these rows.** `b88f6bad`
-   (2026-10-20) truncated the board (BOARD-INTEGRITY-002); `26d4a6c2` / `e3c66130`
-   (2026-10-21) restored rows from the pre-close snapshot `7410c484`, which put
+5. **Board truncation recovery reverted and re-closed three of these rows.**
+   `b88f6badb851d1c3ff1ed534c9a5780790105dfa` (2026-10-20) truncated the board
+   (BOARD-INTEGRITY-002); `26d4a6c2e2ac0b40ee0dcecf499d3276bcd7eceb` and
+   `e3c6613052aca84b79f3e3b5683e62c8a145b739` (2026-10-21) restored rows from the
+   pre-close snapshot `7410c484535da7a74a5ed557028009e7d9d279cc`, which put
    RELEASE-CUT-001 back to `pending`, RELEASE-2026-10-07-002 to `open` and DF-2026-2 to
    `failed`; `a91d753b` (2026-10-22) re-closed all three. A backfill must not treat those
    intermediate states as the record.
