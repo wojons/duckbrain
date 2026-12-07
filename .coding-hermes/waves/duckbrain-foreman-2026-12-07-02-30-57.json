@@ -1,0 +1,27 @@
+{
+  "tick": "duckbrain-foreman-2026-12-07-02-30-57",
+  "block": "BUG-039",
+  "block_reason": "RESUME-FIRST: last tick duckbrain-foreman-2026-12-07-01-17-11 landed DB-5 (judged c74e2c73 PASS, live-adoption arm deferred) and filed BUG-039 (P1 boot-window duckdb stack-smash, proven pre-existing on pristine 21504179). BUG-039 is the unblocker for both owner-gated restarts (DB-5 live adoption + DUCKBRAIN-001). Top DRIVE block S3-HISTORY-PUSH-STALL-001 holds only S3-READ-AMPLIFICATION-001, deferred owner-gated to 2026-12-15 (compaction authorization; its BREW note conflicts with the row's own AC — conflict unresolved, not dispatched).",
+  "path": "serial",
+  "serial_reason": "slots = max(1, min(6, 16 - ceil(14.41))) = 1; loadavg 14.41/16c at 02:35 -05 — box loaded. Serial is the loaded-box fallback per tick law; one worker dispatched, not idle.",
+  "wave_budget": 12,
+  "slots": 1,
+  "base_sha": "a2aaaed85d962e2785c529d0b29d918619e8b31f",
+  "workers": [
+    {
+      "row": "BUG-039",
+      "title": "P1 — native daemon crash when a table write lands seconds after boot: duckdb 1.4.4 binding aborts with *** stack smashing detected *** in MbedTlsWrapper::ComputeSha256Hash",
+      "worktree": "/home/kara/worktrees/duckbrain-BUG-039",
+      "branch": "wt/BUG-039",
+      "brief": "/tmp/brief-BUG-039-df20261207-0230.md",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "seat_probe": "PROBE-OK pre-dispatch (hermes -z, 02:33Z); served seat to be verified from session_model_usage after first substantive call",
+      "gitreins_task": "BUG-039"
+    }
+  ],
+  "excluded_rows": [
+    {"row": "S3-READ-AMPLIFICATION-001", "reason": "deferred owner-gated (compaction authorization, review 2026-12-15); BREW note vs row AC conflict unresolved"},
+    {"row": "DB-5", "reason": "landed+judged 2026-12-07-01-17-11; remaining live-adoption arm blocked on BUG-039 restart safety + daemon restart is owner-gated; defer_review_by 2026-12-21"}
+  ]
+}

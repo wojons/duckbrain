@@ -4590,3 +4590,21 @@ tasks:
   status: complete
   created_at: '2026-12-07T01:21:22.111491+00:00'
   completed_at: '2026-12-07T02:00:08.438556+00:00'
+- id: BUG-039
+  title: 'Fix boot-window native crash: first table write after daemon boot aborts
+    with duckdb stack smash'
+  criteria:
+  - 'PROOF: a regression test boots a scratch daemon with isolated DUCKBRAIN_NAMESPACES_PATH
+    and scratch writer-role auth, asserts an IMMEDIATE first table write returns 201
+    with the process alive, and fails loudly rather than skipping when the daemon
+    is degraded; the test sits under the repo vitest include (src/**/*.test.ts) and
+    passes under npx vitest run <its path> after pnpm build:cli'
+  - "FAILIF: at the fix tip a controlled loop of immediate post-boot table writes\
+    \ loses any write to a native abort (stack smashing / process death) \u2014 every\
+    \ write in the loop must return HTTP 201 with the daemon alive, matching the 0/6-survive\
+    \ pre-fix control"
+  - 'PROOF: pnpm tsc --noEmit exits 0 at the fix tip and the worker report names the
+    root cause (where the first write races duckdb connection init) and the fix shape
+    (eager warm-up, queued writes, or justified binding change)'
+  status: in_progress
+  created_at: '2026-12-07T02:36:28.378940+00:00'
