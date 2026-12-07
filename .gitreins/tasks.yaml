@@ -4662,3 +4662,13 @@ tasks:
   status: complete
   created_at: '2026-12-07T08:01:50.488092+00:00'
   completed_at: '2026-12-07T09:03:39.483052+00:00'
+- id: README-19-R4
+  title: P2 concurrency fix for DuckDB getSingletonConnection search abort
+  criteria:
+  - 'PROOF: 8 concurrent searches on one namespace exit 0; 20 sequential replays exit
+    0; no glibc sysmalloc; no ''Connection was never established''. Source change
+    in src/duckdb/connection.ts seam + tests. FAILIF: if any concurrent search exits
+    non-zero or aborts.'
+  status: complete
+  created_at: '2026-12-07T09:16:36.371546+00:00'
+  completed_at: '2026-12-07T10:34:10.585952+00:00'
