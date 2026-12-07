@@ -115,10 +115,10 @@ Prefer the step-by-step path? See Prerequisites below.
 
 #### Prerequisites
 
-You need **git**, **Node.js 22+**, and **pnpm 12**. The repository pins the tested pnpm release (`12.4.2`) in `package.json`. On a fresh Debian/Ubuntu box that only has git:
+You need **git**, **Node.js 22 or 24**, and **pnpm 12** (why: the note below). The repository pins the tested pnpm release (`12.4.2`) in `package.json`. On a fresh Debian/Ubuntu box that only has git:
 
 ```bash
-# Node.js 22+ via nvm (~11s on a fresh box), or install from nodejs.org / your distro's packages
+# Node.js 22 (or 24) via nvm (~11s on a fresh box), or install from nodejs.org / your distro's packages
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash
 . ~/.nvm/nvm.sh   # or open a new shell
 nvm install 22 && nvm use 22
@@ -130,6 +130,8 @@ export PATH="$HOME/.local/bin:$PATH"
 corepack prepare pnpm@12.4.2 --activate
 pnpm --version  # expect 12.4.2
 ```
+
+> **Node version note:** the bundled duckdb dependency ships prebuilt binaries only for Node.js 22 and 24 (duckdb 1.4.4 has prebuilds for node ABI v127 and v137, none for v147). On Node.js 26 or newer `pnpm install` currently **fails**: it falls back to building duckdb from source, and that build needs Python's `distutils` module, which was removed in Python 3.12+. Use Node.js 22 or 24 until upstream ships prebuilds for the newer ABI.
 
 Add `$HOME/.local/bin` to your shell profile so `pnpm` remains on `PATH` in new shells.
 
@@ -577,7 +579,7 @@ Semantic search (`recall` with `query`) ranks candidates by cosine similarity us
 
 ## Requirements
 
-- Node.js 22+
+- Node.js 22 or 24 (duckdb prebuilds; Node.js 26 or newer fails `pnpm install` — see Prerequisites)
 - Git
 - DuckDB (bundled)
 
