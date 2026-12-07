@@ -138,10 +138,10 @@ describe("RETR-004: memory-as-of — CLI recall --as-of", () => {
     } finally {
       restore();
     }
-    const output = logs.join("\n");
-    expect(output).toContain("Found 1 memories");
-    expect(output).toContain("cli first memory");
-    expect(output).not.toContain("cli second memory");
+    const memories = JSON.parse(logs.join("")); // SUPERSEDED BY DOGFOOD-032: JSON array stdout
+    expect(memories).toHaveLength(1);
+    expect(JSON.stringify(memories)).toContain("cli first memory");
+    expect(JSON.stringify(memories)).not.toContain("cli second memory");
   });
 
   it("--as-of=<date> resolves to the nearest commit at-or-before it", async () => {
@@ -155,10 +155,10 @@ describe("RETR-004: memory-as-of — CLI recall --as-of", () => {
     } finally {
       restore();
     }
-    const output = logs.join("\n");
-    expect(output).toContain("Found 1 memories");
-    expect(output).toContain("cli first memory");
-    expect(output).not.toContain("cli second memory");
+    const memories = JSON.parse(logs.join("")); // SUPERSEDED BY DOGFOOD-032: JSON array stdout
+    expect(memories).toHaveLength(1);
+    expect(JSON.stringify(memories)).toContain("cli first memory");
+    expect(JSON.stringify(memories)).not.toContain("cli second memory");
   });
 
   it("current-state recall (no --as-of) still returns both rows", async () => {
@@ -171,10 +171,11 @@ describe("RETR-004: memory-as-of — CLI recall --as-of", () => {
     } finally {
       restore();
     }
-    const output = logs.join("\n");
-    expect(output).toContain("Found 2 memories");
-    expect(output).toContain("cli first memory");
-    expect(output).toContain("cli second memory");
+    const memories = JSON.parse(logs.join("")); // SUPERSEDED BY DOGFOOD-032: JSON array stdout
+    expect(memories).toHaveLength(2);
+    const text = JSON.stringify(memories);
+    expect(text).toContain("cli first memory");
+    expect(text).toContain("cli second memory");
   });
 
   it("an invalid --as-of value exits cleanly with a message", async () => {

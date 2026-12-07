@@ -104,7 +104,7 @@ describe("RETR-007: CLI search --all-namespaces", () => {
     });
   });
 
-  it("union results print each hit's source namespace in the header", async () => {
+  it("union results carry each hit's source namespace on the printed hits", async () => {
     vi.mocked(searchTool).mockResolvedValue({
       memories: [
         unionHit("m1", "/proj/s3-config", "search-retr007-a"),
@@ -120,8 +120,15 @@ describe("RETR-007: CLI search --all-namespaces", () => {
     const { logs } = await capture(() =>
       runHumanCLI("search", ["S3", "--all-namespaces"]),
     );
-    expect(logs.some((l) => l.includes("[ns: search-retr007-a]"))).toBe(true);
-    expect(logs.some((l) => l.includes("[ns: search-retr007-b]"))).toBe(true);
+    // SUPERSEDED BY DOGFOOD-032: search stdout is the machine-parseable
+    // result object; the per-hit source namespace the old "[ns: ...]"
+    // header suffix surfaced is the hits' own namespace field.
+    const result = JSON.parse(logs.join(""));
+    expect(result.memories.map((m: { namespace?: string }) => m.namespace)).toEqual([
+      "search-retr007-a",
+      "search-retr007-b",
+    ]);
+    expect(result.namespace).toBe("all");
   });
 
   it("warns on stderr when index-less namespaces were skipped", async () => {
@@ -159,7 +166,12 @@ describe("RETR-007: CLI search --all-namespaces", () => {
       runHumanCLI("search", ["S3", "--all-namespaces"]),
     );
     expect(rejected).toBe(false);
-    expect(logs.some((l) => l.includes("No memories found"))).toBe(true);
+    // SUPERSEDED BY DOGFOOD-032: search stdout is the machine-parseable
+    // result object; the zero-hit union surfaces as result.memories: [] and
+    // the skip note stays on stderr.
+    const result = JSON.parse(logs.join(""));
+    expect(result.memories).toEqual([]);
+    expect(result.namespacesSkipped).toEqual(["dogfood-ns2"]);
     expect(errors.some((e) => e.includes("✗"))).toBe(false);
     expect(errors.some((e) => e.includes("skipped 1 namespace"))).toBe(true);
     expect(errors.some((e) => e.includes("dogfood-ns2"))).toBe(true);

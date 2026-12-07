@@ -455,10 +455,10 @@
   },
   "docs/guide/cli-reference.md:152": {
     "mode": "execute",
-    "claim": "`duckbrain search` answers for a term, a pattern scoped to a namespace, and `--all-namespaces`; keyword search is offline.",
+    "claim": "`duckbrain search` answers for a term, a pattern scoped to a namespace, and `--all-namespaces`; keyword search is offline. SUPERSEDED BY DOGFOOD-032: stdout is the machine-parseable result object (no \"Found N\"/\"No memories found\" prose), so the check expects the result envelope.",
     "checks": {
       "stdout": [
-        "Found|No memories found"
+        "\"memories\""
       ]
     }
   },

@@ -104,20 +104,20 @@ describe("RETR-008: CLI search highlight printing", () => {
     const { logs } = await capture(() =>
       runHumanCLI("search", ["GAP-020", "--namespace=chat-archive"]),
     );
-    // The highlighted display form is what the CLI prints.
-    expect(logs.some((l) => l.includes("<mark>GAP-020</mark>"))).toBe(true);
-    // The raw snippet is NOT printed in place of the highlight.
-    expect(logs.some((l) => l.includes("…for the GAP-020 harness…"))).toBe(
-      false,
-    );
-    // Header surfaces key + timestamp + domain for the dated chat row.
-    expect(
-      logs.some((l) =>
-        l.includes(
-          "/chats/karahermes-set/2026-06-26 [message · 2026-08-07T09:26:26.867Z]",
-        ),
-      ),
-    ).toBe(true);
+    // SUPERSEDED BY DOGFOOD-032: search stdout is the machine-parseable
+    // result object (JSON); a <mark> highlight is no longer substituted
+    // into a human header. The invariants the old assertions protected —
+    // highlighted display form present, raw snippet not substituted for it,
+    // key+timestamp+domain still readable — restate on the printed fields.
+    const result = JSON.parse(logs.join(""));
+    expect(result.memories).toHaveLength(1);
+    const hit = result.memories[0];
+    expect(hit.highlightedSnippet).toContain("GAP-020");
+    expect(hit.snippet).toContain("…for the GAP-020 harness…");
+    expect(hit.highlightedSnippet).not.toBe(hit.snippet);
+    expect(hit.key).toBe("/chats/karahermes-set/2026-06-26");
+    expect(hit.domain).toBe("message");
+    expect(hit.timestamp).toBe("2026-08-07T09:26:26.867Z");
   });
 
   it("falls back to the raw snippet when a hit carries no highlight", async () => {

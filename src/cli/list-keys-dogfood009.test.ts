@@ -29,7 +29,16 @@ function mockKeys(keys: string[], hasMore: boolean = false) {
   });
 }
 
-describe("DOGFOOD-009: CLI list-keys plain-text tree", () => {
+describe("DOGFOOD-009 → SUPERSEDED BY DOGFOOD-032: CLI list-keys JSON stdout", () => {
+  // SUPERSEDED (2026-12-07, DOGFOOD-032): the indented plain-text tree view of
+  // the CLI is gone — `list-keys` stdout is machine-parseable JSON so read
+  // verbs pipe through jq. The invariant DOGFOOD-009 protected (leading-slash
+  // keys never leak an empty "" root, folder structure stays discoverable)
+  // is restated on the JSON shape: the keys array keeps leading-slash
+  // segments with no empty entries, and the shared tree builder the REST
+  // /api/keys route uses (tested below) still folds the same arrays, so the
+  // CLI and API never drift.
+
   let logs: string[];
   let logSpy: ReturnType<typeof vi.spyOn>;
 
@@ -47,7 +56,7 @@ describe("DOGFOOD-009: CLI list-keys plain-text tree", () => {
     logSpy.mockRestore();
   });
 
-  it("renders an indented tree with folders and leaves, not JSON", async () => {
+  it("prints the key list as JSON with leading-slash segments and no empty root", async () => {
     mockKeys([
       "/projects/duckbrain/status",
       "/projects/duckbrain/other",
@@ -56,52 +65,47 @@ describe("DOGFOOD-009: CLI list-keys plain-text tree", () => {
 
     await runHumanCLI("list-keys", ["--depth=3"]);
 
-    const output = logs.join("\n");
-
-    // Header is preserved
-    expect(logs[0]).toBe("Keys (3 total):");
-
-    // Folders render with trailing slash at their depth
-    expect(output).toContain("/notes/");
-    expect(output).toContain("/projects/");
-    expect(output).toContain("  /projects/duckbrain/");
-
-    // Leaves render without trailing slash, nested under their folders
-    expect(output).toContain("  /notes/personal\n");
-    expect(output).toContain("    /projects/duckbrain/status");
-    expect(output).toContain("    /projects/duckbrain/other");
-
-    // No JSON artifacts anywhere in the output
-    expect(output).not.toContain('""');
-    expect(output).not.toContain("{");
-    expect(output).not.toContain("}");
-
-    // Root-level entries start at the first real segment (no empty root)
-    const treeLines = logs.slice(1);
-    for (const line of treeLines) {
-      expect(line).toMatch(/^\s*\//);
+    const parsed = JSON.parse(logs.join(""));
+    expect(parsed.keys).toEqual([
+      "/projects/duckbrain/status",
+      "/projects/duckbrain/other",
+      "/notes/personal",
+    ]);
+    for (const key of parsed.keys) {
+      expect(key).toMatch(/^\//);
+      expect(key).not.toContain("//");
     }
+    expect(parsed.hasMore).toBe(false);
+    expect(parsed.nextOffset).toBeNull();
   });
 
-  it("keeps the pagination hint when hasMore is true", async () => {
+  it("surfaces pagination as machine fields when hasMore is true", async () => {
     mockKeys(["/a", "/b"], true);
 
     await runHumanCLI("list-keys", []);
 
-    const output = logs.join("\n");
-    expect(output).toContain("Keys (2 total):");
-    expect(output).toContain("--offset=50");
+    const parsed = JSON.parse(logs.join(""));
+    expect(parsed.keys).toEqual(["/a", "/b"]);
+    expect(parsed.hasMore).toBe(true);
+    // The next-page pointer of the old --offset hint is carried by the
+    // nextOffset field; the JSON object always exposes it.
+    expect("nextOffset" in parsed).toBe(true);
   });
 
-  it("prints 'No keys found' for an empty key list", async () => {
+  it("prints a valid JSON listing with an empty keys array for an empty key list", async () => {
     mockKeys([]);
 
     await runHumanCLI("list-keys", []);
 
-    expect(logs).toEqual(["No keys found"]);
+    expect(JSON.parse(logs.join(""))).toEqual({
+      keys: [],
+      hasMore: false,
+      nextOffset: null,
+      prefixes: {},
+    });
   });
 
-  it("prints 'No keys found' when keys are missing from the result", async () => {
+  it("prints a valid JSON listing when keys are missing from the result", async () => {
     mockedListKeysTool.mockResolvedValue({
       hasMore: false,
       nextOffset: null,
@@ -110,7 +114,8 @@ describe("DOGFOOD-009: CLI list-keys plain-text tree", () => {
 
     await runHumanCLI("list-keys", []);
 
-    expect(logs).toEqual(["No keys found"]);
+    const parsed = JSON.parse(logs.join(""));
+    expect(parsed).toEqual({ hasMore: false, nextOffset: null, prefixes: {} });
   });
 });
 

@@ -129,7 +129,9 @@ describe("DOGFOOD-027 + CLI-FIX-001: recall space-form flags", () => {
     );
     // No "Invalid --as-of value 'true'" failure.
     expect(errors.join("\n")).not.toContain("Invalid --as-of value 'true'");
-    expect(logs.join("\n")).toContain("No memories found");
+    // SUPERSEDED BY DOGFOOD-032: the zero-hit recall body is the
+    // machine-parseable empty JSON array, not the "No memories found" line.
+    expect(logs.join("\n").trim()).toBe("[]");
   });
 
   it("--as-of=<ref> (equals form) is unchanged", async () => {

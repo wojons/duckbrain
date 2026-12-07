@@ -123,11 +123,18 @@ describe("RETR-003: time-scoped recall — CLI recall flags", () => {
       restore();
     }
 
-    const output = calls.join("\n");
-    expect(output).toContain("Found 2 memories");
-    expect(output).toContain("inside window one");
-    expect(output).toContain("inside window two");
-    expect(output).not.toContain("outside window");
+    // SUPERSEDED BY DOGFOOD-032: recall stdout is machine-parseable. Multi-
+    // result reads print the memories as one JSON array instead of the old
+    // "Found N memories:" header + per-record blocks; the invariant the
+    // header protected (results are returned, not swallowed) is asserted on
+    // the parsed array now.
+    const memories = JSON.parse(calls.join(""));
+    expect(Array.isArray(memories)).toBe(true);
+    expect(memories).toHaveLength(2);
+    const text = JSON.stringify(memories);
+    expect(text).toContain("inside window one");
+    expect(text).toContain("inside window two");
+    expect(text).not.toContain("outside window");
   });
 
   it("--between expands to the same window", async () => {
@@ -142,9 +149,10 @@ describe("RETR-003: time-scoped recall — CLI recall flags", () => {
       restore();
     }
 
-    const output = calls.join("\n");
-    expect(output).toContain("Found 2 memories");
-    expect(output).not.toContain("outside window");
+    // SUPERSEDED BY DOGFOOD-032: JSON array contract (see above).
+    const memories = JSON.parse(calls.join(""));
+    expect(memories).toHaveLength(2);
+    expect(JSON.stringify(memories)).not.toContain("outside window");
   });
 
   it("--help lists the new time-scoped flags", async () => {

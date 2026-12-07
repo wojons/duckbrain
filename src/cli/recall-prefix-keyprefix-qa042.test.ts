@@ -100,7 +100,9 @@ describe("QA-DUCKBRAIN-042: recall argv carries the prefix as keyPrefix", () => 
     // nothing. Explicit (not objectContaining) so a new alias fails here.
     expect(Object.keys(input)).not.toContain("prefix");
     expect(Object.keys(input)).not.toContain("mode");
-    expect(logs.join("\n")).toContain("No memories found");
+    // SUPERSEDED BY DOGFOOD-032: zero-hit recall prints the machine-parseable
+    // empty JSON array, not the "No memories found" line.
+    expect(logs.join("\n").trim()).toBe("[]");
   });
 
   it("--prefix /team/roster/ (space form) reaches the tool identically", async () => {
@@ -184,11 +186,12 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
   /** Keys printed by the CLI's pretty-printed memory dump (formatMemory uses
    *  JSON.stringify(x, 2), so one console.log entry can span several lines —
    *  split them before matching the `"key":` lines). */
-  function printedKeys(logs: string[]): string[] {
-    return logs
-      .flatMap((line) => line.split("\n"))
-      .filter((line) => line.trimStart().startsWith('"key":'))
-      .map((line) => line.trim().replace(/^"key":\s*"/, "").replace(/",$/, ""));
+  // SUPERSEDED BY DOGFOOD-032: recall stdout is machine-parseable — the
+  // multi-result body is one JSON array (no "Found N memories" header),
+  // so the tests parse the array instead of scraping lines.
+  function parsedMemories(logs: string[]): { key: string }[] {
+    const arr = JSON.parse(logs.join(""));
+    return Array.isArray(arr) ? arr : [];
   }
 
   beforeAll(() => {
@@ -232,8 +235,8 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
       ]),
     );
     const out = logs.join("\n");
-    expect(out).toContain(`Found ${ROSTER_COUNT} memories`);
-    const keys = printedKeys(logs);
+    expect(out).not.toContain("Found ");
+    const keys = parsedMemories(logs).map((m) => String(m.key));
     expect(keys.length).toBe(ROSTER_COUNT);
     for (const key of keys) {
       expect(key.startsWith("/team/roster/")).toBe(true);
@@ -253,12 +256,11 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
         "--limit=100",
       ]),
     );
-    expect(printedKeys(logs).length).toBe(0);
-    // Zero rows print the CLI's long-standing empty-result line (the
-    // "Found N memories" header only renders for N > 0; DOGFOOD-027 asserts
-    // this wording) — the contract IS zero, not the header text.
-    expect(logs.join("\n")).toContain("No memories found");
-    expect(logs.join("\n")).not.toContain("Found ");
+    expect(parsedMemories(logs)).toEqual([]);
+    // SUPERSEDED BY DOGFOOD-032: zero rows print a machine-parseable empty
+    // JSON array ("[]"), not the old "No memories found" line — the
+    // contract IS zero, and the pipe stays valid for jq without special
+    // cases.
   });
 
   it("AC3: after a connection restart, 9/0 hold — and the space form matches the = form", async () => {
@@ -287,8 +289,8 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
         "--limit=100",
       ]),
     );
-    expect(logs.join("\n")).toContain(`Found ${ROSTER_COUNT} memories`);
-    expect(printedKeys(logs).length).toBe(ROSTER_COUNT);
+    expect(parsedMemories(logs)).toHaveLength(ROSTER_COUNT);
+    expect(logs.join("\n")).not.toContain("Found ");
 
     // Space form: identical result.
     ({ logs } = await capture(() =>
@@ -299,8 +301,7 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
         "--limit=100",
       ]),
     ));
-    expect(logs.join("\n")).toContain(`Found ${ROSTER_COUNT} memories`);
-    expect(printedKeys(logs).length).toBe(ROSTER_COUNT);
+    expect(parsedMemories(logs)).toHaveLength(ROSTER_COUNT);
 
     // And the miss prefix STILL returns zero after the restart.
     ({ logs } = await capture(() =>
@@ -310,6 +311,6 @@ describe("QA-DUCKBRAIN-042: real read path — seeded 44-row scratch namespace",
         "--limit=100",
       ]),
     ));
-    expect(printedKeys(logs).length).toBe(0);
+    expect(parsedMemories(logs)).toHaveLength(0);
   });
 });

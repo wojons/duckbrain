@@ -24,7 +24,6 @@ import { listKeysTool } from "../mcp/tools/list_keys";
 import { rememberTool } from "../mcp/tools/remember";
 import { safeJsonStringify } from "../utils/serialize";
 import { parseTimeRange } from "../utils/timerange";
-import { buildKeyTree, renderKeyTreeText } from "../utils/keyTree";
 import { forgetTool } from "../mcp/tools/forget";
 import { updateMemoryRecord } from "../mcp/tools/update";
 import { squashTool, getCompactionStatsTool } from "../mcp/tools/squash";
@@ -133,18 +132,6 @@ function parseArgs(args: string[]): {
  */
 function formatMemory(memory: any): string {
   return safeJsonStringify(memory, 2);
-}
-
-/**
- * Format key list as an indented plain-text tree for human readability.
- *
- * Reuses the same hierarchical builder as the REST /api/keys route so the CLI
- * tree and the API tree never drift apart. Keys carry a leading slash
- * ("/projects/duckbrain/status"); the builder filters empty path segments, so
- * no `""` root node is produced (DOGFOOD-009).
- */
-function formatKeyTree(keys: string[], depth: number = 2): string {
-  return renderKeyTreeText(buildKeyTree(keys, depth));
 }
 
 /**
@@ -655,14 +642,8 @@ async function recallCommand(args: string[]): Promise<void> {
     // (ignore_errors=true) — so a short page has to announce itself.
     auditNamespace(resolveNamespacePath(input.namespace));
 
-    if (result.memories && result.memories.length > 0) {
-      console.log(`Found ${result.memories.length} memories:`);
-      for (const memory of result.memories) {
-        console.log(formatMemory(memory));
-      }
-    } else {
-      console.log("No memories found");
-    }
+    // Exact lookups expose the record directly; multi-result reads use an array.
+    console.log(formatMemory(flags.key ? (result.memories?.[0] ?? null) : (result.memories ?? [])));
   } catch (error) {
     console.error("Error:", error instanceof Error ? error.message : error);
     process.exit(1);
@@ -812,22 +793,7 @@ async function searchCommand(args: string[]): Promise<void> {
       );
     }
 
-    if (result.memories.length > 0) {
-      const noun = result.memories.length === 1 ? "memory" : "memories";
-      const totNoun = result.total === 1 ? "match" : "matches";
-      console.log(
-        `Found ${result.memories.length} ${noun} (${result.total} total ${totNoun}):`,
-      );
-      for (const memory of result.memories) {
-        console.log("");
-        console.log(
-          `=== ${memory.key} [${memory.domain} · ${memory.timestamp}] (score ${memory.score.toFixed(4)})${allNamespaces ? ` [ns: ${memory.namespace}]` : ""} ===`,
-        );
-        console.log(memory.highlightedSnippet ?? memory.snippet);
-      }
-    } else {
-      console.log("No memories found");
-    }
+    console.log(safeJsonStringify(result, 2));
 
     // RETR-007: a union that skipped index-less namespaces is partial —
     // say so on stderr so operators know to rebuild before trusting it.
@@ -918,18 +884,7 @@ async function listKeysCommand(args: string[]): Promise<void> {
   try {
     const result = await listKeysTool(input);
 
-    if (result.keys && result.keys.length > 0) {
-      console.log(`Keys (${result.keys.length} total):`);
-      console.log(formatKeyTree(result.keys, input.depth || 2));
-
-      if (result.hasMore) {
-        console.log(
-          `\nPage ${Math.floor(input.offset / input.limit) + 1} - Use --offset=${input.offset + input.limit} for next page`,
-        );
-      }
-    } else {
-      console.log("No keys found");
-    }
+    console.log(safeJsonStringify(result, 2));
   } catch (error) {
     console.error("Error:", error instanceof Error ? error.message : error);
     process.exit(1);
