@@ -33,6 +33,7 @@ import {
   type TableFormat,
 } from "../schema/table-registry.js";
 import { declareTable, TableDeclareError, DECLARE_COLUMN_TYPES } from "../tables/declare.js";
+import { adoptNamespaceTables, censusSchemaAdoption, TableAdoptionError } from "../tables/adoption.js";
 import { auditNamespaceTableKeys } from "../tables/audit.js";
 import { addColumn, retypeColumn, type BackfillPolicy } from "../serialization/ddl.js";
 import { ApiError } from "../http/middleware/errorHandler.js";
@@ -167,6 +168,53 @@ export const TABLES_AUDIT_KEYS_USAGE = `Usage: duckbrain tables audit-keys --nam
 Read every declared table and report duplicate primary-key values. Tables
 without a primary key are reported explicitly. This command is read-only.`;
 
+export const TABLES_CENSUS_USAGE = `Usage: duckbrain tables census [--root <path>]
+
+DB-5 declared-schema adoption census. READ-ONLY: scans a namespaces root and
+reports, per namespace, whether its tables are declared in the SUPA-6
+schema.json, how many legacy tables/<table>.table.json declarations remain,
+and the namespace's write volume (data rows + last write day). Prints a JSON
+report: totals, every namespace sorted by write volume, and topWriteVolume
+(the top-3 write-volume namespaces with their declaration status).
+
+The root defaults to the configured namespacesPath (DUCKBRAIN_NAMESPACES_PATH
+honored); --root scans a COPY of the data instead without touching it.
+
+Example output (trimmed):
+  {
+    "root": "/data/namespaces",
+    "namespaceCount": 2,
+    "totals": { "schemaTableCount": 0, "legacyTableCount": 3, "dataRows": 4200 },
+    "namespaces": [
+      { "ns": "agents", "schemaPresent": false, "schemaTableCount": 0,
+        "legacyTableCount": 2, "dataRows": 4000, "lastWriteDay": "2026-12-06",
+        "declarationStatus": "legacy" }
+    ],
+    "topWriteVolume": [ ...same rows, first three... ]
+  }
+
+Adopt a namespace with: duckbrain tables adopt <namespace>`;
+
+export const TABLES_ADOPT_USAGE = `Usage: duckbrain tables adopt <namespace> [--root <path>] [--dry-run]
+
+DB-5 declared-schema adoption: convert every legacy
+tables/<table>.table.json declaration in the namespace into the SUPA-6
+schema.json document, through the same fenced, validated, journaled,
+real-loader-proven write path as 'duckbrain tables declare'. The table's
+data keeps its existing JSONL file (the declared storage path IS the legacy
+glob). After the merged schema document is proven loadable, each legacy
+declaration file is RENAMED to <name>.table.json.adopted — never deleted —
+so schema.json becomes authoritative.
+
+Idempotent: a namespace with nothing left to adopt succeeds as a no-op.
+All-or-nothing: a table without a primary key, an unknown column type, an
+unparseable/invalid schema.json, or a conflicting existing declaration
+refuses the WHOLE adoption before any legacy file is renamed.
+
+  --dry-run   Print the adoption plan without writing anything.
+  --root      Operate on a copy of the namespaces root (read/write there,
+              never on the live data).`;
+
 /** A usage/validation failure. The bin layer prints it and exits 1. */
 export class TablesCliError extends Error {}
 
@@ -182,8 +230,12 @@ function printHelp(): void {
   duckbrain tables insert <namespace> <table> '<row-or-array-json>'
   duckbrain tables update <namespace> <table> pk=eq.value '<patch-json>'
   duckbrain tables delete <namespace> <table> pk=eq.value
+  duckbrain tables census [--root <path>]          (read-only)
+  duckbrain tables adopt <namespace> [--dry-run] [--root <path>]
 
-${TABLES_DECLARE_USAGE}\n\n${TABLES_ALTER_USAGE}\n\n${TABLES_AUDIT_KEYS_USAGE}`,
+${TABLES_DECLARE_USAGE}\n\n${TABLES_ALTER_USAGE}\n\n${TABLES_AUDIT_KEYS_USAGE}
+${TABLES_CENSUS_USAGE}
+${TABLES_ADOPT_USAGE}`,
   );
 }
 
@@ -538,6 +590,88 @@ function printNextSteps(
 }
 
 // ---------------------------------------------------------------------------
+// DB-5 — `tables census` (read-only adoption census) and `tables adopt`
+// ---------------------------------------------------------------------------
+
+/** Shared flag parser for the census/adopt verbs (--root, --dry-run). */
+function parseAdoptionFlags(
+  argv: string[],
+  allowDryRun: boolean,
+): { root?: string; dryRun: boolean; positional: string[] } {
+  const out: { root?: string; dryRun: boolean; positional: string[] } = {
+    dryRun: false,
+    positional: [],
+  };
+  let i = 0;
+  while (i < argv.length) {
+    const arg = argv[i]!;
+    i += 1;
+    if (allowDryRun && arg === "--dry-run") {
+      out.dryRun = true;
+      continue;
+    }
+    if (arg === "--root" || arg.startsWith("--root=")) {
+      const value = arg.startsWith("--root=")
+        ? arg.slice("--root=".length)
+        : (() => {
+            const v = argv[i];
+            i += 1;
+            if (v === undefined) fail("--root requires a value");
+            return v;
+          })();
+      out.root = value;
+      continue;
+    }
+    if (arg === "--help" || arg === "-h") {
+      console.log(allowDryRun ? TABLES_ADOPT_USAGE : TABLES_CENSUS_USAGE);
+      out.positional = ["__help__"];
+      return out;
+    }
+    if (arg.startsWith("--")) fail(`Unknown option '${arg}'`);
+    out.positional.push(arg);
+  }
+  return out;
+}
+
+/** DB-5: run the read-only declared-schema adoption census and print JSON. */
+function runCensusVerb(argv: string[]): number {
+  const flags = parseAdoptionFlags(argv, false);
+  if (flags.positional[0] === "__help__") return 0;
+  if (flags.positional.length > 0) {
+    fail("tables census takes no positional arguments (use --root <path>)");
+  }
+  const census = censusSchemaAdoption(flags.root);
+  console.log(JSON.stringify(census, null, 2));
+  return 0;
+}
+
+/** DB-5: adopt a namespace's legacy declarations into schema.json. */
+async function runAdoptVerb(argv: string[]): Promise<number> {
+  const flags = parseAdoptionFlags(argv, true);
+  if (flags.positional[0] === "__help__") return 0;
+  if (flags.positional.length !== 1) {
+    fail("a namespace is required: duckbrain tables adopt <namespace>");
+  }
+  try {
+    const result = await adoptNamespaceTables(flags.positional[0]!, {
+      rootOverride: flags.root,
+      dryRun: flags.dryRun,
+    });
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
+  } catch (error) {
+    if (
+      error instanceof TableAdoptionError ||
+      error instanceof TableDeclareError
+    ) {
+      console.error(`Error: ${error.message}`);
+      return 1;
+    }
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
 
@@ -565,6 +699,13 @@ export async function runTablesCli(argv: string[]): Promise<number> {
     const audit = auditNamespaceTableKeys(args.namespace);
     printAuditKeys(audit);
     return audit.duplicateKeys === 0 ? 0 : 1;
+  }
+  case "census":
+    // DB-5: read-only declared-schema adoption census.
+    return runCensusVerb(rest);
+  case "adopt": {
+    // DB-5: adopt a namespace's legacy declarations into schema.json.
+    return await runAdoptVerb(rest);
   }
   case "alter": {
     // DDL-EVOLVE-001: the evolution surface. Usage failures throw
@@ -628,6 +769,6 @@ export async function runTablesCli(argv: string[]): Promise<number> {
   return 0;
   }
   default:
-    return fail(`Unknown tables subcommand: '${sub}' (expected: list, select, insert, update, delete, declare, alter or audit-keys; run "duckbrain tables --help")`);
+    return fail(`Unknown tables subcommand: '${sub}' (expected: list, select, insert, update, delete, declare, alter, audit-keys, census or adopt; run "duckbrain tables --help")`);
   }
 }

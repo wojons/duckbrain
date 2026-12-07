@@ -342,7 +342,11 @@ export async function declareTable(
 // schema.json path (SUPA-6)
 // ---------------------------------------------------------------------------
 
-async function declareIntoSchemaJson(options: {
+// Exported for DB-5 schema adoption: `src/tables/adoption.ts` converts legacy
+// `tables/<table>.table.json` declarations into this SAME schema.json write
+// path (fence + validate + atomic switch + journal + real-loader proof), so a
+// CLI declaration and an adoption conversion cannot drift apart.
+export async function declareIntoSchemaJson(options: {
   ns: string;
   nsDir: string;
   root: string;

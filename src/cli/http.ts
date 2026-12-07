@@ -112,6 +112,7 @@ import {
   type EmbeddingHealthResult,
 } from "../embedding/health.js";
 import { startNamespaceWarmup } from "../http/namespace-warmup.js";
+import { warnUndeclaredWrites } from "../tables/adoption.js";
 
 /**
  * DF-0924-08: resolve the built Web UI directory (packages/ui/dist).
@@ -1541,6 +1542,16 @@ export async function startHttpMode(
     // listen(), never affects traffic (failure-tolerant by contract,
     // DUCKBRAIN_WARM_NAMESPACES=0 disables).
     startNamespaceWarmup().catch(() => {});
+
+    // DB-5: schema-adoption startup probe — WARN ONLY. Lists namespaces
+    // receiving writes without a schema.json declaration. Never refuses a
+    // write and never fails startup (best-effort by contract, mirroring the
+    // warmup above).
+    try {
+      warnUndeclaredWrites();
+    } catch {
+      // The probe is best-effort by contract.
+    }
 
     // Graceful shutdown
     const shutdown = () => {

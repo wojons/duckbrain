@@ -67,6 +67,29 @@ export const CustomToolsBlockSchema = z.object({
 export type CustomToolsBlock = z.infer<typeof CustomToolsBlockSchema>;
 
 /**
+ * DB-5 declared-schema adoption knob (`duckbrain.config.json`).
+ *
+ * `cutoff` is an ISO-8601 timestamp. UNSET (the default) = zero behavior
+ * change. When set, writes to tables that are still NOT declared in the
+ * namespace's `schema.json` AFTER the cutoff instant are refused with 403
+ * SCHEMA_ADOPTION_CUTOFF — the owner's "declared-schema migration is over"
+ * deadline. Declared tables are unaffected. Runtime env override:
+ * DUCKBRAIN_SCHEMA_ADOPTION_CUTOFF (same conventions as
+ * DUCKBRAIN_NAMESPACES_PATH — runtime-only, never persisted).
+ */
+export const SchemaAdoptionBlockSchema = z
+  .object({
+    cutoff: z
+      .string()
+      .refine(
+        (value) => !Number.isNaN(Date.parse(value)),
+        "must be an ISO-8601 timestamp (e.g. 2026-12-31T00:00:00.000Z)",
+      )
+      .optional(),
+  })
+  .default({});
+
+/**
  * Configuration schema
  */
 export const DuckBrainConfigSchema = z.object({
@@ -117,6 +140,9 @@ export const DuckBrainConfigSchema = z.object({
     maxHeapMb: 64,
     tools: [],
   }),
+
+  /** DB-5 declared-schema adoption (unset cutoff = zero behavior change) */
+  schemaAdoption: SchemaAdoptionBlockSchema.default({}),
 
   /**
    * NAMESPACE-AUTOCREATE-001: namespace-creation policy for WRITES.
@@ -841,6 +867,25 @@ function applyEnvOverrides(config: DuckBrainConfig): DuckBrainConfig {
     };
   }
 
+  // DB-5: DUCKBRAIN_SCHEMA_ADOPTION_CUTOFF overrides the declared-schema
+  // adoption cutoff at runtime (never persisted — same convention as
+  // DUCKBRAIN_NAMESPACES_PATH / DUCKBRAIN_DURABILITY_MODE). Unset/empty =
+  // the file config's value stands (which is unset by default = no
+  // enforcement). A malformed value fails config load rather than silently
+  // enforcing a garbage boundary at write time.
+  const envAdoptionCutoff = process.env.DUCKBRAIN_SCHEMA_ADOPTION_CUTOFF;
+  if (envAdoptionCutoff !== undefined && envAdoptionCutoff !== "") {
+    if (Number.isNaN(Date.parse(envAdoptionCutoff))) {
+      throw new Error(
+        `DUCKBRAIN_SCHEMA_ADOPTION_CUTOFF must be an ISO-8601 timestamp, got: ${envAdoptionCutoff}`,
+      );
+    }
+    next = {
+      ...next,
+      schemaAdoption: { cutoff: envAdoptionCutoff },
+    };
+  }
+
   return next;
 }
 
@@ -1019,6 +1064,7 @@ export function initializeConfig(
       maxHeapMb: 64,
       tools: [],
     },
+    schemaAdoption: {},
     namespaces: {
       autoCreate: true,
     },
