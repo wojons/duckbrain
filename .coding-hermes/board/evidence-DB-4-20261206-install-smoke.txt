@@ -1,0 +1,157 @@
+[smoke] clone /home/kara/worktrees/duckbrain-DB-4 @ HEAD -> /mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain
+[smoke] cloned commit: 2ecc22fb
+[smoke] === install run 1 ===
+[0;34m[DuckBrain][0m Checking dependencies...
+[0;34m[DuckBrain][0m Installing dependencies...
+Scope: all 3 workspace projects
+✓ Lockfile passes supply-chain policies (verified 3d ago)
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: /mnt/ssd/caches/hermes-pnpm/store/v11
+  Virtual store is at:             node_modules/.pnpm
+Packages: +573
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 573, reused 573, downloaded 0, added 573, done
+
+dependencies:
++ @aws-sdk/client-s3 3.1183.0
++ @modelcontextprotocol/sdk 1.32.2
++ @smithy/node-http-handler 4.14.2
++ async-mutex 0.5.0
++ bcryptjs 3.0.3
++ duckdb 1.4.4
++ express 5.3.0
++ prom-client 15.1.3
++ simple-git 4.1.0
++ tsx 4.23.15
++ uuid 14.0.3
++ zod 4.6.7
+
+devDependencies:
++ @stryker-mutator/core 10.1.1
++ @stryker-mutator/vitest-runner 10.1.1
++ @types/express 5.0.6
++ @types/node 26.6.11
++ @vitest/coverage-v8 5.1.2
++ concurrently 10.1.0
++ typescript 7.0.2
++ vitest 5.1.2
++ yaml 2.9.1
+
+Done in 4.3s using pnpm v12.4.2
+[0;32m[DuckBrain][0m Dependencies OK
+[0;34m[DuckBrain][0m Building the CLI (pnpm run build:cli)...
+$ tsc -p tsconfig.build.json
+[0;32m[DuckBrain][0m CLI built to dist/ (fast path enabled)
+[0;34m[DuckBrain][0m Agent client configuration (DuckBrain memory for your agent)
+
+  MCP server (Claude Desktop / Cursor / any MCP client):
+    {"mcpServers":{"duckbrain":{"command":"node","args":["/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js","stdio"]}}}
+
+  HTTP API:  node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js" http --port=3000
+
+  Claude Code session hooks (configure with one command):
+    node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/claude/install.mjs" --namespace <your-namespace>
+
+  Set DUCKBRAIN_AGENT_NAMESPACE and DUCKBRAIN_AGENT_SETTINGS with
+  './launch.sh install' to also configure Claude Code hooks now.
+
+[0;32m[DuckBrain][0m DuckBrain installed. Re-run './launch.sh install' any time — it is idempotent.
+[0;34m[DuckBrain][0m quick start: ./launch.sh api   (or: pnpm start http --port=3000 --auth=none)
+[smoke] === install run 2 (idempotency) ===
+[0;34m[DuckBrain][0m Checking dependencies...
+[0;32m[DuckBrain][0m Dependencies OK
+[0;34m[DuckBrain][0m Building the CLI (pnpm run build:cli)...
+$ tsc -p tsconfig.build.json
+[0;32m[DuckBrain][0m CLI built to dist/ (fast path enabled)
+[0;34m[DuckBrain][0m Agent client configuration (DuckBrain memory for your agent)
+
+  MCP server (Claude Desktop / Cursor / any MCP client):
+    {"mcpServers":{"duckbrain":{"command":"node","args":["/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js","stdio"]}}}
+
+  HTTP API:  node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js" http --port=3000
+
+  Claude Code session hooks (configure with one command):
+    node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/claude/install.mjs" --namespace <your-namespace>
+
+  Set DUCKBRAIN_AGENT_NAMESPACE and DUCKBRAIN_AGENT_SETTINGS with
+  './launch.sh install' to also configure Claude Code hooks now.
+
+[0;32m[DuckBrain][0m DuckBrain installed. Re-run './launch.sh install' any time — it is idempotent.
+[0;34m[DuckBrain][0m quick start: ./launch.sh api   (or: pnpm start http --port=3000 --auth=none)
+[smoke] === configure agent client into a scratch settings file ===
+[0;34m[DuckBrain][0m Checking dependencies...
+[0;32m[DuckBrain][0m Dependencies OK
+[0;34m[DuckBrain][0m Building the CLI (pnpm run build:cli)...
+$ tsc -p tsconfig.build.json
+[0;32m[DuckBrain][0m CLI built to dist/ (fast path enabled)
+[0;34m[DuckBrain][0m Agent client configuration (DuckBrain memory for your agent)
+
+  MCP server (Claude Desktop / Cursor / any MCP client):
+    {"mcpServers":{"duckbrain":{"command":"node","args":["/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js","stdio"]}}}
+
+  HTTP API:  node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/bin/duckbrain.js" http --port=3000
+
+  Claude Code session hooks (configure with one command):
+    node "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/duckbrain/claude/install.mjs" --namespace <your-namespace>
+
+[0;34m[DuckBrain][0m Configuring agent client (namespace: smoke, settings: /mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/settings.json)...
+Installed DuckBrain Claude Code hooks.
+  settings: /mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/settings.json
+  runtime:  /mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/duckbrain-hooks
+  namespace: smoke
+  journal: disabled
+  auth: DUCKBRAIN_API_KEY (read from the environment; not stored)
+  note: export DUCKBRAIN_API_KEY before launching Claude Code if the daemon uses --auth=apikey
+Restart Claude Code. Uninstall: node claude/install.mjs --settings '/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/settings.json' --install-dir '/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/duckbrain-hooks' --uninstall
+
+  Configured agent client: Claude Code hooks in /mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/settings.json
+  (namespace: smoke)
+
+[0;32m[DuckBrain][0m DuckBrain installed. Re-run './launch.sh install' any time — it is idempotent.
+[0;34m[DuckBrain][0m quick start: ./launch.sh api   (or: pnpm start http --port=3000 --auth=none)
+[smoke] configured agent client (scratch settings.json):
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kara/.hermes/node/bin/node",
+            "args": [
+              "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/duckbrain-hooks/hooks/duckbrain-session-start.mjs"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/kara/.hermes/node/bin/node",
+            "args": [
+              "/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/claude/duckbrain-hooks/hooks/duckbrain-journal-stop.mjs"
+            ],
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
+[smoke] agent client configuration verified in scratch settings
+[smoke] === start the installed server (hermetic env, port 3997) ===
+[smoke] server up on port 3997 (first /health answer: HTTP 200)
+{"status":"healthy","uptime":3.812457469,"timestamp":"2026-12-07T00:02:04.173Z","embedding":{"provider":"lmstudio","model":"text-embedding-qwen3-embedding-0.6b","healthy":true,"providers":[{"id":"lmstudio","healthy":true,"note":"ok"},{"id":"ollama","healthy":true,"note":"ok"},{"id":"openai","healthy":false,"note":"missing API key (DUCKBRAIN_EMBEDDING_API_KEY)"}]},"keys_error":null,"durability":{"defaultMode":"buffered","overrides":{}},"deadline_exceeded":[]}
+[smoke] create scratch namespace
+{"name":"smoke","path":"/mnt/ssd/tmp/duckbrain-install-smoke.hjAlVQ/namespaces/smoke","isDefault":false,"historyWarning":"Git history is not wired; run duckbrain s3 history wire smoke"}
+[smoke] REMEMBER (POST /api/memories):
+{"id":"c0364ab8-2d8b-4c61-b045-1e48f3bc6f8f","key":"/smoke/hello","domain":"concept","content":"install smoke memory DB-4","attributes":{},"timestamp":"2026-12-07T00:02:04.239Z","author":"totalwindupflightsystems@gmail.com","isTombstone":false,"action":"add","namespace":"smoke"}
+[smoke] RECALL (GET /api/memories/key/...):
+{"id":"c0364ab8-2d8b-4c61-b045-1e48f3bc6f8f","key":"/smoke/hello","domain":"concept","content":"install smoke memory DB-4","attributes":{},"timestamp":"2026-12-07T00:02:04.239Z","author":"totalwindupflightsystems@gmail.com","isTombstone":false,"action":"add"}
+[smoke] SMOKE OK — install is idempotent, agent client configured, remember+recall verified

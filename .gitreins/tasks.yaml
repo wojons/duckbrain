@@ -4552,5 +4552,18 @@ tasks:
     start documents exactly that install path. FAILIF: the smoke test fails or is
     not repeatable, the installed server cannot remember/recall, or README quick start
     diverges from the smoke-tested path.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-06T21:21:04.941383+00:00'
+  completed_at: '2026-12-07T00:13:44.473268+00:00'
+- id: INT-CI-101
+  title: CI counts manifest drift after FIND-001
+  criteria:
+  - 'PROOF: test-counts.json at 345611b0f41f91fc7e9087d4579ef8bae141b096 declares
+    suites=352 and tests=3028, and scripts/sync-agents-md-counts.sh --check against
+    a full vitest run at that commit exits 0 (CI ci.yml step ''Assert test-counts.json
+    matches live suite'' runs the identical script in --check mode). FAILIF: the manifest
+    numbers diverge from the live vitest summary (Test Files / Tests parenthesized
+    totals) or --check exits nonzero.'
+  status: complete
+  created_at: '2026-12-07T00:20:30.822837+00:00'
+  completed_at: '2026-12-07T00:55:31.205237+00:00'

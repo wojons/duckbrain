@@ -1,0 +1,36 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-06-23-56-18",
+  "tick_id": "duckbrain-foreman-2026-12-06-23-56-18",
+  "composed_at_utc": "2026-12-07T00:10:00Z",
+  "mode": "serial-recovery",
+  "slots_math": "max(1, min(6, 16 - ceil(15.05))) = 1 — box loaded (loadavg 15.05/13.29/15.05 on 16c); WAVE_BUDGET=12 not reachable; serial path is the loaded-box fallback, not idleness",
+  "block": "RESUME of wave duckbrain-foreman-2026-12-06-21-18-21 residue: block DB-009 row DB-4 (stranded dispatch recovery) + CI-green chore row INT-CI-101 (inline, trivial one-file via shipped script; slots<2 + trivial = inline-permitted)",
+  "workers": [],
+  "no_new_dispatch_reason": "No wave composed: slots=1 and the two actionable items are (a) recovery/merge of an ALREADY-DISPATCHED worker commit from wave 21-18-21 (foreman merge-plane work, not a new dispatch) and (b) a trivial one-file manifest regen (inline-permitted). Wave floor satisfied by the recovery leg completing real board work.",
+  "recovery": [
+    {
+      "row": "DB-4",
+      "branch": "wt/DB-4",
+      "worker_commit": "3dbef8ca",
+      "rebased_as": "2ecc22fb",
+      "base": "origin/main @ 8f57cd83",
+      "seam_check": "disjoint from FIND-001 (comm -12 empty)",
+      "merge": "FF-only, main tip = product commit (no merge commit)",
+      "judge_standalone": "58bd2ebd",
+      "judge_task_complete": "968dcd08"
+    }
+  ],
+  "inline": [
+    {
+      "row": "INT-CI-101",
+      "commit": "345611b0",
+      "why": "counts manifest sync via scripts/sync-agents-md-counts.sh from this tick's full vitest run (352/3028)"
+    }
+  ],
+  "merge_plan": "serial behind gates: build:cli + tsc --noEmit + full vitest run on merged tree, counts sync in same-series commit, push per commit, parity verify",
+  "owner_gated_standing": [
+    "FIND-001: live arms (token grant class) owner-gated; code 67b8d333 landed, AC3 verified in tree",
+    "S3-READ-AMPLIFICATION-001: production compaction arm owner-gated (PERF-DUCKBRAIN-002); box not quiet",
+    "DUCKBRAIN-001: deploy-gated arm deferred to 2026-12-13 by owner ruling"
+  ]
+}
