@@ -762,6 +762,29 @@ function canonicalColumn(column: DeclaredColumn): Record<string, unknown> {
 }
 
 /**
+ * RLS-001: canonical rendering of a table's row policy, in a fixed key order
+ * (read before write; each rule column-before-equals), so two tables that
+ * differ ONLY in policy — or in a policy's rules — render different text.
+ * Omitting the policy here used to make a policy-dropping redeclaration look
+ * byte-identical to the stored table (DDL-EVOLVE-003) and silently rewrite
+ * schema.json without it.
+ */
+function canonicalPolicy(policy: TablePolicy): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (policy.read !== undefined)
+    out.read = {
+      column: policy.read.column,
+      equals: policy.read.equals,
+    };
+  if (policy.write !== undefined)
+    out.write = {
+      column: policy.write.column,
+      equals: policy.write.equals,
+    };
+  return out;
+}
+
+/**
  * Canonical JSON text for a document: fixed key order, tables/views sorted by
  * name, 2-space indent, trailing newline. A logical no-op therefore produces
  * byte-identical text, which is what makes create-table idempotency provable.
@@ -776,6 +799,12 @@ export function formatSchemaDocument(document: SchemaDocument): string {
       rowShape: table.rowShape,
       keyColumns: [...table.keyColumns],
       columns: table.columns.map(canonicalColumn),
+      // RLS-001 (DDL-EVOLVE-003): the policy is part of the canonical
+      // contract — a policy difference is a contract difference, never an
+      // invisible rewrite.
+      ...(table.policy !== undefined
+        ? { policy: canonicalPolicy(table.policy) }
+        : {}),
     };
   }
   const views: Record<string, unknown> = {};

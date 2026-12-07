@@ -385,12 +385,25 @@ export async function declareIntoSchemaJson(options: {
         // explicit ops (addColumn / retypeColumn) that migrate the rows. An
         // EMPTY table has no rows to strand, so force keeps working there.
         const populated = populatedRowCount(nsDir, existing.storage.path);
-        if (populated > 0)
+        if (populated > 0) {
+          // DDL-EVOLVE-003: a candidate that OMITS the declared row policy is
+          // a destructive reshape too — it would strand every row behind a
+          // gate that no longer exists. Name the dropped policy in the
+          // refusal: "addColumn / retypeColumn" cannot restore a policy, so
+          // the generic reshape advice below would point the operator at an
+          // operation that cannot fix this.
+          if (existing.policy && !candidate.policy)
+            throw new TableDeclareError(
+              `table '${table}' is declared in ${schemaFile} with a row policy and the candidate declaration omits it: --force would silently drop the policy over ${populated} live data row(s) (409 EVOLUTION_REQUIRED). Re-declare with the policy included.`,
+              "refusal",
+              "EVOLUTION_REQUIRED",
+            );
           throw new TableDeclareError(
             `table '${table}' is declared in ${schemaFile} with a different contract and currently holds ${populated} data row(s): --force would silently reshape live data (409 EVOLUTION_REQUIRED). Use an explicit evolution operation instead — addColumn or retypeColumn — over 'duckbrain tables alter', POST /api/ns/:ns/tables/:table/alter, or the MCP tables_alter tool. An empty table may still be force-declared.`,
             "refusal",
             "EVOLUTION_REQUIRED",
           );
+        }
       } else {
         refuse(
           `table '${table}' is already declared in ${schemaFile} with a different contract. Re-run with --force to replace it.`,
