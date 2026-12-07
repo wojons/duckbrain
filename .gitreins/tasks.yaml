@@ -4567,3 +4567,25 @@ tasks:
   status: complete
   created_at: '2026-12-07T00:20:30.822837+00:00'
   completed_at: '2026-12-07T00:55:31.205237+00:00'
+- id: DB-5
+  title: 'Declared-schema adoption: census command, integration test, startup warning,
+    owner cutoff, README'
+  criteria:
+  - 'PROOF: focused vitest suite covering the declared-schema census + adoption integration
+    test passes, the startup undeclared-write warning and owner-set cutoff refusal
+    are unit-tested on both arms, and grep -n ''schema.json'' README.md shows the
+    documented census command. FAILIF: census command missing or read-only-unsafe,
+    integration/warning/cutoff tests absent or red, or README lacks the census command.'
+  status: in_progress
+  created_at: '2026-12-07T01:21:20.727332+00:00'
+- id: DBR-003
+  title: Recall benchmark mis-scores an all-error run as correct refusal
+  criteria:
+  - 'PROOF: npx vitest run --config vitest.integration.config.ts tests/recall-benchmark.int.test.ts
+    exits 0 with the all-error refusal-rate regression case green, the refusal filter
+    keys on a field the scored record actually carries, and the regression test demonstrably
+    failed against pre-fix code. FAILIF: an all-error benchmark run still reports
+    correctRefusalRate N/N, or the regression test is absent or passes against pre-fix
+    code.'
+  status: in_progress
+  created_at: '2026-12-07T01:21:22.111491+00:00'
