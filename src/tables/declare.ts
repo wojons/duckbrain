@@ -307,6 +307,7 @@ export async function declareTable(
       nsDir,
       table: spec.table,
       declaration,
+      force: spec.force === true,
     });
   }
 
@@ -490,16 +491,79 @@ export async function declareIntoSchemaJson(options: {
 // legacy path (tables/<table>.table.json)
 // ---------------------------------------------------------------------------
 
+/**
+ * Key-order-insensitive deep comparison for legacy declaration objects
+ * (DDL-EVOLVE-002). An out-of-band `.table.json` may serialize keys in a
+ * different order or with different whitespace than this writer — the
+ * CONTRACT is what matters, not the bytes.
+ */
+function canonicalLegacyJson(value: unknown): string {
+  if (Array.isArray(value))
+    return `[${value.map(canonicalLegacyJson).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+    );
+    return `{${entries
+      .map(([key, item]) => `${JSON.stringify(key)}:${canonicalLegacyJson(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
 function declareLegacyFile(options: {
   ns: string;
   nsDir: string;
   table: string;
   declaration: Record<string, unknown>;
+  force: boolean;
 }): DeclareTableResult {
-  const { ns, nsDir, table, declaration } = options;
+  const { ns, nsDir, table, declaration, force } = options;
   const tablesDir = path.join(nsDir, "tables");
   const file = path.join(tablesDir, `${table}.table.json`);
   const previousText = readTextOrNull(file);
+
+  // DDL-EVOLVE-002: the legacy path used to overwrite the declaration file
+  // unconditionally — no contract check, no force gate. A `--force` on a
+  // POPULATED legacy table with a differing contract silently switched the
+  // declaration while the rows kept the old shape (the same defect the
+  // schema.json path fenced in DDL-EVOLVE-001). An identical contract keeps
+  // the historical overwrite-as-idempotent-redeclare behavior; a differing
+  // contract without --force is refused; a differing contract WITH --force is
+  // allowed only when the table holds no rows.
+  if (previousText !== null) {
+    let previous: Record<string, unknown> | null = null;
+    try {
+      previous = JSON.parse(previousText) as Record<string, unknown>;
+    } catch {
+      // An unreadable previous declaration cannot be called identical —
+      // treat it as a differing contract below.
+      previous = null;
+    }
+    const identical =
+      previous !== null &&
+      canonicalLegacyJson(previous) === canonicalLegacyJson(declaration);
+    if (!identical) {
+      if (!force) {
+        refuse(
+          `table '${table}' is already declared in ${file} with a different contract. Re-run with --force to replace it.`,
+        );
+      }
+      // The rows live at the PREVIOUS declaration's glob (namespace-relative);
+      // fall back to the candidate's glob when the old file has none.
+      const storagePath =
+        typeof previous?.glob === "string" && previous.glob.length > 0
+          ? previous.glob
+          : (declaration.glob as string);
+      const populated = populatedRowCount(nsDir, storagePath);
+      if (populated > 0)
+        throw new TableDeclareError(
+          `table '${table}' is declared in ${file} (legacy) with a different contract and currently holds ${populated} data row(s): --force would silently reshape live data (409 EVOLUTION_REQUIRED). Use an explicit evolution operation instead — adopt the table into schema.json, then addColumn or retypeColumn — over 'duckbrain tables alter', POST /api/ns/:ns/tables/:table/alter, or the MCP tables_alter tool. An empty table may still be force-declared.`,
+          "refusal",
+          "EVOLUTION_REQUIRED",
+        );
+    }
+  }
 
   fs.mkdirSync(tablesDir, { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(declaration, null, 2)}\n`);
