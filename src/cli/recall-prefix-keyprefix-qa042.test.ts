@@ -35,6 +35,18 @@ import { closeAllConnections } from "../duckdb/connection";
 import fs from "fs";
 import path from "path";
 
+// DOGFOOD-039: the CLI now rejects an explicitly-named UNKNOWN namespace
+// before the read runs (the same not-found gate `status` applies, CI run
+// 47945227155). Block A exercises argv→tool-input wiring with a fixture
+// namespace, so stage it as a real directory under the isolated test
+// namespaces root before Block A runs — Block B's beforeAll seeds it too
+// late for these arms. The flag assertions below are unchanged.
+beforeAll(() => {
+  const root = process.env.DUCKBRAIN_NAMESPACES_PATH;
+  if (!root) return;
+  fs.mkdirSync(path.join(root, "qa042-prefix"), { recursive: true });
+});
+
 vi.mock("../mcp/tools/recall", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../mcp/tools/recall")>();
   return { ...actual, recallTool: vi.fn() };
