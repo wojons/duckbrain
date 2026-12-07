@@ -1,0 +1,30 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-07-04-45-20",
+  "block": "DDL-EVOLVE-003 (block rank; row DDL-EVOLVE-002)",
+  "selected_via": "block_drive.py top DRIVE blocks; blocks 1-2 skipped: S3-HISTORY-PUSH-STALL-001 only row deferred/owner-conflict (BREW vs AC), DB-009/DB-5 deferred on owner-gated live restart arms",
+  "wave_shape": "serial",
+  "serial_reason": "slots=1 (nproc=16, loadavg1=38.28 -> 16-39 < 1 -> max(1,...)=1); box loaded",
+  "wave_budget": 12,
+  "admitted_slots": 1,
+  "base_sha": "fc3995ce",
+  "rows": [
+    {
+      "id": "DDL-EVOLVE-002",
+      "priority": "P2",
+      "status_at_pick": "pending",
+      "worktree": "/home/kara/worktrees/duckbrain-DDL-EVOLVE-002",
+      "branch": "wt/DDL-EVOLVE-002",
+      "model": "z-ai/glm-5.3-flashx",
+      "provider": "commandcode",
+      "brief": "/tmp/brief-DDL-EVOLVE-002-df20261207-0445.md",
+      "seam": "src/tables/declare.ts legacy declare path; fixture test beside src/http/routes/tables-evolve-ddlevolve001.test.ts",
+      "excluded_rows_same_seam": ["DDL-EVOLVE-003 (sameCanonicalTable/RLS policy seam, same declare.ts + ddl.ts files)"]
+    }
+  ],
+  "skipped_rows": [
+    {"id": "S3-READ-AMPLIFICATION-001", "reason": "deferred=true; owner-authorization conflict (BREW standing-auth claim vs AC owner-gate) unresolved per tick 2026-12-07-02-30-57"},
+    {"id": "DB-5", "reason": "deferred=true; remaining arms owner-gated live :3000 restart"},
+    {"id": "DUCKBRAIN-001", "reason": "deferred=true; live-probe 401 thread needs token/credential work"},
+    {"id": "DISPATCH-GATEWAY-001", "reason": "gateway plane, ops/owner-owned, not duckbrain product code"}
+  ]
+}
