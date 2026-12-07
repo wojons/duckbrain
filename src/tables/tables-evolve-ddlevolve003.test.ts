@@ -203,6 +203,21 @@ beforeAll(async () => {
   });
   expect(audits.format).toBe("schema.json");
 
+  // `stats`: EMPTY (no seeded rows), declared with a read-only row policy —
+  // the judge-991c037d failure-mode-0 target: a policy-dropping force must be
+  // refused even with ZERO data rows (the policy would still vanish from the
+  // served schema).
+  const stats = await declareTable({
+    ns: NS,
+    table: "stats",
+    columns: [
+      { name: "id", type: "string" },
+      { name: "tenant", type: "string" },
+    ],
+    policy: AUDITS_POLICY,
+  });
+  expect(stats.format).toBe("schema.json");
+
   // `ledger`: declared WITHOUT a policy through the ddl.ts coordinator — the
   // genuinely-identical replay control (AC-3).
   const ledger = await createTable(
@@ -303,6 +318,44 @@ describe("DDL-EVOLVE-003 AC-1: policy-dropping force redeclare is refused", () =
     expect(refused.body.code).toBe("EVOLUTION_REQUIRED");
     expect(refused.body.error).toContain("policy");
     expect(sha(schemaFile())).toBe(before);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AC-0 (judge 991c037d failure mode 0): a policy-dropping force redeclare of
+// an EMPTY policy-carrying table is ALSO refused — the EVOLUTION_REQUIRED gate
+// must not key on populated>0 for policy drops, because the policy itself is
+// lost from the served schema even with zero data rows.
+// ---------------------------------------------------------------------------
+
+describe("DDL-EVOLVE-003 AC-0: policy-dropping force on an EMPTY policy-carrying table is refused", () => {
+  it("the empty-table force refusal fires with EVOLUTION_REQUIRED and keeps the policy", async () => {
+    const before = sha(schemaFile());
+    let caught: unknown;
+    try {
+      await declareTable({
+        ns: NS,
+        table: "stats",
+        columns: [
+          { name: "id", type: "string" },
+          { name: "tenant", type: "string" },
+        ],
+        // The SAME contract minus the row policy, over an EMPTY table.
+        force: true,
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TableDeclareError);
+    const refusal = caught as TableDeclareError;
+    expect(refusal.kind).toBe("refusal");
+    expect(refusal.code).toBe("EVOLUTION_REQUIRED");
+    expect(refusal.message).toContain("policy");
+
+    // Nothing was written: the schema document is byte-identical and the
+    // empty table still carries its policy.
+    expect(sha(schemaFile())).toBe(before);
+    expect(readDocument().tables.stats?.policy).toEqual(AUDITS_POLICY);
   });
 });
 
