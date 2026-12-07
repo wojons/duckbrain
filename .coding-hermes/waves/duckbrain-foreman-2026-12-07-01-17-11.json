@@ -1,50 +1,44 @@
 {
   "tick": "duckbrain-foreman-2026-12-07-01-17-11",
   "block": "DB-009",
-  "block_note": "Top DRIVE block S3-HISTORY-PUSH-STALL-001 (98%) was skipped: its only remaining row S3-READ-AMPLIFICATION-001 is deferred:true (owner-decision: production compaction authorization; read-plan half already landed and re-verified). block_drive counted it ready — a deferred-row false positive, verified against the full row before selection. Next ranked block DB-009 (88%, 1 ready row DB-5) is the target; second wave member filled from DBR-005 block per clause 17 (cross-block fill).",
+  "final": true,
   "base_sha": "21504179",
+  "final_main": "831a3cbd0503f9754ed791797e1328c102908110",
   "slots": 3,
   "wave_budget": 12,
-  "slots_derivation": "max(1, min(6, nproc(16) - ceil(loadavg 12.04)=13)) = 3",
-  "workers": [
-    {
-      "row": "DB-5",
-      "worktree": "/home/kara/worktrees/duckbrain-DB-5",
-      "branch": "wt/DB-5",
-      "brief": "/tmp/brief-DB-5-df20261207-0117.md",
-      "model": "z-ai/glm-5.3-flashx",
-      "provider": "commandcode",
-      "gitreins_task": "DB-5"
+  "outcome": {
+    "DBR-003": {
+      "status": "closed complete",
+      "commits": ["436f0a685d5e883115701d6487be7b70653d64b4"],
+      "judge": "39be59ad PASS tier1+tier2 (printed id e7a8100a; pass_class degraded disclosed); 76ea69cc = evaluator INCOMPLETE artifact from run 1, superseded, disclosed not cited",
+      "verification": "int arm 4/4 exit 0; full unit suite 352/3028 exact; tsc clean; deletions 0; FF merge; pushed; parity 0; CI success on 436f0a68",
+      "registry": "gitreins task complete flipped registry (async grader survived a 420s foreground timeout)"
     },
-    {
-      "row": "DBR-003",
-      "worktree": "/home/kara/worktrees/duckbrain-DBR-003",
-      "branch": "wt/DBR-003",
-      "brief": "/tmp/brief-DBR-003-df20261207-0117.md",
-      "model": "z-ai/glm-5.3-flashx",
-      "provider": "commandcode",
-      "gitreins_task": "DBR-003"
+    "DB-5": {
+      "status": "landed + judged; row deferred (live-adoption arm owner-gated)",
+      "commits": ["22069f22 (worker)", "831a3cbd (foreman gate repair: surface claims + generated docs + counts sync)"],
+      "judge": "c74e2c73 PASS tier1+tier2 graded at 831a3cbd (pass_class degraded disclosed)",
+      "verification": "full merged suite 353/3045 exit 0 (after foreman repaired SURFACE-PARITY-001 unclaimed-subcommands drift); tsc clean; deletions 0; FF merge; pushed; parity 0",
+      "residual": "live namespace adoption owner-gated: restart-coupled + BUG-039 boot-window crash; census live evidence recorded (524 ns, 26 declared, 3318 legacy)",
+      "registry": "gitreins task DB-5 intentionally left in_progress as the post-unblock re-judge handle (TR-251: row non-terminal)"
+    },
+    "JUDGE-DUCKBRAIN-001": {
+      "status": "deferred superseded-by-repoint",
+      "evidence": "fourth refutation: today's graded verdicts 39be59ad + 76ea69cc on the repointed fireworks lane; TR-251 refused complete (cross-row evidence) so deferred, not force-closed"
     }
+  },
+  "filed": ["BUG-039 (P1: boot-window duckdb stack-smashing on table POST, proven pre-existing on pristine 21504179; blocks safe restarts for DUCKBRAIN-001 + DB-5 live arms)"],
+  "exclusions_final": [
+    {"rows": ["S3-READ-AMPLIFICATION-001"], "reason": "deferred owner-decision (compaction authorization)"},
+    {"rows": ["DUCKBRAIN-001"], "reason": "deferred owner-gated redeploy (2026-12-13 ruling)"},
+    {"rows": ["DDL-EVOLVE-002", "DDL-EVOLVE-003"], "reason": "same src/tables seam as DB-5 wave row; next tick candidates (declare.ts free after DB-5 merge)"},
+    {"rows": ["DISPATCH-GATEWAY-001"], "reason": "routes to gateway/ops owner"},
+    {"rows": ["JUDGE-DUCKBRAIN-002"], "reason": "AC precondition loadavg < 8 unmet at 12.04"}
   ],
-  "foreman_direct": [
-    {
-      "row": "JUDGE-DUCKBRAIN-001",
-      "action": "inline probe of tier-2 judge lane funding premise (COS 2026-11-20 re-measure says fireworks kimi-k3 lane is live); re-test now, update row with measurement",
-      "reason": "verification/probe row, row-scoped inline verification is sanctioned (clause 10); no repo code change"
-    }
-  ],
-  "exclusions": [
-    {"rows": ["DDL-EVOLVE-002", "DDL-EVOLVE-003"], "reason": "same src/tables/declare.ts seam as wave row DB-5 — not mutually independent"},
-    {"rows": ["S3-READ-AMPLIFICATION-001"], "reason": "deferred owner-decision (compaction authorization), not dispatchable"},
-    {"rows": ["DUCKBRAIN-001"], "reason": "code landed c0525cf9 (verified ancestor of main); row deferred owner-gated (live :3000 daemon redeploy ruling)"},
-    {"rows": ["DISPATCH-GATEWAY-001"], "reason": "routes to gateway/ops owner — hermes-gateway host service, not duckbrain repo code"},
-    {"rows": ["JUDGE-DUCKBRAIN-002"], "reason": "own AC precondition loadavg < nproc/2 (=8) unmet at 12.04"}
-  ],
-  "reason": "parallel wave: 2 mutually independent rows on different seams (src/tables adoption+startup probe vs scripts/recall-benchmark), no depends_on edges between them",
-  "merge": "serial behind gates: rebase on origin/main, deletions==0, full suite + test-counts sync + tsc, push, verify parity 0",
-  "canonical_gate": {
-    "porcelain": "untracked only: docs/design/memfab-handbook/* (docs-lane build artifacts), scripts/s3/__pycache__/ (generated) — path-scoped residue outside all wave rows' paths",
-    "markers": "ORIG_HEAD=8f57cd83 mtime 2026-12-06 19:02:16 == reflog 'merge wt/DB-4: Fast-forward' same second, 3 later commits pushed to origin/main -> provably stale completed-merge marker; recorded, NOT deleted (owner disposition)",
-    "live_writer_census": "no hermes chat/-z processes; no node/tsx/hermes process with cwd under any duckbrain checkout/worktree"
-  }
+  "seat_verification": "both workers z-ai/glm-5.3-flashx @ api.commandcode.ai/provider/v1 confirmed from state.db session_model_usage",
+  "disclosures": [
+    "remote wt/DB-5 branch holds pre-rebase tip 043f4dc5 (worker pushed before foreman rebase); force-with-lease needs consent on this surface; main is authoritative",
+    "judge run 1 for DBR-003 (76ea69cc) was an evaluator truncation artifact, superseded by retry 39be59ad",
+    "handoff read performed late (post-selection) rather than first act; no in-flight collision existed (prior handoff 2026-12-07T00-55-00Z had reaped its wave)"
+  ]
 }
