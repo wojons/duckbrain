@@ -4647,8 +4647,9 @@ tasks:
     the REAL keyword ?contains= path (no recallTool mock) over a real scratch namespace
     JSONL on disk and passes at the graded commit. FAILIF: the new test mocks recallTool/recall,
     or any new test fails at the graded commit.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T08:01:49.574386+00:00'
+  completed_at: '2026-12-07T08:23:59.822798+00:00'
 - id: README-20
   title: README Node requirement honesty (22/24 prebuilts, 26+ fails)
   criteria:
@@ -4658,5 +4659,6 @@ tasks:
     >= 3.12 lacking distutils) with the working nvm 22 quickstart intact. FAILIF:
     README still claims every Node >= 22 installs cleanly, or the claim was removed
     without stating the actual supported majors.'
-  status: in_progress
+  status: complete
   created_at: '2026-12-07T08:01:50.488092+00:00'
+  completed_at: '2026-12-07T09:03:39.483052+00:00'
