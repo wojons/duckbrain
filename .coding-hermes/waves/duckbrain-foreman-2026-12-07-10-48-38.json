@@ -1,0 +1,40 @@
+{
+  "wave_id": "duckbrain-foreman-2026-12-07-10-48-38",
+  "tick": "duckbrain-foreman-2026-12-07-10-48-38",
+  "created_utc": "2026-12-07T10:58:00Z",
+  "block": "PRIMARY: README-19-R4 resume (last tick's event names this block; remaining row README-22)",
+  "cross_block_fill": "fleet clause 17: slots=2 > block ready rows=1, filled from ready list (DOGFOOD-037, P1)",
+  "base_sha": "90a9b7be",
+  "slots": 2,
+  "wave_budget": 12,
+  "slot_math": "nproc=16, loadavg1=13.50 -> ceil=14, slots=min(6,16-14)=2",
+  "worker_model": "z-ai/glm-5.3-flashx",
+  "worker_provider": "commandcode",
+  "wave_path": "serial-1 (COS plan review correction: original slots=2; reviewer ruled serial at live load ~19-22 over the box's 12-load ceiling precedent from tick 07-55-13; P5 README-22 dispatched first to keep the P1 window, DOGFOOD-037 second)",
+  "rows": [
+    {
+      "id": "README-22",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-2026-12-07-104838/brief-README-22.md",
+      "worktree": "/home/kara/worktrees/duckbrain-README-22",
+      "branch": "wt/README-22",
+      "file_seam": "README.md only (docs:check gate)",
+      "status": "in_progress"
+    },
+    {
+      "id": "DOGFOOD-037",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-tick-2026-12-07-104838/brief-DOGFOOD-037.md",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-037",
+      "branch": "wt/DOGFOOD-037",
+      "file_seam": "src/mcp/server.ts + src/mcp/*.test.ts + test-counts.json",
+      "status": "in_progress"
+    }
+  ],
+  "independence": "no depends_on edges between rows (verified from tasks.jsonl); disjoint file seams (README.md vs src/mcp/*.ts); different gate surfaces (docs:check vs vitest)",
+  "excluded": [
+    {"id": "S3-READ-AMPLIFICATION-001", "reason": "ranker top block S3-HISTORY-PUSH-STALL-001 ready row is deferred=true (owner-gated compaction arm, defer_review_by 2026-12-15); landed read-plan arms already verified live 2026-12-06; not dispatchable"},
+    {"id": "DB-SEARCH-LOCK-004", "reason": "blocked (P1, auger AUG-180 substrate handoff)"},
+    {"id": "README-19-R4", "reason": "already complete"}
+  ],
+  "ci_note": "run 47800339533 (head 50cda687, board-only commit) GAP-012 drift failure superseded by 034085bf manifest sync (run 47803698792 in_progress at manifest write time); no duplicate INT-CI filed — citation only",
+  "pre_dispatch_manifest_commits_follow": true
+}
