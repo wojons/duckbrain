@@ -15,10 +15,25 @@
  * flag VALUE reached the resolver — never the literal "true".
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { runHumanCLI } from "./human";
 import { recallTool } from "../mcp/tools/recall";
 import { resolveAsOfRef } from "../git/asof";
+
+// DOGFOOD-039: the CLI now rejects an explicitly-named UNKNOWN namespace
+// before the read runs (the same not-found gate `status` applies). These
+// wiring tests exercise flag binding with fixture namespaces, so stage them
+// as real directories under the isolated test namespaces root — the flag
+// assertions below are unchanged.
+beforeAll(() => {
+  const root = process.env.DUCKBRAIN_NAMESPACES_PATH;
+  if (!root) return;
+  for (const ns of ["dogfood-scratch", "default"]) {
+    fs.mkdirSync(path.join(root, ns), { recursive: true });
+  }
+});
 
 vi.mock("../mcp/tools/recall", async () => {
   const actual = await vi.importActual<typeof import("../mcp/tools/recall")>(

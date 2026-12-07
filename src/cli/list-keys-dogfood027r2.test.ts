@@ -19,9 +19,23 @@
  * non-zero exit path asserted by the positional/sentinel tests.
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { runHumanCLI } from "./human";
 import { listKeysTool } from "../mcp/tools/list_keys";
+
+// DOGFOOD-039: the CLI now rejects an explicitly-named UNKNOWN namespace
+// before the read runs (the same not-found gate `status` applies). The
+// wiring tests below use "/pm-nsform/" as the fixture namespace — stage it
+// as a real directory under the isolated test namespaces root so the flag
+// assertions (unchanged) still reach the mocked tool. path.join normalizes
+// the "/pm-nsform/" name to "pm-nsform", matching the guard's probe path.
+beforeAll(() => {
+  const root = process.env.DUCKBRAIN_NAMESPACES_PATH;
+  if (!root) return;
+  fs.mkdirSync(path.join(root, "pm-nsform"), { recursive: true });
+});
 
 vi.mock("../mcp/tools/list_keys", async () => {
   const actual = await vi.importActual<typeof import("../mcp/tools/list_keys")>(

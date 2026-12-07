@@ -17,6 +17,7 @@
 
 import { getConfig } from "../config";
 import { resolveNamespacePath } from "../mcp/tools/shared";
+import { assertNamespaceExists } from "./namespace-guard";
 import {
   runReadOnlyQuery,
   resolveQueryTemplate,
@@ -160,6 +161,8 @@ export async function queryCommand(args: string[]): Promise<void> {
     }
     namespace = flags.namespace || getConfig().defaultNamespace || "default";
   }
+
+  assertNamespaceExists(namespace);
 
   const namespacePath = resolveNamespacePath(namespace);
 

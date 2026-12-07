@@ -45,6 +45,11 @@ async function loadS3Cli(): Promise<typeof import("../s3/cli.js")> {
   return (await import("../s3/cli.js")) as typeof import("../s3/cli.js");
 }
 import { queryCommand } from "./query";
+import {
+  assertNamespaceExists,
+  isKnownNamespace,
+  namespaceNotFoundError,
+} from "./namespace-guard";
 import { consolidateCommand } from "./consolidate";
 import { recallMetricsCommand } from "./recall-metrics";
 import { distillSessionsCommand } from "./session-distiller";
@@ -565,6 +570,9 @@ async function recallCommand(args: string[]): Promise<void> {
   // bare `--attr <name>=<value>`). Malformed pairs exit cleanly above.
   const attrFilters = collectAttrFilters(args, positional);
 
+  // Reject a missing namespace before resolving historical reads or querying.
+  assertNamespaceExists(flags.namespace || getDefaultNamespace());
+
   // RETR-003: time-scoped recall — validate + normalize --after/--before/
   // --between before they reach the tool. Invalid ISO-8601 values exit
   // cleanly with a message (no stack, no partial query).
@@ -862,6 +870,8 @@ async function listKeysCommand(args: string[]): Promise<void> {
     );
     process.exit(1);
   }
+
+  assertNamespaceExists(flags.namespace || getDefaultNamespace());
 
   const input: any = {
     namespace: flags.namespace || getDefaultNamespace(),
@@ -1506,7 +1516,10 @@ async function statusCommand(args: string[]): Promise<void> {
 
     // DF-2026-9 follow-up: an UNKNOWN explicitly-named namespace used to
     // silently resolve to the hardcoded "./memory/default" fallback and exit
-    // 0. A namespace is KNOWN when it is either (a) a key of
+    // 0. Since DOGFOOD-039 the KNOWN-namespace predicate and the not-found
+    // message live in ./namespace-guard and are shared by every CLI read
+    // verb (query/recall/list-keys gate explicit --namespace the same way):
+    // a namespace is KNOWN when it is either (a) a key of
     // config.namespaceMappings, or (b) an existing directory under the
     // resolved namespaces root (resolveNamespacesPath — the same store the
     // MCP/HTTP layer uses, honors config.namespacesPath and the
@@ -1514,21 +1527,13 @@ async function statusCommand(args: string[]): Promise<void> {
     // never prints "Status: OK" or a default path.
     let nsPath: string | undefined;
     if (namespaceExplicit) {
-      nsPath = config.namespaceMappings?.[namespace];
-      if (nsPath === undefined) {
-        const candidate = path.join(resolveNamespacesPath(), namespace);
-        if (
-          !fs.existsSync(candidate) ||
-          !fs.statSync(candidate).isDirectory()
-        ) {
-          console.error(
-            `Error: Namespace '${namespace}' does not exist. ` +
-              `Run 'duckbrain namespace list' to see available namespaces.`,
-          );
-          process.exit(1);
-        }
-        nsPath = candidate;
+      if (!isKnownNamespace(namespace)) {
+        console.error(namespaceNotFoundError(namespace));
+        process.exit(1);
       }
+      nsPath =
+        config.namespaceMappings?.[namespace] ??
+        path.join(resolveNamespacesPath(), namespace);
     } else {
       // No flag: legacy behavior — the mapped default or the fallback path.
       nsPath = config.namespaceMappings?.[namespace] || "./memory/default";

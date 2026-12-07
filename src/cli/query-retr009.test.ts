@@ -14,7 +14,8 @@
  * template registry is kept real (pure, no DB).
  */
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import fs from "node:fs";
 import { runHumanCLI } from "./human";
 import { resolveNamespacePath } from "../mcp/tools/shared";
 import {
@@ -32,6 +33,10 @@ vi.mock("../duckdb/query-surface", async () => {
     ...actual,
     runReadOnlyQuery: vi.fn(),
   };
+});
+
+beforeAll(() => {
+  fs.mkdirSync(resolveNamespacePath(resolveQueryTemplate("cost-series").defaultNamespace), { recursive: true });
 });
 
 afterEach(() => {
