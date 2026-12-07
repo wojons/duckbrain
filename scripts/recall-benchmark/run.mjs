@@ -439,6 +439,10 @@ function scoreCase(benchCase, outcome, seedKeys) {
     ...(outcome.error ? { error: outcome.error } : {}),
     ...(outcome.degraded ? { degraded: outcome.degraded } : {}),
     returnedKeys: outcome.returnedKeys,
+    // DBR-003: the errored flag must ride the scored record — summarize's
+    // refusal filter and printReport's error rendering both key on it. An
+    // errored request is never a correct refusal.
+    errored: outcome.errored,
     ...(benchCase.observed ? { observed: benchCase.observed } : {}),
     ...(benchCase.note ? { note: benchCase.note } : {}),
   };
