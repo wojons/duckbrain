@@ -80,6 +80,7 @@ import {
   partitionForStoragePath,
 } from "../serialization/ddl";
 import { storedRowFromApiRow } from "../serialization/schemaTypes";
+import { assertSchemaAdoptionCutoff } from "./adoption";
 import type { AuthPrincipal } from "../auth/middleware";
 import {
   auditPolicyDenial,
@@ -871,6 +872,9 @@ export async function insertTableRows(
   replay?: IdempotentReplay;
 }> {
   const declaration = resolveTableDeclaration(ns, table);
+  // DB-5: owner-set schema-adoption cutoff — writes to tables still not
+  // declared in schema.json are refused after the cutoff (no-op when unset).
+  assertSchemaAdoptionCutoff(ns, table, declaration);
   if (rawRows.length === 0) {
     throw new ApiError(
       "Insert body must contain at least one row",
@@ -1247,6 +1251,8 @@ export async function updateTableRows(
   replay?: IdempotentReplay;
 }> {
   const declaration = resolveTableDeclaration(ns, table);
+  // DB-5: owner-set schema-adoption cutoff (no-op when unset).
+  assertSchemaAdoptionCutoff(ns, table, declaration);
   const { col, value } = resolvePkFilter(declaration, pkRaw, "PATCH/DELETE");
   const unknownKeys = Object.keys(patchBody).filter(
     (k) => !declaration.columns.some((c) => c.name === k),
@@ -1448,6 +1454,8 @@ export async function deleteTableRows(
   replay?: IdempotentReplay;
 }> {
   const declaration = resolveTableDeclaration(ns, table);
+  // DB-5: owner-set schema-adoption cutoff (no-op when unset).
+  assertSchemaAdoptionCutoff(ns, table, declaration);
   const { col, value } = resolvePkFilter(declaration, pkRaw, "PATCH/DELETE");
 
   const nsDir = namespaceDir(ns);

@@ -260,6 +260,38 @@ The HTTP server listens on TCP (default `127.0.0.1:3000`) and, when `--unix-sock
 
 **Declared tables (REST):** `duckbrain tables declare <ns> <table> --column name=type ...` writes the table declaration the table→REST layer serves — see [docs/api/http-api.md](docs/api/http-api.md#declare-a-table). The layer is merged on `main` and verified end to end on 2026-12-03 (declare → insert → read → primary-key filter → served `openapi.json`; [evidence](docs/evidence/declared-tables-live-2026-12-03.md)); what is missing is a tagged release, not the feature.
 
+**Declared-schema adoption (schema.json vs legacy):** declared tables live in one of two on-disk shapes — the SUPA-6 persistent `namespaces/<ns>/schema.json` document (the DDL surface: evolution, declared relations, views) or the historical `tables/<table>.table.json` legacy declaration. A 2026-11-08 live census measured **0 `schema.json` vs 949 legacy `*.table.json`** declarations, so the adoption tooling exists to close that gap safely. It is READ-ONLY to measure and rename-only (never deletes) to adopt:
+
+```bash
+# Census — READ-ONLY. Scans the namespaces root (DUCKBRAIN_NAMESPACES_PATH
+# honored; --root scans a copy instead) and prints per-namespace: schema.json
+# declaration count, legacy .table.json count, write volume (data rows +
+# last write day), plus topWriteVolume (the top-3 write-volume namespaces
+# with their declaration status).
+duckbrain tables census [--root <path>]
+
+# Adopt — converts every legacy declaration in ONE namespace into schema.json
+# through the same fenced, validated, journaled write path as `tables declare`,
+# then renames each legacy file to <name>.table.json.adopted (never deletes).
+# Idempotent; all-or-nothing; --dry-run prints the plan without writing.
+duckbrain tables adopt <namespace> [--dry-run] [--root <path>]
+```
+
+A live census run looks like this (trimmed):
+
+```json
+{
+  "totals": { "schemaTableCount": 0, "legacyTableCount": 949, "dataRows": 123456 },
+  "namespaces": [
+    { "ns": "agents", "schemaTableCount": 0, "legacyTableCount": 2,
+      "dataRows": 4000, "lastWriteDay": "2026-12-06", "declarationStatus": "legacy" }
+  ],
+  "topWriteVolume": [ "…first three rows, with schema.json/legacy counts…" ]
+}
+```
+
+Two safeguards ride along: the HTTP server prints a **WARNING at startup** listing namespaces that receive writes without a `schema.json` declaration (warn only — nothing is refused), and an owner may set a **cutoff** (`duckbrain.config.json` `"schemaAdoption": { "cutoff": "<ISO-8601>" }` or env `DUCKBRAIN_SCHEMA_ADOPTION_CUTOFF`) after which writes to tables still NOT declared in schema.json are refused with `403 SCHEMA_ADOPTION_CUTOFF`. Unset (the default) means zero behavior change; declared tables are never affected.
+
 **Web UI quickstart (serve the built UI from the daemon):**
 
 The HTTP daemon serves the compiled Web UI itself once `packages/ui/dist` exists — no dev server needed. Three steps:
