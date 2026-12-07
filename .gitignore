@@ -82,3 +82,5 @@ metrics/
 .gitreins/review-state.json
 .gitreins/review-state.recovery-required
 .gitreins/review-state.json.corrupt-*
+__pycache__/
+*.py[cod]

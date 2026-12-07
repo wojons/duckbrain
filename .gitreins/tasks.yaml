@@ -4672,3 +4672,13 @@ tasks:
   status: complete
   created_at: '2026-12-07T09:16:36.371546+00:00'
   completed_at: '2026-12-07T10:34:10.585952+00:00'
+- id: DOGFOOD-037
+  title: P1 stdio MCP remember invalid args returns machine-readable error contract
+  criteria:
+  - 'PROOF: scratch stdio MCP server, remember without embedding_text returns parseable
+    INVALID_ARGUMENTS JSON error (not success-shaped isError prose); valid remember
+    returns normal success; transcripts preserved in src/mcp/stdio-invalid-args-df037.test.ts;
+    focused suite green on merged tip. FAILIF: response remains isError:true with
+    prose MCP error -32602 text'
+  status: in_progress
+  created_at: '2026-12-07T11:34:16.907058+00:00'
