@@ -238,6 +238,7 @@ command list, except where the verb prints its own description in `<verb> --help
 | Verb             | Summary                                                            |
 | ---------------- | ------------------------------------------------------------------ |
 | `remember <key>` | Append a memory to the active namespace (or `--namespace=<name>`). |
+| `memory demote`  | Move one complete L1 entry to hermes-memory (`--apply` writes the record, pointer, and journal; default dry-run). Refuses entries over 500 chars or containing redaction markers. |
 | `recall`         | Query memories. Defaults to a prefix search over the whole store.  |
 | `search <query>` | Full-text keyword search over memories (content, key, attributes). |
 | `search-index`   | Manage the keyword search index (rebuild\|status\|install-hooks)   |
