@@ -13,6 +13,7 @@ import fs from "fs";
 import os from "os";
 import crypto from "crypto";
 import { loadVSSExtension, enablePersistence } from "./vss";
+import { EXTENSION_LOAD_DB_CONFIG } from "./extension-safety";
 import { isPidAlive } from "../utils/pidfile";
 
 /**
@@ -67,8 +68,13 @@ export async function initDuckDB(
     }
   }
 
-  // Create database instance
-  const db = new Database(dbPath, DATABASE_CONFIG);
+  // Create database instance. BUG-039: initDuckDB INSTALL/LOADs the vss
+  // extension — use the extension-safe config (duckdb 1.4.4's signature
+  // verifier corrupts the heap on any process whose extension cache is not
+  // its own; see src/duckdb/extension-safety.ts). The singleton path in
+  // getSingletonConnection keeps the stricter DATABASE_CONFIG on purpose:
+  // it never loads extensions.
+  const db = new Database(dbPath, EXTENSION_LOAD_DB_CONFIG);
 
   // Load VSS extension
   await loadVSSExtension(db);

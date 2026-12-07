@@ -41,8 +41,19 @@ export const INDEX_META_NAME = "meta.json";
 export const SEARCH_ROW_COLUMNS =
   "columns={id:'VARCHAR', key:'VARCHAR', domain:'VARCHAR', timestamp:'VARCHAR', valid_from:'VARCHAR', valid_until:'VARCHAR', author:'VARCHAR', action:'VARCHAR', embedding_text:'VARCHAR', content:'VARCHAR', attributes:'VARCHAR', raw_text:'VARCHAR', search_text:'VARCHAR'}";
 
-/** DuckDB connection options — one thread, matching connection.ts. */
-export const DB_CONFIG = { threads: "1" };
+/**
+ * DuckDB connection options for the sidecar rebuild connection.
+ *
+ * BUG-039: this connection INSTALL/LOADs the fts extension, which routes
+ * through duckdb 1.4.4's heap-corrupting signature verifier on any process
+ * whose extension cache was not created by this exact install (every
+ * isolated-HOME daemon — judges, CI, fresh installs). EXTENSION_LOAD_DB_CONFIG
+ * skips that verifier; see src/duckdb/extension-safety.ts for the full
+ * defect analysis and the disclosed security trade-off.
+ */
+import { EXTENSION_LOAD_DB_CONFIG } from "../duckdb/extension-safety";
+export { EXTENSION_LOAD_DB_CONFIG as DB_CONFIG };
+const DB_CONFIG = EXTENSION_LOAD_DB_CONFIG;
 
 /**
  * DF-1013-04: cross-process single-flight lock for sidecar rebuilds.

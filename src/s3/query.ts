@@ -38,6 +38,7 @@ import { readFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { Database } from "duckdb";
+import { EXTENSION_LOAD_DB_CONFIG } from "../duckdb/extension-safety";
 import type { S3Config } from "./config";
 import { buildClient } from "./client";
 import {
@@ -284,7 +285,11 @@ async function executeWithHttpfs(
   credentials: QueryCredentials,
   sql: string,
 ): Promise<Record<string, unknown>[]> {
-  const db = new Database(":memory:");
+  // BUG-039: this connection INSTALL/LOADs the httpfs extension — use the
+  // extension-safe config (duckdb 1.4.4's signature verifier corrupts the
+  // heap on any process whose extension cache is not its own; see
+  // src/duckdb/extension-safety.ts).
+  const db = new Database(":memory:", EXTENSION_LOAD_DB_CONFIG);
   try {
     // INSTALL is idempotent-ish; swallow "already installed" errors.
     try {
