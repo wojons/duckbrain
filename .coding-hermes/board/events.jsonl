@@ -1901,3 +1901,5 @@
 {"task_id":"DOGFOOD-040","event_type":"task_updated","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}","id":9069,"timestamp":"2026-12-07T22:12:47Z"}
 {"task_id":"DOGFOOD-040","event_type":"task_updated","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}","id":9070,"timestamp":"2026-12-07T22:12:53Z"}
 {"task_id":"DOGFOOD-032","event_type":"task_updated","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}","id":9071,"timestamp":"2026-12-07T22:37:19Z"}
+{"task_id":"DOGFOOD-039","event_type":"task_updated","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}","id":9072,"timestamp":"2026-12-07T22:53:07Z"}
+{"task_id":"INT-CI-102","event_type":"task_updated","actor":"foreman","tick_number":null,"detail":"{\"status\":\"in_progress\"}","id":9073,"timestamp":"2026-12-07T22:53:07Z"}

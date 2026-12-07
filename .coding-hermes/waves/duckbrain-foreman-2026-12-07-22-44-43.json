@@ -1,0 +1,42 @@
+{
+  "tick": "duckbrain-foreman-2026-12-07-22-44-43",
+  "block": "DOGFOOD-040",
+  "resume_of": "duckbrain-foreman-2026-12-07-21-19-13",
+  "plan_review": "plan-unreviewed (continuation tick: previous tick died at 22:40Z mid-closeout; wave is 2 mechanical in-repo rows, COS spawn plane was degraded last tick)",
+  "base_sha": "6f3941a4",
+  "wave_budget": 12,
+  "slots": "min(6, 16-ceil(5.33))=6",
+  "mode": "wave (2 workers) + foreman closeout of 6 landed in_progress rows in parallel",
+  "rows": [
+    {
+      "id": "DOGFOOD-039",
+      "action": "worker-dispatch",
+      "worktree": "/home/kara/worktrees/duckbrain-DOGFOOD-039",
+      "branch": "wt/DOGFOOD-039",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "brief": "/tmp/duckbrain-039-brief-224443.md",
+      "seam": "src/cli/* + new CLI parity test; no overlap with INT-CI-102"
+    },
+    {
+      "id": "INT-CI-102",
+      "action": "worker-dispatch",
+      "worktree": "/home/kara/worktrees/duckbrain-INT-CI-102",
+      "branch": "wt/INT-CI-102",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "brief": "/tmp/duckbrain-intci102-brief-224443.md",
+      "seam": "src/http/routes/memories-contains-readme19.test.ts teardown only; no overlap with DOGFOOD-039"
+    }
+  ],
+  "not_dispatched": {
+    "DOGFOOD-036": "routed bunker-qa lane (fresh-install verdict)",
+    "DOGFOOD-038": "routed ops/bunker lane (bunker-las-03 /tmp full)",
+    "DOGFOOD-034": "held — gate arm (use5.mjs) internally inconsistent; owner/COS arm repair",
+    "INT-CI-103": "out-of-repo gitreins evaluator hypothesis; foreman evidence probe only, no engine edits"
+  },
+  "closeout_track": ["DOGFOOD-032", "DOGFOOD-033", "DOGFOOD-035", "DOGFOOD-040", "DOGFOOD-027-R2", "DOGFOOD-037"],
+  "foreman_track": {
+    "DOGFOOD-033": "3 consecutive full-suite runs at merged tip 6f3941a4 (criterion), started this tick"
+  }
+}
