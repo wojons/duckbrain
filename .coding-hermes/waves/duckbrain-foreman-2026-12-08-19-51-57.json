@@ -1,0 +1,43 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-08-19-51-57",
+  "composed_at_utc": "2026-12-08T20:00:30Z",
+  "resumes": {
+    "prior_tick": "duckbrain-foreman-2026-12-08-19-34-27",
+    "prior_outcome": "aborted_before_dispatch (self-corrected one-block-scope violation); four GitReins tasks preserved in-progress; amendment published as commit 832e0ede by this tick"
+  },
+  "block": "DBR-005 (family: DBR retrieval-quality block)",
+  "board_commit": "832e0ede",
+  "base_sha": "26c83c98",
+  "wave_budget": 12,
+  "slots": 4,
+  "slots_calc": "nproc=16, loadavg1m=12.00 -> ceil=12 -> max(1, min(6, 16-12))=4",
+  "wave_size": 2,
+  "path": "wave",
+  "reason": "RESUME FIRST: prior tick's board event (manifest amendment) names block DBR-005 with ready rows; rows DBR-004 and DBR-005 are pending with no depends_on edges and disjoint file seams; slots=4 covers both. One-block scope honored: NO cross-block fills this tick (prior tick's correction is binding precedent for this prompt shape).",
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "zai-glm",
+  "rows": [
+    {
+      "id": "DBR-004",
+      "block": "DBR-005",
+      "worktree": "/home/kara/worktrees/duckbrain-DBR-004",
+      "branch": "wt/DBR-004",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-2026-12-08-19-51-57/brief-DBR-004.md",
+      "gitreins_task": "DBR-004 (created+started by prior tick; reused, not re-created)",
+      "seam": "scripts/recall-benchmark/, tests/recall-benchmark.int.test.ts, README.md"
+    },
+    {
+      "id": "DBR-005",
+      "block": "DBR-005",
+      "worktree": "/home/kara/worktrees/duckbrain-DBR-005",
+      "branch": "wt/DBR-005",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-2026-12-08-19-51-57/brief-DBR-005.md",
+      "gitreins_task": "DBR-005 (created+started by prior tick; reused, not re-created)",
+      "seam": "src/http/routes registration order, fresh-boot namespace default, docs/ (NOT README)"
+    }
+  ],
+  "independence": "No depends_on edges between DBR-004 and DBR-005 (verified from canonical rows). File seams disjoint: benchmark harness+integration test+README vs http route registration+boot default+docs. Merges are serial with rebase per row so any collision surfaces at merge.",
+  "closure_constraint": "gitreins tier-2 evaluator cap (INT-CI-103, deferred to 2026-12-14) may cap verdicts at needs_review; if so rows land product with green gates and stay in_progress with close paths per standing precedent.",
+  "residue_policy": "Untracked docs/design/memfab-handbook/* is docs-lane residue, excluded from all commits (standing disposition). Daemon-owned runtime output excluded.",
+  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suite + test-counts.json resync when tests change, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete."
+}
