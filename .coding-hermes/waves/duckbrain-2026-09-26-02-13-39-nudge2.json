@@ -1,0 +1,40 @@
+{
+  "tick": "duckbrain-2026-09-26-02-13-39-nudge2",
+  "lane": "duckbrain-foreman",
+  "block": "INT-CI-104",
+  "resumed_block": "DOGFOOD-040",
+  "substitution_reason": "Resume block DOGFOOD-040 (last foreman tick event 9077) has zero eligible rows verified this tick: the 7 landed product rows (027-R2/032/033/035/037/039/040) are re-judge handles gated on the deferred INT-CI-103 evaluator cap (rejected fix preserved on wt/INT-CI-103); DOGFOOD-034 is owner-gated (COS gate-arm ruling); DOGFOOD-036/038 are bunker/ops-lane host-state deliverables. Ranker ready=10 is a false positive; next ranked block with eligible work taken per substitution doctrine.",
+  "path_class": "serial",
+  "serial_reason": "slots = max(1, min(6, nproc - ceil(loadavg1m))) = max(1, min(6, 16-30)) = 1; loadavg 29.56 19.18 14.48 on nproc=16 at 2026-12-08T11:55Z. Box loaded -> one worker, never idle.",
+  "slots_computed": 1,
+  "wave_budget": 12,
+  "wave_size": 1,
+  "base_sha": "561b6ff181283d3ba61aec74c919099bebfec1e6",
+  "workers": [
+    {
+      "row": "INT-CI-104",
+      "worktree": "/home/kara/duckbrain (shared canonical per tick contract; worker stages explicit paths only)",
+      "branch": "main (worker commits; foreman pushes)",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-2026-09-26-02-13-39-nudge2/att1/brief-INT-CI-104.md",
+      "model": "glm-5.3-flash",
+      "provider": "zai-glm",
+      "seat_rule": "authoritative per tick config; verify served seat via session_model_usage (billing_base_url z.ai) post first substantive call",
+      "gitreins_task": "INT-CI-104 (created+started by foreman pre-dispatch)"
+    }
+  ],
+  "independent_ready_rows_excluded": [
+    {"row": "INT-CI-027-R2", "reason": "landed 2f144073; re-judge handle gated on INT-CI-103 evaluator cap"},
+    {"row": "INT-CI-037", "reason": "teardown ENOTEMPTY class; same seam as landed INT-CI-097 fix 0c81495b; verification-recovery, judge-gated"},
+    {"row": "INT-CI-038", "reason": "same ENOTEMPTY class; judge-gated"},
+    {"row": "INT-CI-042", "reason": "test-counts drift; 096 note says check passing on recent mains; superseded by INT-CI-096 state"},
+    {"row": "INT-CI-043", "reason": "requires 3 consecutive full-suite passes; heavy under load 29"},
+    {"row": "INT-CI-047", "reason": "fabric-records teardown; fix pattern already landed via INT-CI-097; verification-recovery"},
+    {"row": "INT-CI-096", "reason": "note: VERIFIED FIXED in landed tree, awaiting working tier-2 judge (judge plane gated)"},
+    {"row": "INT-CI-097", "reason": "note: LANDED 0c81495b, CI success at that sha; awaiting tier-2 judge"},
+    {"row": "INT-CI-099", "reason": "concurrent cross-process PATCH 500; independent defect, deferred to later tick (serial slot)"},
+    {"row": "INT-CI-102", "reason": "in_progress with existing worktree/owner session"},
+    {"row": "INT-CI-103", "reason": "DEFERRED + rejected non-capping fix preserved as unaccepted evidence; owner authorization required"}
+  ],
+  "composed_at": "2026-12-08T11:56:00Z",
+  "composed_by": "duckbrain-foreman tick duckbrain-2026-09-26-02-13-39-nudge2"
+}

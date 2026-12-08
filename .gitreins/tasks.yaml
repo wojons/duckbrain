@@ -4763,3 +4763,16 @@ tasks:
     0 in the repo root'
   status: in_progress
   created_at: '2026-12-07T23:50:09.316336+00:00'
+- id: INT-CI-104
+  title: 'documented-examples CI red: host-only namespace fences in cli-reference'
+  criteria:
+  - 'PROOF: node scripts/docs-examples/run.cjs exits 0 with a summary line showing
+    failed=0 and unclassified=0, and the two previously failing fences docs/guide/cli-reference.md:187
+    (namespace coding-hermes) and docs/guide/cli-reference.md:270 (namespace hermes-telemetry)
+    each pass either via fixture seeding or via a scripts/docs-examples/classifications.json
+    entry whose claim names the host-only handling; no fence-line shifts left stale
+    or missing classifications entries for any other fence. FAILIF: the runner prints
+    any FAIL or unclassified line; FAILIF the diff modifies .coding-hermes/, .gitreins/,
+    docs/design/, or removes classifications entries for fences it does not own.'
+  status: in_progress
+  created_at: '2026-12-08T11:55:29.479703+00:00'
