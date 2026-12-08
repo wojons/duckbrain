@@ -2,6 +2,7 @@
   "tick": "duckbrain-foreman-2026-12-08-06-56-51",
   "block": "DOGFOOD-040",
   "unblocker_row": "INT-CI-103",
+  "correction": "Dispatch was outside the selected block and on a deferred row. The proposed non-capping change weakens fail-closed protection and was not authorized by the row. Preserve branch wt/INT-CI-103 as unaccepted evidence; do not merge or deploy. No verified judge verdict. Row restored to pending and deferred.",
   "path_class": "serial",
   "serial_reason": "Block DOGFOOD-040 has 10 pending rows but only ONE dispatchable implementation row: the 7 landed-work rows (027-R2/032/033/035/037/039/040) are re-judge handles all gated on the INT-CI-103 evaluator cap (same seam, and gitreins judges are sequential-only in one checkout); DOGFOOD-034 is owner-gated (COS gate-arm ruling); DOGFOOD-036/038 are routed to bunker/ops lanes (host-state deliverables, not this repo's code). Wave floor satisfied with 1 worker; slots=6 computed from nproc=16/loadavg1m=7.79 but unused by dependency structure, not by idling.",
   "slots_computed": 6,
