@@ -4742,3 +4742,24 @@ tasks:
     key prefix or projected JSON field path.'
   status: in_progress
   created_at: '2026-12-07T19:58:03.740314+00:00'
+- id: DOGFOOD-039
+  title: CLI read verbs reject missing namespaces with not-found parity (query/recall/list-keys)
+  criteria:
+  - 'PROOF: pnpm vitest run src/cli/namespace-not-found-parity-dogfood039.test.ts
+    exits 0 in the repo root (unknown explicit namespace rejected by query/recall/list-keys
+    with the shared message; existing-but-empty namespace reads as empty success)'
+  - 'PROOF: pnpm vitest run src/cli/recall-prefix-keyprefix-qa042.test.ts exits 0
+    in the repo root (QA-DUCKBRAIN-042 prefix arms hold under the namespace gate)'
+  - 'PROOF: git grep -n ''assertNamespaceExists('' -- src/cli/query.ts src/cli/human.ts
+    shows the gate wired in queryCommand, recallCommand, and listKeysCommand'
+  status: in_progress
+  created_at: '2026-12-07T23:50:04.971608+00:00'
+- id: INT-CI-102
+  title: 'CI red: memories-contains-readme19 teardown ENOTEMPTY race (run 47914772173)'
+  criteria:
+  - 'PROOF: git grep -n ''removeTempDirSafely'' -- src/http/routes/memories-contains-readme19.test.ts
+    shows the bounded teardown helper imported and called in afterAll'
+  - 'PROOF: pnpm vitest run src/http/routes/memories-contains-readme19.test.ts exits
+    0 in the repo root'
+  status: in_progress
+  created_at: '2026-12-07T23:50:09.316336+00:00'

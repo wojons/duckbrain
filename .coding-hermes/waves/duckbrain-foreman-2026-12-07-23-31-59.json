@@ -1,0 +1,25 @@
+{
+  "tick": "duckbrain-foreman-2026-12-07-23-31-59",
+  "block": "DOGFOOD-040",
+  "resume_of": "duckbrain-foreman-2026-12-07-22-44-43",
+  "mode": "recovery-closeout (NO worker dispatch): previous tick merged both wave commits (461a1a32 DOGFOOD-039, 050b98a4 INT-CI-102) but died before judging/closing; CI run 47945227155 on the merged head is RED (4 failed / 3087 passed, all in src/cli/recall-prefix-keyprefix-qa042.test.ts — the DOGFOOD-039 namespace gate exits 1 on QA-042 Block A arms whose fixture namespace is never staged)",
+  "wave_budget": 12,
+  "slots": "min(6, 16-ceil(load)) — UNUSED: no independent ready IMPLEMENTATION rows in block",
+  "no_wave_reason": "Block DOGFOOD-040's remaining work is verification recovery, not implementation: DOGFOOD-039 and INT-CI-102 are landed-but-unjudged (gitreins registry has NO entries — previous tick died before create), and DOGFOOD-040 (8c8effd5) awaits a judge behind the deferred evaluator issue. Foreman-direct per foreman-duckbrain rule 11 (landed implementation + missing verdict = verification recovery, not an implementation dispatch).",
+  "inherited_residue_disposition": {
+    "src/cli/{human,namespace-guard,query}.ts dirty delta (mtime 2026-12-07T23:29Z, written by the dead previous-tick foreman session)": "MISDIAGNOSED fix attempt: relaxes the gate to explicit-only, which does NOT touch the 4 failing QA-042 arms (they pass explicit --namespace=qa042-prefix). Reverted after archive to scratch db-fm-20261207T2331/inherited-df039-refinement.diff; default-ns relaxation was unpinned scope-creep without a row or ruling.",
+    ".tmp-r19r4-proof.mjs": "README-19-R4 leftover proof scratch (row verdict PASS dir 002e2e4e, test concurrent-search-readme19r4.test.ts already in main per CI log). Deleted after archive to scratch db-fm-20261207T2331/r19r4-proof-archive.mjs.",
+    "docs/design/memfab-handbook/* untracked": "known docs-lane generated-artifact residue; left untouched, kept out of commits"
+  },
+  "fix": {
+    "what": "Stage qa042-prefix fixture namespace in QA-042 file-level beforeAll (same repair pattern the DOGFOOD-039 worker landed for 3 legacy test files in 461a1a32)",
+    "verified": "focused: 43/43 across QA-042 + parity + 3 legacy + memories-contains-readme19; pnpm tsc --noEmit clean; full suite pending in this manifest's update",
+    "ci_context": "red run 47945227155 at head 050b98a4; INT-CI-102's deflake itself passed in that run"
+  },
+  "closeout_plan": [
+    "gate full suite + counts check, commit QA-042 staging, push, verify CI green",
+    "gitreins task create+start+judge DOGFOOD-039 at green tip -> boardctl complete",
+    "gitreins task create+start+judge INT-CI-102 -> boardctl complete",
+    "DOGFOOD-040 judge attempt per its residual note"
+  ]
+}
