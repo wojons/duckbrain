@@ -128,6 +128,32 @@ function seedFixture() {
   }));
   fs.writeFileSync(path.join(tb, 'cards.jsonl'), '');
 
+  // INT-CI-104 — the two cli-reference.md fences that name host-only
+  // namespaces execute against seeded stand-ins instead of failing with
+  // "Namespace ... does not exist". `coding-hermes` carries one /project/ key
+  // for the `list-keys --namespace=coding-hermes --prefix=/project/` example;
+  // `hermes-telemetry` carries one /usage/ row so `SELECT count(*)` answers 1
+  // and the `cost-series` template projects its day + estimated cost
+  // (attributes.$.date + embedding_text.$.totals.estimated_cost_usd).
+  const ch = mkd('coding-hermes', 'event', '2026-08');
+  fs.writeFileSync(path.join(ch, 'current.jsonl'), JSON.stringify({
+    id: 'b2c3d4e5-f6a7-8901-bcde-f12345678901', key: '/project/duckbrain/ci', domain: 'event',
+    timestamp: '2026-08-01T00:00:00.000Z', author: 'foreman@duckbrain.local', action: 'add',
+    embedding_text: 'Tick evidence for the coding-hermes fleet', content: 'Tick evidence for the coding-hermes fleet',
+    attributes: { author: 'foreman' },
+  }) + '\n');
+  fs.writeFileSync(path.join(nsRoot, 'coding-hermes', 'manifest.json'),
+    JSON.stringify({ partitions: ['event/2026-08'], lastUpdated: new Date().toISOString() }));
+  const ht = mkd('hermes-telemetry', 'event', '2026-08');
+  fs.writeFileSync(path.join(ht, 'current.jsonl'), JSON.stringify({
+    id: 'c3d4e5f6-a7b8-9012-cdef-123456789012', key: '/usage/2026-01-02', domain: 'event',
+    timestamp: '2026-08-01T00:00:00.000Z', author: 'telemetry@duckbrain.local', action: 'add',
+    embedding_text: '{"totals":{"estimated_cost_usd":1.25}}', content: '{"totals":{"estimated_cost_usd":1.25}}',
+    attributes: { date: '2026-01-02', kind: 'usage' },
+  }) + '\n');
+  fs.writeFileSync(path.join(nsRoot, 'hermes-telemetry', 'manifest.json'),
+    JSON.stringify({ partitions: ['event/2026-08'], lastUpdated: new Date().toISOString() }));
+
   // git identity so `git bare` (health check) and namespace git-init succeed.
   fs.writeFileSync(path.join(scratch, '.gitconfig'),
     '[user]\n\tname = Docs Examples\n\temail = docs@duckbrain.local\n');

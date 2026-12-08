@@ -474,10 +474,12 @@
   },
   "docs/guide/cli-reference.md:187": {
     "mode": "execute",
-    "claim": "`duckbrain list-keys` renders the tree for the active namespace and answers an unknown namespace with an empty result.",
+    "claim": "`duckbrain list-keys` renders the active namespace's key tree (the `/contacts/alice` memory remembered earlier in the guide) and lists the `/project/duckbrain/ci` key of the seeded `coding-hermes` namespace — both fence namespaces exist in the scratch fixture.",
     "checks": {
       "stdout": [
-        "/contacts|No keys found"
+        "keys",
+        "/contacts",
+        "/project/duckbrain/ci"
       ]
     }
   },
@@ -508,11 +510,14 @@
   },
   "docs/guide/cli-reference.md:270": {
     "mode": "execute",
-    "claim": "`duckbrain query` runs the read-only SELECT, accepts `--namespace` for a namespace with no memories, and resolves the `cost-series` template.",
+    "claim": "`duckbrain query` runs the read-only SELECT over the active namespace, counts exactly 1 memory in the seeded `hermes-telemetry` namespace, and resolves the `cost-series` template to its `/usage/` row (day from `attributes.$.date`, cost from `embedding_text.$.totals.estimated_cost_usd`).",
     "checks": {
       "stdout": [
         "columns",
-        "rows"
+        "rows",
+        "[\"]n[\"]:1[}]",
+        "[\"]day[\"]:[\"]2026-01-02[\"]",
+        "[\"]cost_usd[\"]:1[.]25[}]"
       ]
     }
   },
