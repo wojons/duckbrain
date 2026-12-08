@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 3</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .nowrap { white-space: nowrap; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-3-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">OPERATIONS DATA</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">OPS</div>
+
+  <div class="opener">
+    SECTION 3 &nbsp;&nbsp;&middot;&nbsp;&nbsp; ROLLOUT, TICKETS AND OPERATING CIRCUMFERENCE<br>
+    PHASES 0 THROUGH 5, THE ROWS AND CARDS, WHAT WE MANAGE
+  </div>
+
+  <section class="para">
+    <div class="num">3.1.1</div>
+    <div>
+      <h2>ROLLOUT SEQUENCE.</h2>
+      <p class="flush">Six phases, each with a gate that must be proven before the next starts.
+      Phase 0.5 is the fatal prerequisite: a bad identity binding in this design writes permanent,
+      cross-session, view-trusted pollution into the shared store.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 3-1. Rollout phases and gates</div>
+  <table>
+    <thead><tr><th>Phase</th><th>Deliverable</th><th>Matrix</th><th>Gate</th></tr></thead>
+    <tbody>
+      <tr><td class="v">0</td><td>Provider file reconciled with repo</td><td class="v">&mdash;</td><td>hashes match; drift test in CI</td></tr>
+      <tr><td class="v">0.5</td><td>Canonical identity binding; shim slim-down</td><td class="v">A8, B1</td><td>two threads never share a key</td></tr>
+      <tr><td class="v">1</td><td>Provenance writes, Mount table, fast pass v1</td><td class="v">A1, A3, A6, A9</td><td>tagged spawn self-mounts; receipt reproduces pack</td></tr>
+      <tr><td class="v">2</td><td>Semantic pass + Mount Diff (advisory)</td><td class="v">A2, A10</td><td>diff precision measured on eval set</td></tr>
+      <tr><td class="v">3</td><td>Auger connector + filter views</td><td class="v">A7</td><td>coding view pulls synthesis decisions, zero bleed</td></tr>
+      <tr><td class="v">4</td><td>Compaction re-base; capability tokens</td><td class="v">A5, B3, B4</td><td>cache warm across swaps; floors hold</td></tr>
+      <tr><td class="v">5</td><td>CoS overlay composition; delegation relay</td><td class="v">B6</td><td>CoS composition case passes eval</td></tr>
+    </tbody>
+  </table>
+
+  <section class="para" style="margin-top:2.2mm">
+    <div class="num">3.1.2</div>
+    <div>
+      <h2>TICKETS AND CARDS.</h2>
+      <p class="flush">Rows live on the board of the repo that owns the code. DuckBrain: DF-2026-28
+      (mount table + fast pass, A1/A3), -29 (semantic diff worker, A2), -30 (provenance + views,
+      A6/A7), -31 (tags + MOUNT_SESSION + tokens, A4/A5/A8), -32 (connector framework + Auger
+      connector), -33 (compaction re-base + receipts extension, A10); DF-2026-23..27 re-scoped to
+      the shim. Auger: AUG-216 (stabilize packet/locator format). Hermes upstream: B5/B6 issue.
+      One initiative, memory-fabric; one card per phase; cards unassigned until dispatch.</p>
+    </div>
+  </section>
+
+  <div class="lower" style="margin-top:2.2mm">
+    <div>
+      <section class="para">
+        <div class="num">3.1.3</div>
+        <div><h2>OPERATING CIRCUMFERENCE.</h2></div>
+      </section>
+      <div class="tcap">Table 3-2. What we touch, manage, know</div>
+      <table>
+        <thead><tr><th>Item</th><th>Obligation</th></tr></thead>
+        <tbody>
+          <tr><td>Session store</td><td>read dependency of DuckBrain until B5 lands</td></tr>
+          <tr><td>Derivation lanes</td><td>subscription cadence; own budget; not the session model</td></tr>
+          <tr><td>Eval harness</td><td>40 fixed queries + mount classes; cron; writes receipts</td></tr>
+          <tr><td>Watchdog</td><td>ossification guards alarm on sustained pin accretion</td></tr>
+          <tr><td>Credentials</td><td>DuckBrain HTTP key distribution path (today: service config only)</td></tr>
+          <tr><td>Migration</td><td>existing records tagged or quarantined; never reclassified silently</td></tr>
+          <tr><td>Watch list</td><td>prefix-cache per provider; embedding lane; stale-lock class</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">WARNING</span>
+        <p>Do not start phase 1 before phase 0.5 passes its gate. Every mounted slice and every
+        deriver write cites the binding; a wrong binding here is permanent shared-store pollution
+        transmitted transitively through INHERIT_FROM.</p>
+      </div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>Filing rows and cards before the phase-0 gate is proven wastes the board: the provider
+        file reconciliation (DF-2026-25) is the cheapest row and the hardest precondition.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>PHASE GATE - CERTIFY</span><span>FOREMAN</span></div>
+        <ol>
+          <li><span>1</span><span>STATE GATE OF PHASE - quote test</span></li>
+          <li><span>2</span><span>RUN EVAL - 40 queries fixed</span></li>
+          <li><span></span><span>&#10003; DENOMINATORS - printed</span></li>
+          <li><span>3</span><span>READ RECEIPTS - completeness</span></li>
+          <li><span>4</span><span>CHECK GUARDS - pin accretion</span></li>
+          <li><span></span><span>&#10003; SUSTAINED GROWTH - alarm</span></li>
+          <li><span>5</span><span>ONLY THEN - next phase rows</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">OPERATIONS &mdash; PHASES AND TICKETS</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4</span></span>
+      <span>Page <span class="fill" style="width:18mm">3-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HMF4 Hermes Memory Fabric Operations Handbook, sheet 4</title>
+<style>
+  @font-face { font-family: "Routed Gothic"; src: url("fonts/routed-gothic.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: url("fonts/routed-gothic-narrow.ttf"); unicode-range: U+0000-0030, U+0032-FFFF; }
+  @font-face { font-family: "Routed Gothic"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Routed Gothic Narrow"; src: local("Helvetica Neue"), local("HelveticaNeue"), local("Arial"); unicode-range: U+0031; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-R.ttf"); font-weight: 400; }
+  @font-face { font-family: "Letter Gothic"; src: url("fonts/LetterGothicCode-B.ttf"); font-weight: 700; }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #8a8a86; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media print { html, body { background: none; } }
+  :root { --ink: #000000; --paper: #fbfaf5; --type: "Iowan Old Style", "Iowan", Georgia, serif;
+    --leroy: "Routed Gothic Narrow", "Routed Gothic", sans-serif; --selectric: "Letter Gothic", "Courier", monospace; }
+  @media print { :root { --paper: #ffffff; } }
+  .page { position: relative; width: 210mm; height: 297mm; margin: 0 auto; padding: 9mm 15mm 0 16mm;
+    background: var(--paper); color: var(--ink); font-family: var(--type); font-size: 8pt;
+    line-height: 1.33; letter-spacing: 0.055em; overflow: hidden; }
+  .head { text-align: center; line-height: 1.25; }
+  .head .doc { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.06em; }
+  .head .title { font-weight: 700; font-size: 8.6pt; letter-spacing: 0.08em; }
+  .head .part { margin-top: 2.2mm; font-size: 8.2pt; letter-spacing: 0.1em; }
+  .rule { height: 0; border-top: 1.5pt solid var(--ink); margin: 1.4mm -2mm 0; }
+  .foot { position: absolute; left: 16mm; right: 15mm; bottom: 8mm; }
+  .foot .rule { margin: 0 -2mm 1.6mm; }
+  .foot .sub { text-align: center; letter-spacing: 0.1em; font-size: 8.2pt; }
+  .foot .line { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2.2mm; font-size: 8.2pt; }
+  .foot .fill { display: inline-block; border-bottom: 0.6pt solid var(--ink); text-align: center; padding: 0 1mm; font-size: 8.8pt; letter-spacing: 0.03em; }
+  .opener { text-align: center; letter-spacing: 0.12em; margin: 3.4mm 0 2mm; line-height: 1.6; }
+  .para { display: grid; grid-template-columns: 19mm 1fr; position: relative; }
+  .para .num { letter-spacing: 0.08em; }
+  .para h2, .para h3 { margin: 0 0 0.8mm; font: inherit; font-weight: 400; letter-spacing: 0.08em; }
+  .para h3 { text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.5pt; letter-spacing: 0.06em; }
+  .para p { margin: 0 0 1mm; text-indent: 9mm; text-align: left; }
+  .para p.flush { text-indent: 0; }
+  .nowrap { white-space: nowrap; }
+  .lower { display: grid; grid-template-columns: 1fr 64mm; column-gap: 6mm; margin-top: 2.8mm; }
+  .tcap { text-align: center; letter-spacing: 0.07em; margin: 0 0 0.8mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.3pt; line-height: 1.2; }
+  th, td { border: 0.6pt solid var(--ink); padding: 0.35mm 1.6mm; text-align: left; vertical-align: top; font-weight: 400; }
+  thead th { text-align: center; letter-spacing: 0.1em; padding: 0.5mm 1.6mm; }
+  td.v { white-space: nowrap; }
+  .notice { text-align: left; margin-bottom: 1.8mm; }
+  .notice .tag { display: block; text-align: center; letter-spacing: 0.18em; font-weight: 700; text-decoration: underline; text-underline-offset: 1.6pt; text-decoration-thickness: 0.6pt; margin-bottom: 0.8mm; }
+  .notice p { margin: 0; font-size: 7.4pt; line-height: 1.28; }
+  .card { border: 0.8pt solid var(--ink); font-family: var(--selectric); font-size: 7.1pt; line-height: 1.3; letter-spacing: 0; }
+  .card .bar { background: var(--ink); color: var(--paper); font-weight: 700; padding: 0.5mm 1.8mm; display: flex; justify-content: space-between; }
+  .card ol { list-style: none; margin: 0; padding: 0.8mm 1.8mm 1mm; }
+  .card li { display: grid; grid-template-columns: 3.2mm 1fr; white-space: pre; }
+  .tab { position: absolute; right: 0; top: 112mm; width: 8.5mm; height: 17mm; background: var(--ink); color: var(--paper);
+    font-family: "Routed Gothic", sans-serif; font-size: 8pt; letter-spacing: 0.08em; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <header class="head">
+    <div class="doc">HMF4-4-BLOCK I-(1)</div>
+    <div class="title">HERMES MEMORY FABRIC OPERATIONS HANDBOOK</div>
+    <div class="part">DESIGN RECORD</div>
+    <div class="rule"></div>
+  </header>
+
+  <div class="tab">RECORD</div>
+
+  <div class="opener">
+    SECTION 4 &nbsp;&nbsp;&middot;&nbsp;&nbsp; PANEL RECORD, GUARDS AND OPEN ITEMS<br>
+    WHO JUDGED WHAT, WHAT THEY CHANGED, WHAT REMAINS OPEN
+  </div>
+
+  <section class="para">
+    <div class="num">4.1.1</div>
+    <div>
+      <h2>PANEL RECORD.</h2>
+      <p class="flush">Two independent panel runs judged this design. Lineup both times:
+      gpt-6.1-sol (redteam), grok-4.7 (architect), kimi-k3 (builder), glm-5.3 (privacy),
+      qwen3.8-max-prime (ops), fable-5 (merge). Verdicts below; all amendments are folded into
+      sections 1 through 3 and marked in the source PRDs.</p>
+    </div>
+  </section>
+
+  <div class="tcap">Table 4-1. Panel verdict record</div>
+  <table>
+    <thead><tr><th>Run</th><th>Subject</th><th>Verdict</th><th>Fatal flaw</th><th>Must-change count</th></tr></thead>
+    <tbody>
+      <tr><td class="v">Panel 1</td><td>v0.2 five-layer model</td><td>BUILD WITH CHANGES</td><td>identity key withheld by contract</td><td class="v">3 (folded)</td></tr>
+      <tr><td class="v">Panel 2</td><td>v0.3 mount model</td><td>BUILD WITH CHANGES</td><td>none</td><td class="v">3 (folded)</td></tr>
+    </tbody>
+  </table>
+
+  <section class="para" style="margin-top:2mm">
+    <div class="num">4.1.2</div>
+    <div>
+      <h3>Binding Amendments In Force.</h3>
+      <p class="flush">1. Authority-ordered bindings with an eligibility predicate; conflicts
+      recorded, authority wins. 2. L1 append-only log is truth; the rollup table is derived. 3. One
+      effective budget after L0; floors hold; receipts are local append-only with content-addressed
+      snapshots. 4. Tags graded declared/verified/unknown; untagged fails closed, writes quarantined,
+      never inferred. 5. MOUNT_SESSION is a server-enforced expiring capability (read-only,
+      allowlisted, budget-ceiling, dies with child). 6. Cache invariants: immutable system block and
+      tool schemas; tail-append-only prefetch. 7. Write-time record discipline: closed-enum kinds,
+      size caps, content-hash idempotency. 8. Hit = citation or tool use; standing kinds
+      pin-eligible; replacement-cost-aware eviction.</p>
+    </div>
+  </section>
+
+  <section class="para" style="margin-top:1.8mm">
+    <div class="num">4.1.3</div>
+    <div>
+      <h2>NAMED SIX-MONTH FAILURE AND ITS ALARM.</h2>
+      <p class="flush">The likeliest failure is confident laundering plus ossification: mistagged
+      sessions write wrong conclusions as facts, views trust them, DuckBrain becomes a stale shadow
+      Auger, and pins accrete until the Mount Table degenerates into the always-injected blob with
+      extra steps. Alarms: pin-accretion rate, manual-restatement rate, unscoped-write count,
+      confidence-supersession rate. Sustained growth is an alarm, not a tuning note.</p>
+    </div>
+  </section>
+
+  <div class="lower" style="margin-top:2mm">
+    <div>
+      <section class="para">
+        <div class="num">4.1.4</div>
+        <div><h2>OPEN ITEMS.</h2></div>
+      </section>
+      <div class="tcap">Table 4-2. Open questions carried at issue</div>
+      <table>
+        <thead><tr><th>ID</th><th>Question</th><th>Owner input</th></tr></thead>
+        <tbody>
+          <tr><td class="v">O1</td><td>Mode taxonomy set; who tags cron/gateway spawns</td><td>wanted</td></tr>
+          <tr><td class="v">O2</td><td>Semantic-pass model and cadence; token cap</td><td>wanted</td></tr>
+          <tr><td class="v">O3</td><td>mount_session grant policy beyond capability spec</td><td>shaped</td></tr>
+          <tr><td class="v">O4</td><td>INHERIT_FROM: derived records only (proposed)</td><td>propose yes</td></tr>
+          <tr><td class="v">O5</td><td>L0 20k budget fate once tiers exist</td><td>wanted</td></tr>
+          <tr><td class="v">O6</td><td>Conclusions: pointers to Auger ids, or disjoint</td><td>wanted</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="notice">
+        <span class="tag">NOTE</span>
+        <p>Glossary: MOUNT = add a memory slice to the working set; RESLICE = same source, different
+        zoom; UNMOUNT = retire a cold slice; HIT = explicit citation or tool use; UNSCOPED = the
+        fail-closed mode for sessions without a verified binding.</p>
+      </div>
+      <div class="notice">
+        <span class="tag">CAUTION</span>
+        <p>This book describes intended behavior. Any sheet contradicted by later owner input or a
+        future panel is superseded by that input; re-issue as HMF5 with change bars, never by
+        overwriting this set.</p>
+      </div>
+      <div class="card">
+        <div class="bar"><span>REVALIDATE BOOK - QUARTERLY</span><span>COS</span></div>
+        <ol>
+          <li><span>1</span><span>RE-PROBE SURFACES - section 2</span></li>
+          <li><span>2</span><span>RE-READ GUARDS - section 4</span></li>
+          <li><span></span><span>&#10003; ALARMS - quiet or filed</span></li>
+          <li><span>3</span><span>CLOSE OPEN ITEMS - table 4-2</span></li>
+          <li><span>4</span><span>STAMP REV - or re-issue HMF5</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <div class="rule"></div>
+    <div class="sub">DESIGN RECORD &mdash; PANELS, GUARDS, OPEN ITEMS</div>
+    <div class="line">
+      <span>Doc <span class="fill" style="width:16mm">HMF4</span></span>
+      <span>Basic Date <span class="fill" style="width:30mm">28 November 2026</span></span>
+      <span>Rev <span class="fill" style="width:14mm">v0.4</span></span>
+      <span>Page <span class="fill" style="width:18mm">4-1</span></span>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  document.fonts.ready.then(() => {
+    const page = document.querySelector('.page')
+    const foot = page.querySelector('.foot')
+    let bottom = 0
+    for (const el of page.children) {
+      if (el === foot || el.classList.contains('tab')) continue
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom)
+    }
+    const free = (foot.getBoundingClientRect().top - bottom) * 25.4 / 96
+    document.documentElement.dataset.fit = free >= 0 ? `ok, ${free.toFixed(1)} mm free above the footer` : `OVERFLOW by ${(-free).toFixed(1)} mm`
+  })
+</script>
+</body>
+</html>
