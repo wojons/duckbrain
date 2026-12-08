@@ -1,0 +1,28 @@
+{
+  "tick": "duckbrain-foreman-2026-12-08-06-12-57",
+  "block": "DOGFOOD-040",
+  "wave_id": "duckbrain-foreman-2026-12-08-06-12-57",
+  "composed_at": "2026-12-08T06:30:00Z",
+  "base_sha": "146b7491",
+  "slots": 6,
+  "wave_budget": 12,
+  "workers_dispatched": 0,
+  "shape": "verification-recovery (serial), no worker dispatch",
+  "reason": "Every product implementation in the block is already landed on origin/main (ancestry verified 2026-12-08: 027-R2=2f144073, 032=153748e4, 033=52c39ea3, 035=47ca06e5, 039=461a1a32(+dad311bc fixture staging), 040=8c8effd5, 037=5dc26cde). The worktree wt/DOGFOOD-032 tip 8079c0a9 was proven a duplicate of landed 153748e4 content (git rebase dropped it: 'patch contents already upstream'). No 2+ independent implementation-ready rows exist in this lane: 036/038 are routed to the bunker/ops lane, 034 is held on a COS/owner gate-arm ruling. Dispatching workers would duplicate landed work. Remaining work is verification recovery: drift-pin amendment for DOGFOOD-035's uncovered-failure-path arm (trivial one-file foreman-direct test src/sdk/sdk-readme-contract-dogfood035.test.ts + test-counts resync in the same commit), then fresh judge + close for 035; rows 027-R2/037/039 already carry substantively-COMPLETE verdicts mechanically capped needs_review by the INT-CI-103 evaluator defect (P1, pending) and stay in_progress with re-judge handles.",
+  "rows": {
+    "DOGFOOD-027-R2": { "state": "in_progress", "landed": "2f144073", "verdict": "79b7f5cc graded COMPLETE substantively, capped needs_review (INT-CI-103)", "action": "none this tick; re-judge after INT-CI-103 fix" },
+    "DOGFOOD-032": { "state": "in_progress", "landed": "153748e4", "duplicate_confirmed": "8079c0a9 == 153748e4 content (rebase-dropped)", "verdict": "none yet", "action": "judge queued after evaluator-defect risk assessment; row commit_hash already correct" },
+    "DOGFOOD-033": { "state": "in_progress", "landed": "52c39ea3", "verdict": "none yet", "action": "requires 3 consecutive full-suite passes per criterion; deferred to next tick, named" },
+    "DOGFOOD-034": { "state": "in_progress", "action": "HELD on gate-arm defect (use5.mjs cannot print declared-table rows); awaiting COS/owner arm repair — unchanged" },
+    "DOGFOOD-035": { "state": "in_progress", "landed": "47ca06e5", "verdict": "ed66728c graded COMPLETE substantively, capped needs_review; cap names concrete uncovered failure path (README drift)", "action": "this tick: drift-pin test + fresh judge + close if PASS" },
+    "DOGFOOD-039": { "state": "in_progress", "landed": "461a1a32 (+dad311bc)", "verdict": "d45d5e1b graded COMPLETE substantively, capped needs_review (INT-CI-103)", "action": "none this tick; re-judge after INT-CI-103 fix" },
+    "DOGFOOD-040": { "state": "in_progress", "landed": "8c8effd5", "verdict": "none yet", "action": "acceptance verified in-tree this tick (docs:check + template docs); judge deferred behind 035" },
+    "DOGFOOD-036": { "state": "pending", "action": "routed to bunker-qa lane (not this lane)" },
+    "DOGFOOD-037": { "state": "in_progress", "landed": "5dc26cde", "verdict": "5 capped needs_review verdicts (INT-CI-103)", "action": "none this tick" },
+    "DOGFOOD-038": { "state": "pending", "action": "routed to ops/bunker lane (not this lane)" }
+  },
+  "worker_seat": null,
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "ollama-cloud",
+  "host_load": "nproc=16 load1=9.78 slots=6 (unused: no dispatchable implementation rows)"
+}
