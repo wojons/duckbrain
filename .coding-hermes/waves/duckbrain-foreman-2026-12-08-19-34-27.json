@@ -1,0 +1,55 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-08-19-34-27",
+  "composed_at": "2026-12-08T19:50:00-05:00",
+  "base_sha": "955c5bc5",
+  "wave_budget": 12,
+  "slots": 6,
+  "slots_calc": "nproc=16, loadavg1m=8.93 -> ceil=9 -> min(6, 16-9)=6",
+  "wave_size": 4,
+  "path": "wave",
+  "reason": "4 mutually independent ready rows (no depends_on edges, distinct file seams); slots=6 covers all 4. Block DBR-005 supplies DBR-004+DBR-005; QA-DUCKBRAIN-043 and QA-DUCKBRAIN-036 fill remaining slots per foreman clause 17 (chosen block has fewer ready rows than admitted slots). Other ranked blocks skipped: S3-READ-AMPLIFICATION-001 deferred/owner-gated compaction, DB-5 deferred (daemon-restart owner surface), DUCKBRAIN-001 deferred, DISPATCH-GATEWAY-001 routes to ops lane, JUDGE-DUCKBRAIN-001 deferred unfunded, DOGFOOD-040 rows are already-landed recovery rows bounded on INT-CI-103 evaluator cap.",
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "zai-glm",
+  "rows": [
+    {
+      "id": "DBR-004",
+      "block": "DBR-005",
+      "worktree": "/home/kara/duckbrain-wt-DBR-004",
+      "branch": "wt/DBR-004",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-20261208t1934/brief-DBR-004.md",
+      "gitreins_task": "DBR-004",
+      "seam": "scripts/recall-benchmark/, tests/recall-benchmark.int.test.ts, README.md"
+    },
+    {
+      "id": "DBR-005",
+      "block": "DBR-005",
+      "worktree": "/home/kara/duckbrain-wt-DBR-005",
+      "branch": "wt/DBR-005",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-20261208t1934/brief-DBR-005.md",
+      "gitreins_task": "DBR-005",
+      "seam": "src/http/routes registration order, fresh-boot namespace default, docs/ (NOT README)"
+    },
+    {
+      "id": "QA-DUCKBRAIN-043",
+      "block": "READY-POOL-FILL",
+      "worktree": "/home/kara/duckbrain-wt-QA-DUCKBRAIN-043",
+      "branch": "wt/QA-DUCKBRAIN-043",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-20261208t1934/brief-QA-DUCKBRAIN-043.md",
+      "gitreins_task": "QA-DUCKBRAIN-043",
+      "seam": "list-keys CLI verb + its help guard + its tests"
+    },
+    {
+      "id": "QA-DUCKBRAIN-036",
+      "block": "READY-POOL-FILL",
+      "worktree": "/home/kara/duckbrain-wt-QA-DUCKBRAIN-036",
+      "branch": "wt/QA-DUCKBRAIN-036",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-fm-20261208t1934/brief-QA-DUCKBRAIN-036.md",
+      "gitreins_task": "QA-DUCKBRAIN-036",
+      "seam": "recall/search CLI verb arg validation + their tests"
+    }
+  ],
+  "independence": "No depends_on edges between any pair (verified from canonical rows). File seams disjoint: benchmark harness+README vs http route registration+docs vs list-keys verb vs recall/search verbs. QA-043 and QA-036 may both read a shared CLI parser helper; merges are serial with rebase per row so a shared-file collision surfaces at merge, not silently.",
+  "closure_constraint": "gitreins tier-2 evaluator cap (INT-CI-103, pending, deferred) is expected to cap verdicts at needs_review; rows land product with gates and stay in_progress with close paths per standing precedent.",
+  "residue_policy": "Untracked docs/design/memfab-handbook/* is docs-lane residue, excluded from all commits. Daemon-owned runtime output excluded.",
+  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suite + full-suite counts resync when tests change, push branch, FF to main, push main, judge per row at the graded tip, boardctl complete with evidence run id, then gitreins task complete."
+}
