@@ -1,0 +1,33 @@
+{
+  "tick": "duckbrain-foreman-2026-12-08-06-56-51",
+  "block": "DOGFOOD-040",
+  "unblocker_row": "INT-CI-103",
+  "path_class": "serial",
+  "serial_reason": "Block DOGFOOD-040 has 10 pending rows but only ONE dispatchable implementation row: the 7 landed-work rows (027-R2/032/033/035/037/039/040) are re-judge handles all gated on the INT-CI-103 evaluator cap (same seam, and gitreins judges are sequential-only in one checkout); DOGFOOD-034 is owner-gated (COS gate-arm ruling); DOGFOOD-036/038 are routed to bunker/ops lanes (host-state deliverables, not this repo's code). Wave floor satisfied with 1 worker; slots=6 computed from nproc=16/loadavg1m=7.79 but unused by dependency structure, not by idling.",
+  "slots_computed": 6,
+  "wave_budget": 12,
+  "wave_size": 1,
+  "workers": [
+    {
+      "row": "INT-CI-103",
+      "repo": "/home/kara/gitreins",
+      "worktree": "/home/kara/worktrees/gitreins-INT-CI-103",
+      "branch": "wt/INT-CI-103",
+      "base_sha": "d9156f08",
+      "brief": "/tmp/fm065651-brief-INT-CI-103.md",
+      "model": "glm-5.3-flash",
+      "provider": "ollama-cloud",
+      "seat_probe": "PROBE-OK (reachability; real seat graded from session_model_usage post-dispatch)"
+    }
+  ],
+  "independent_ready_rows_excluded": [
+    {"row": "DOGFOOD-034", "reason": "owner-gated: COS/owner gate-arm repair ruling awaited"},
+    {"row": "DOGFOOD-036", "reason": "routed: bunker keygen disk exhaustion — ops lane deliverable"},
+    {"row": "DOGFOOD-038", "reason": "routed: bunker-las-03 /tmp ENOSPC — ops lane deliverable"}
+  ],
+  "rejudge_handles_deferred_until_fix": ["DOGFOOD-027-R2", "DOGFOOD-032", "DOGFOOD-033", "DOGFOOD-035", "DOGFOOD-037", "DOGFOOD-039", "DOGFOOD-040"],
+  "evidence_base": {
+    "capped_verdict": "/home/kara/duckbrain/.gitreins/history/2026-12-08/031e266e/verdict.json",
+    "verified_mechanism": "fix_verification (GR-235) extracts FAIL/NOT_VERIFIABLE criteria items as findings (GR-234); the two capped findings tier2:item_0/item_1 are exactly the two NOT_VERIFIABLE items with EMPTY evidence; severity parses empty from criterion text; unnamed severity fail-closes the verdict cap (engine/gate.py). review_state 'invalid review state: top-level keys' (engine/review_state.py:184) is a co-defect on a separate path (GR-211 state store), not the capping path."
+  }
+}
