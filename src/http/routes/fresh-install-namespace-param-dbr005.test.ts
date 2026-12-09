@@ -41,6 +41,8 @@ import os from "os";
 import path from "path";
 import { createHttpServer } from "../../cli/http";
 import { createServer, Server } from "http";
+import { drainAsyncCommits } from "../../git/autocommit";
+import { removeTempDirSafely } from "../../testing/race-safe-daemon";
 
 const PREV_NS_PATH = process.env.DUCKBRAIN_NAMESPACES_PATH;
 const FRESH_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "duckbrain-dbr005-fresh-"));
@@ -101,11 +103,16 @@ describe("DBR-005: unscoped reads on a fresh data dir name the missing namespace
     });
   });
 
-  afterAll(() => {
-    server.close();
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     if (PREV_NS_PATH === undefined) delete process.env.DUCKBRAIN_NAMESPACES_PATH;
     else process.env.DUCKBRAIN_NAMESPACES_PATH = PREV_NS_PATH;
-    fs.rmSync(FRESH_ROOT, { recursive: true, force: true });
+    // INT-CI-040/047 class: namespace writes commit off the event loop, so an
+    // immediate rmSync races the in-flight git commit inside default/.git.
+    // Drain the async commit queue before removing the tree (same shape as
+    // src/cli/http-auth.test.ts), and remove via the race-safe helper.
+    await drainAsyncCommits();
+    await removeTempDirSafely(FRESH_ROOT);
   });
 
   it("GET /api/memories with no namespace → 400 naming the `namespace` parameter", async () => {
