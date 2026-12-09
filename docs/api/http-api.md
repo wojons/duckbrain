@@ -279,7 +279,9 @@ These endpoints redirect (301) to the new REST API for backward compatibility:
 target whenever the request carries them, percent-encoded (DF-2026-21). `q` is
 always present in the target (empty when the request omits it); any other
 query name is not forwarded, because `GET /api/memories` refuses unknown
-parameters.
+parameters. The non-redirect spelling of the same surface is
+`GET /api/memories/search` (DBR-005): one hop fewer, same parameters and
+response envelope — see the Memories section.
 
 ### CLI Execution
 
@@ -410,6 +412,19 @@ Query memories with filters.
 
 > **Note — unknown query parameters (DF-0926-02):** this endpoint accepts exactly the parameters in the table above (`attr.<name>` as a repeatable prefix). Any OTHER query parameter is refused with **400 `VALIDATION_ERROR`** whose message names the offending parameter and lists the valid ones — it is never silently ignored. `?query=…` returns a 400 pointing at `?q=` / `?contains=`. (`?key=…` returned the same 400 until DB-8; it is now a real, documented parameter — see the note below.) Before the fix both spellings were accepted and dropped, so a client that believed it had recalled one key — or run one search — received HTTP 200 with the unfiltered list.
 
+> **Note — fresh data dir, no `namespace` given (DBR-005):** on a fresh data
+> dir (no namespaces created yet) a READ with no `?namespace=` — and no
+> `namespace` body field — cannot fall back to anything: this endpoint
+> answers **400 `VALIDATION_ERROR`** naming the missing parameter and where
+> it goes (`?namespace=<name>` as a query parameter, `"namespace": "<name>"`
+> in the JSON body, or `POST /api/namespaces` to bootstrap). The same
+> contract applies to `GET /api/memories/search`, `GET /api/keys` and
+> `GET /api/keys/flat`. An EXPLICIT namespace that does not exist keeps the
+> GAP-025 answer: **404 `NOT_FOUND`** `Namespace '<ns>' does not exist`.
+> Writes are unaffected: `POST /api/memories` auto-creates the namespace
+> (NAMESPACE-AUTOCREATE-001), which is how a fresh install bootstraps — never
+> a read.
+
 > **Note — exact key reads (DB-8):** `GET /api/memories?key=<path>` is the list-shaped spelling of a single-key read, for clients that want the paging envelope (and every version) instead of one object from `GET /api/memories/key/:key`. It matches the key **exactly** — `key = '<path>'`, never a `LIKE '<path>%'` scan — so a sibling key that merely shares the prefix is not in the answer. Three guarantees make that auditable rather than aspirational:
 >
 > - `?key=` and `?prefix=` are refused **together** (400 `VALIDATION_ERROR` naming both): one of the two would have to be dropped, and a dropped filter that still answers 200 is the defect this endpoint already paid for once.
@@ -500,6 +515,30 @@ Query memories with filters.
 
 ```bash
 curl "http://localhost:3000/api/memories?domain=concept&limit=10"
+```
+
+#### `GET /api/memories/search`
+
+The non-redirect spelling of the search surface (DBR-005): it runs the SAME
+handler as `GET /api/memories` — identical query parameters (the table above
+applies verbatim), identical response envelope — so
+`GET /api/memories/search?contains=<term>` and
+`GET /api/memories?contains=<term>` are the same request. The
+unknown-parameter doctrine (`400 VALIDATION_ERROR` naming the offender) and
+the fresh-install `namespace` contract apply unchanged, and `?q=` still needs
+a reachable embedding provider (503 `EMBEDDINGS_UNAVAILABLE` without one)
+while `?contains=` stays offline.
+
+The route is registered BEFORE the parametrized `GET /api/memories/:id`
+route, so the literal path segment `search` resolves to search results and is
+never read as a memory id — before the fix, `GET /api/memories/search`
+answered `404 {"error":"Memory 'search' not found"}` (a memory-id lookup)
+even when the caller sent `?q=` or `?contains=`.
+
+**Example:**
+
+```bash
+curl "http://localhost:3000/api/memories/search?contains=PostgreSQL&namespace=default"
 ```
 
 #### `GET /api/memories/key/:key`
@@ -706,6 +745,12 @@ Get hierarchical memory key tree.
 ```bash
 curl "http://localhost:3000/api/keys?prefix=/projects/myapp&depth=3"
 ```
+
+> **Fresh data dir (DBR-005):** a READ with no `?namespace=` on a fresh data
+> dir (no namespaces created yet) answers **400 `VALIDATION_ERROR`** naming
+> the missing `namespace` parameter and where it goes — see the fresh-data-dir
+> note under `GET /api/memories`. An explicit namespace that does not exist
+> keeps its **404 `NOT_FOUND`** (`Namespace '<ns>' does not exist`).
 
 #### `GET /api/keys/flat`
 
@@ -2400,6 +2445,12 @@ All errors return structured JSON responses:
 | `INVALID_JSON` | Malformed JSON in request body |
 | `INTERNAL_ERROR` | Unexpected server error |
 | `IDEMPOTENCY_CONFLICT` | Table writes only: the `Idempotency-Key` header was already used for a different request (body, row selector, verb or table); nothing was written |
+
+`VALIDATION_ERROR` with a message naming the missing `namespace` parameter is
+also the fresh-install answer for unscoped reads (`GET /api/memories`,
+`GET /api/memories/search`, `GET /api/keys`) on a data dir with no namespaces
+yet (DBR-005): the request omitted the parameter the server would have needed,
+while an explicit-but-missing namespace stays `NOT_FOUND`.
 
 ---
 
