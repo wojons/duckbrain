@@ -70,6 +70,28 @@ See [docs/guide/positioning.md](docs/guide/positioning.md) for the full five-sta
 - 📱 **Keyboard Shortcuts** — Power-user friendly navigation
 - ☁️ **Native S3 Storage Tier** — Incremental sync, push-on-commit, SQL over S3 via DuckDB httpfs, multi-host memory
 
+## Recall benchmark
+
+Retrieval quality is measured, not claimed: a 30-case benchmark over the
+**316-memory public-domain `reference-facts` corpus** (50 US states, 118
+chemical elements, 47 US presidencies, 38 Shakespeare plays, 26 NATO code
+words, 24 Greek letters, 13 solar-system bodies; byte-reproducible from its
+committed generator), run through `scripts/recall-benchmark/run.mjs` in
+`--base-url` mode at **topK 10 and 50**, in keyword mode and with
+embeddings enabled (`qwen/qwen3-embedding-8b`, 4096 dims). The published
+report states dataset size, topK, every rate with its denominator
+(recall/precision/correct-refusal/unanswered) and the harness limits —
+including the semantic candidate-pool bound (`max(topK × 10, 100)` rows)
+and the absence of a relevance score floor, which are the two results most
+easy to misread at this scale.
+
+See the [published recall report](scripts/recall-benchmark/reports/2026-12-09-reference-facts.md)
+for the measured numbers and the machine JSON reports committed alongside
+it. The corpus and its generator live under
+`scripts/recall-benchmark/fixtures/reference-facts/`, and
+`tests/recall-benchmark.int.test.ts` proves the corpus byte-reproducible
+and the harness end-to-end on a bounded slice.
+
 ## Quick Start
 
 ### Installation
