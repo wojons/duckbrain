@@ -668,6 +668,16 @@ async function main() {
       },
       namespace: fixture.namespace,
       ...(seeded !== undefined ? { seeded } : {}),
+      // DBR-004: the report must state the retrieval topK and the harness's
+      // numeric limits alongside the dataset size (`seeded`), so consumers
+      // can cite what was measured without re-deriving the invocation.
+      topK: opts.limit,
+      limits: {
+        perQueryResultCap: opts.limit,
+        minPrecisionGate: opts.minPrecision,
+        requestTimeoutMs: REQUEST_TIMEOUT_MS,
+        healthTimeoutMs: HEALTH_TIMEOUT_MS,
+      },
       minPrecisionGate: opts.minPrecision,
       ...summary,
       results,
