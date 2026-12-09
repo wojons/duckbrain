@@ -45,7 +45,7 @@ Helper: `python3 scripts/conventional-commit-census.py /home/kara/duckbrain b65b
 - Stability window: `gh run list --limit 40` at 22:28Z = **36 success / 4 failure**, two distinct arms, both on product-identical trees:
   - http-mcp teardown arm (INT-CI-105): run 48415309364 at `61ba46ff` (21:59Z) — 1F in window, 2F across today.
   - README-19-R4 concurrent-search DuckDB FTS lock arm (RELEASE-2026-11-15-006 / INT-CI-106 / QA-DUCKBRAIN-033): runs 48390904672 at `01898dbb`, 48313291696 at `b1be81e9`, 48309245537 at `a552614b` — 3F over >=20 passing product-identical trees, below the 7-failure escalation grade, already owned.
-- Neither arm is a product-code red: no source or test path differs between the failing trees and the candidate.
+- Neither failure was introduced by the measured carrier commits; both occurred on product-identical trees and the current exact-tip CI gate remains red.
 
 ## NEW measured finding — cadence / admission (this pass, from the live scheduler DB)
 
@@ -55,9 +55,9 @@ Prior passes carried "scheduler-owned cadence surface, reported not filed". This
 - Lane config for `duckbrain-releng`: `cooldown_s = 86400`, `admission_mode = cooldown`, `cooldown_pin_s = 86400` (pinned by `api`), `enabled = 1`, deliver `telegram:-1003310984808:118900`.
 - Actual behaviour: **43 ticks** for this lane on 2026-12-09 (first spawn 00:31:46-05, last 17:19:19-05 = 22:19Z). `admit_reason` = `early` for **40**, `resume:board_wake` for 3.
 - At each early admission `cooldown_remaining_s` reads ~85,300-86,300 — i.e. the lane is admitted roughly 20 minutes into a 24-hour cooldown, every time.
-- The `urgency` column at those admissions reads **5.00000000057e11** (a sentinel-scale value, ~500 billion). That value dominates cooldown in the admission comparison, which is why 93% of ticks carry `early`.
-- Fleet scope, same query over all lanes today: every releng satellite shows the shape — consensus-releng 46 ticks (40 early), dagger-v2-releng 46 (43), boardctl-releng 45 (40), duckbrain-releng 43 (40), task-router-releng 43 (40), gitreins-releng 42 (38), warpfs-releng 42 (38), voice-mode-releng 42 (35), monitoring-releng 40 (36), crier-releng 39 (35), muster-releng 39 (34), auger-releng 35 (34), code-factory-releng 32 (27). Urgency reads 2.7e11-5.0e11 on all of them.
-- Measured cost of the loop on THIS lane alone: 25 `docs/release-evidence-2026-12-09-*.md` carriers landed between 05:55Z and 21:47Z, every one of them the same carried NO-CUT on an unchanged product tree.
+- The `urgency` column at those admissions reads **5.00000000057e11** (a sentinel-scale value, ~500 billion). The relationship between that value and early admission is unverified; these database observations alone do not establish the cause.
+- Fleet scope, same query's highest-count lanes today: multiple releng satellites show the shape — consensus-releng 46 ticks (40 early), dagger-v2-releng 46 (43), boardctl-releng 45 (40), duckbrain-releng 43 (40), task-router-releng 43 (40), gitreins-releng 42 (38), warpfs-releng 42 (38), voice-mode-releng 42 (35), monitoring-releng 40 (36), crier-releng 39 (35), muster-releng 39 (34), auger-releng 35 (34), code-factory-releng 32 (27). Urgency reads 2.7e11-5.0e11 on all of them.
+- Activity on THIS lane alone: 25 dated `docs/release-evidence-2026-12-09-*.md` files exist in the checkout. Their individual decisions and product deltas were not independently audited in this pass.
 - Owning surface is the scheduler / fleet-ops plane, not DuckBrain product code: a DuckBrain worker cannot change admission behaviour. Filed as exactly one P3 row (**RELEASE-2026-12-09-001**) with fleet-ops acceptance criteria, following the `QA-DUCKBRAIN-001` precedent on this board ("fleet-ops work, not a <lane>-lane mutation"). No second row, no per-fire duplicate.
 
 ## Publish channel
