@@ -289,6 +289,10 @@ export function normalizeReadRoute(
   if (/^\/api\/memories$/.test(p)) return route("/api/memories");
   if (/^\/api\/memories\/key\/.+$/.test(p))
     return route("/api/memories/key/:key");
+  // DBR-005: /api/memories/search is its own route (registered before /:id in
+  // the memories router) — classify it BEFORE the :id template, or every
+  // search read would be ledgered as an id read.
+  if (/^\/api\/memories\/search$/.test(p)) return route("/api/memories/search");
   if (/^\/api\/memories\/[^/]+$/.test(p)) return route("/api/memories/:id");
   // keys
   if (/^\/api\/keys$/.test(p)) return route("/api/keys");

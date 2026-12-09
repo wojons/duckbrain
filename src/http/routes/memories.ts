@@ -438,281 +438,290 @@ function normalizeValidityWindow(
 }
 
 /**
- * GET /api/memories
- * Query memories with filters
+ * GET /api/memories — and, since DBR-005, GET /api/memories/search.
+ * Query memories with filters. ONE handler serves both paths: /search is the
+ * non-redirect spelling of the legacy /api/search alias, with identical
+ * parameters and the SAME response envelope.
  */
-router.get(
-  "/",
-  asyncHandler(async (req: Request, res: Response) => {
-    // DF-0926-02: refuse query params this route cannot honour BEFORE any
-    // filter is built — an unrecognized param must never be silently dropped
-    // and answered with the unfiltered list.
-    rejectUnknownListQueryParams(req.query);
+async function listMemoriesHandler(req: Request, res: Response): Promise<void> {
+  // DF-0926-02: refuse query params this route cannot honour BEFORE any
+  // filter is built — an unrecognized param must never be silently dropped
+  // and answered with the unfiltered list.
+  rejectUnknownListQueryParams(req.query);
 
-    // DB-8: exact single-key read via the list route. Validated before the
-    // filter object is built so an empty/conflicting request fails as a 400
-    // rather than quietly listing something else.
-    const exactKey = parseExactKey(req.query.key);
-    if (exactKey !== undefined) {
-      assertExactKeyExclusive(req.query);
-    }
+  // DB-8: exact single-key read via the list route. Validated before the
+  // filter object is built so an empty/conflicting request fails as a 400
+  // rather than quietly listing something else.
+  const exactKey = parseExactKey(req.query.key);
+  if (exactKey !== undefined) {
+    assertExactKeyExclusive(req.query);
+  }
 
-    const params: QueryParams = {
-      prefix: req.query.prefix as string | undefined,
-      // DB-8: exact key match (leading slash normalized) — never a prefix
-      // scan; `prefix` above stays the starts-with spelling.
-      key: exactKey,
-      // GAP-023: validated — rejects negative/non-numeric with 400
-      // VALIDATION_ERROR, caps at MAX_LIMIT, 0 = valid empty page.
-      limit: parseLimit(req.query.limit),
-      // DB-GAP-046: validated like limit — negative/non-numeric → 400.
-      offset: parseOffset(req.query.offset),
-      domain: req.query.domain as string | undefined,
-      author: req.query.author as string | undefined,
-      query: req.query.q as string | undefined,
-      // RETR-001: keyword filter — full-text search over content/key/
-      // attributes via the rebuilt FTS sidecar (offline).
-      contains: req.query.contains as string | undefined,
-      // RETR-007: cross-namespace keyword search — ?allNamespaces=true unions
-      // keyword hits over every manifest namespace.
-      allNamespaces: req.query.allNamespaces === "true",
-      // RETR-003: time-scoped recall — ISO-8601 bounds (validated below so
-      // invalid dates surface as a clean 400, not a recallTool 500).
-      after: req.query.after as string | undefined,
-      before: req.query.before as string | undefined,
-      between: req.query.between as string | undefined,
-      // RETR-004: memory-as-of — git ref or ISO-8601 date (validated below
-      // so invalid values surface as a clean 400, not a recallTool 500).
-      as_of: req.query.as_of as string | undefined,
-      // RETR-011: view selector — ?historical=true includes expired /
-      // not-yet-valid rows (the current view is the default).
-      historical: req.query.historical === "true",
-      namespace: resolveRequestNamespace(req),
-    };
+  const params: QueryParams = {
+    prefix: req.query.prefix as string | undefined,
+    // DB-8: exact key match (leading slash normalized) — never a prefix
+    // scan; `prefix` above stays the starts-with spelling.
+    key: exactKey,
+    // GAP-023: validated — rejects negative/non-numeric with 400
+    // VALIDATION_ERROR, caps at MAX_LIMIT, 0 = valid empty page.
+    limit: parseLimit(req.query.limit),
+    // DB-GAP-046: validated like limit — negative/non-numeric → 400.
+    offset: parseOffset(req.query.offset),
+    domain: req.query.domain as string | undefined,
+    author: req.query.author as string | undefined,
+    query: req.query.q as string | undefined,
+    // RETR-001: keyword filter — full-text search over content/key/
+    // attributes via the rebuilt FTS sidecar (offline).
+    contains: req.query.contains as string | undefined,
+    // RETR-007: cross-namespace keyword search — ?allNamespaces=true unions
+    // keyword hits over every manifest namespace.
+    allNamespaces: req.query.allNamespaces === "true",
+    // RETR-003: time-scoped recall — ISO-8601 bounds (validated below so
+    // invalid dates surface as a clean 400, not a recallTool 500).
+    after: req.query.after as string | undefined,
+    before: req.query.before as string | undefined,
+    between: req.query.between as string | undefined,
+    // RETR-004: memory-as-of — git ref or ISO-8601 date (validated below
+    // so invalid values surface as a clean 400, not a recallTool 500).
+    as_of: req.query.as_of as string | undefined,
+    // RETR-011: view selector — ?historical=true includes expired /
+    // not-yet-valid rows (the current view is the default).
+    historical: req.query.historical === "true",
+    namespace: resolveRequestNamespace(req),
+  };
 
-    // DF-1013-03: opt-in search diagnostics. The only supported value is
-    // "search" — any other spelling is refused loudly (400) rather than
-    // silently ignored, matching the DF-0926-02 unknown-param doctrine.
-    let debugSearch = false;
-    if (req.query.debug !== undefined) {
-      if (req.query.debug !== "search") {
-        throw new ValidationError(
-          `Invalid debug value '${req.query.debug}'. The only supported value is 'search' (?debug=search adds search diagnostics to the response).`,
-        );
-      }
-      // Diagnostics only exist on the ?q= search path — refusing the
-      // combination up front keeps "debug asked but no diagnostics
-      // returned" from ever looking like a broken surface.
-      if (req.query.q === undefined) {
-        throw new ValidationError(
-          "?debug=search requires ?q= — search diagnostics are produced by the semantic/keyword search path only.",
-        );
-      }
-      debugSearch = true;
-    }
-    params.debug = debugSearch;
-
-    // RETR-006: attribute filters — every ?attr.<name>=<value> query param
-    // (prefix-stripped) becomes one name→value filter. Only string-valued
-    // params are forwarded; non-string (array/object) values are dropped.
-    const attr: Record<string, string> = {};
-    for (const [key, value] of Object.entries(req.query)) {
-      if (key.startsWith("attr.") && typeof value === "string") {
-        attr[key.slice("attr.".length)] = value;
-      }
-    }
-
-    // RETR-007: ?allNamespaces=true spans EVERY manifest namespace — a
-    // scoped token's per-namespace grant cannot cover that, so only
-    // unrestricted principals may use the flag (auth=none passes through).
-    if (params.allNamespaces) {
-      const principal = getPrincipal(req);
-      if (principal && principal.namespaces !== undefined) {
-        auditRequestDenial(req, {
-          op: "memories.search_all_namespaces",
-          principal: principal.name,
-          reason: "namespace_scope",
-        });
-        throw new ApiError(
-          `Forbidden: token '${principal.name}' has no grant for cross-namespace search — ?allNamespaces=true requires an unrestricted token`,
-          403,
-        );
-      }
-    }
-
-    // RETR-003: validate + normalize the time-range params BEFORE the tool
-    // call — parseTimeRange throws on invalid ISO-8601 values, between=
-    // combined with after/before, or an empty window (after > before), and
-    // the ValidationError maps to a 400 VALIDATION_ERROR response.
-    let timeRange: NormalizedTimeRange;
-    try {
-      timeRange = parseTimeRange({
-        after: params.after,
-        before: params.before,
-        between: params.between,
-      });
-    } catch (error) {
+  // DF-1013-03: opt-in search diagnostics. The only supported value is
+  // "search" — any other spelling is refused loudly (400) rather than
+  // silently ignored, matching the DF-0926-02 unknown-param doctrine.
+  let debugSearch = false;
+  if (req.query.debug !== undefined) {
+    if (req.query.debug !== "search") {
       throw new ValidationError(
-        error instanceof Error ? error.message : "Invalid time filter",
+        `Invalid debug value '${req.query.debug}'. The only supported value is 'search' (?debug=search adds search diagnostics to the response).`,
       );
     }
-
-    // RETR-004: resolve ?as_of= to a concrete commit BEFORE the tool call —
-    // an invalid ref maps to a clean 400 VALIDATION_ERROR, mirroring the
-    // time-range validation above. The RESOLVED commit is forwarded so the
-    // tool never re-resolves against a different HEAD mid-request.
-    let asOfRef: string | undefined;
-    if (params.as_of !== undefined) {
-      try {
-        asOfRef = resolveAsOfRef(
-          params.as_of,
-          resolveNamespacePath(params.namespace),
-        );
-      } catch (error) {
-        throw new ValidationError(
-          error instanceof Error ? error.message : "Invalid as_of value",
-        );
-      }
+    // Diagnostics only exist on the ?q= search path — refusing the
+    // combination up front keeps "debug asked but no diagnostics
+    // returned" from ever looking like a broken surface.
+    if (req.query.q === undefined) {
+      throw new ValidationError(
+        "?debug=search requires ?q= — search diagnostics are produced by the semantic/keyword search path only.",
+      );
     }
+    debugSearch = true;
+  }
+  params.debug = debugSearch;
 
-    // Call recallTool with filters
-    const result = await recallTool({
-      keyPrefix: params.prefix,
-      // DB-8: exact key match. recallTool gives `key` precedence over
-      // keyPrefix/domain and filters it in SQL, so this stays a point lookup
-      // (every version of that one key), never a scan of the keyspace.
-      ...(params.key ? { key: params.key } : {}),
-      // Fetch one extra to detect hasMore. limit=0 is an explicit empty page
-      // — recallTool short-circuits to a count-only result (GAP-024).
-      limit: params.limit! > 0 ? params.limit! + 1 : 0,
-      // DB-GAP-046: the offset is forwarded so the QUERY LAYER applies the
-      // window (SQL LIMIT/OFFSET on the list path). Slicing the returned
-      // page by offset instead — what this route used to do — can only ever
-      // reach rows the LIMIT already fetched, so every offset >= limit
-      // returned an empty page while 15+ matching rows sat on disk.
-      offset: params.offset || 0,
-      domain: params.domain,
-      // RETR-007: ?allNamespaces=true unions over every manifest namespace
-      // — recallTool rejects namespace+allNamespaces together, so the
-      // scoped param is omitted when the union flag is set.
-      ...(params.allNamespaces
-        ? { allNamespaces: true }
-        : { namespace: params.namespace }),
-      // Author is applied in SQL (via recallTool) so the true total
-      // reflects it (GAP-024).
-      ...(params.author ? { author: params.author } : {}),
-      // DOGFOOD-001: forward ?q= to hybrid semantic+keyword search (was silently dropped).
-      // When embeddings are unavailable, recallTool either returns an explicit
-      // keyword-only `degraded` marker or an error for the both-legs-down path.
-      ...(params.query ? { query: params.query } : {}),
-      // RETR-001: forward ?contains= to keyword search (offline FTS —
-      // no embedding provider involved). q= and contains= together are
-      // rejected by recallTool (hybrid fusion is RETR-002) and surface
-      // as an ApiError(500) here.
-      ...(params.contains ? { contains: params.contains } : {}),
-      // RETR-003: forward the NORMALIZED window (between= already expanded
-      // by parseTimeRange) so the tool never sees raw params again.
-      ...(timeRange.after ? { after: timeRange.after } : {}),
-      ...(timeRange.before ? { before: timeRange.before } : {}),
-      // RETR-004: forward the RESOLVED commit ref (date inputs already
-      // resolved to a SHA above).
-      ...(asOfRef ? { asOf: asOfRef } : {}),
-      // RETR-006: forward the prefix-stripped attribute filters
-      // (?attr.domain=config → attr: {domain: "config"}).
-      ...(Object.keys(attr).length > 0 ? { attr } : {}),
-      // RETR-011: forward the view selector (absent = current view).
-      ...(params.historical ? { historical: true } : {}),
-      // DF-1013-03: opt-in search diagnostics. ?debug=search collects the
-      // search-leg timing at request time; the plain path never sees the
-      // flag so its call shape is unchanged.
-      ...(params.debug ? { searchDebug: true } : {}),
+  // RETR-006: attribute filters — every ?attr.<name>=<value> query param
+  // (prefix-stripped) becomes one name→value filter. Only string-valued
+  // params are forwarded; non-string (array/object) values are dropped.
+  const attr: Record<string, string> = {};
+  for (const [key, value] of Object.entries(req.query)) {
+    if (key.startsWith("attr.") && typeof value === "string") {
+      attr[key.slice("attr.".length)] = value;
+    }
+  }
+
+  // RETR-007: ?allNamespaces=true spans EVERY manifest namespace — a
+  // scoped token's per-namespace grant cannot cover that, so only
+  // unrestricted principals may use the flag (auth=none passes through).
+  if (params.allNamespaces) {
+    const principal = getPrincipal(req);
+    if (principal && principal.namespaces !== undefined) {
+      auditRequestDenial(req, {
+        op: "memories.search_all_namespaces",
+        principal: principal.name,
+        reason: "namespace_scope",
+      });
+      throw new ApiError(
+        `Forbidden: token '${principal.name}' has no grant for cross-namespace search — ?allNamespaces=true requires an unrestricted token`,
+        403,
+      );
+    }
+  }
+
+  // RETR-003: validate + normalize the time-range params BEFORE the tool
+  // call — parseTimeRange throws on invalid ISO-8601 values, between=
+  // combined with after/before, or an empty window (after > before), and
+  // the ValidationError maps to a 400 VALIDATION_ERROR response.
+  let timeRange: NormalizedTimeRange;
+  try {
+    timeRange = parseTimeRange({
+      after: params.after,
+      before: params.before,
+      between: params.between,
     });
+  } catch (error) {
+    throw new ValidationError(
+      error instanceof Error ? error.message : "Invalid time filter",
+    );
+  }
 
-    if (result.error) {
-      // DB-GAP-036: embeddings down → 503 EMBEDDINGS_UNAVAILABLE with the
-      // recall.ts operator message; any other recall error stays 500.
-      throwRecallError(result.error);
+  // RETR-004: resolve ?as_of= to a concrete commit BEFORE the tool call —
+  // an invalid ref maps to a clean 400 VALIDATION_ERROR, mirroring the
+  // time-range validation above. The RESOLVED commit is forwarded so the
+  // tool never re-resolves against a different HEAD mid-request.
+  let asOfRef: string | undefined;
+  if (params.as_of !== undefined) {
+    try {
+      asOfRef = resolveAsOfRef(
+        params.as_of,
+        resolveNamespacePath(params.namespace),
+      );
+    } catch (error) {
+      throw new ValidationError(
+        error instanceof Error ? error.message : "Invalid as_of value",
+      );
     }
+  }
 
-    const memories = result.memories.map(transformMemory);
+  // Call recallTool with filters
+  const result = await recallTool({
+    keyPrefix: params.prefix,
+    // DB-8: exact key match. recallTool gives `key` precedence over
+    // keyPrefix/domain and filters it in SQL, so this stays a point lookup
+    // (every version of that one key), never a scan of the keyspace.
+    ...(params.key ? { key: params.key } : {}),
+    // Fetch one extra to detect hasMore. limit=0 is an explicit empty page
+    // — recallTool short-circuits to a count-only result (GAP-024).
+    limit: params.limit! > 0 ? params.limit! + 1 : 0,
+    // DB-GAP-046: the offset is forwarded so the QUERY LAYER applies the
+    // window (SQL LIMIT/OFFSET on the list path). Slicing the returned
+    // page by offset instead — what this route used to do — can only ever
+    // reach rows the LIMIT already fetched, so every offset >= limit
+    // returned an empty page while 15+ matching rows sat on disk.
+    offset: params.offset || 0,
+    domain: params.domain,
+    // RETR-007: ?allNamespaces=true unions over every manifest namespace
+    // — recallTool rejects namespace+allNamespaces together, so the
+    // scoped param is omitted when the union flag is set.
+    ...(params.allNamespaces
+      ? { allNamespaces: true }
+      : { namespace: params.namespace }),
+    // Author is applied in SQL (via recallTool) so the true total
+    // reflects it (GAP-024).
+    ...(params.author ? { author: params.author } : {}),
+    // DOGFOOD-001: forward ?q= to hybrid semantic+keyword search (was silently dropped).
+    // When embeddings are unavailable, recallTool either returns an explicit
+    // keyword-only `degraded` marker or an error for the both-legs-down path.
+    ...(params.query ? { query: params.query } : {}),
+    // RETR-001: forward ?contains= to keyword search (offline FTS —
+    // no embedding provider involved). q= and contains= together are
+    // rejected by recallTool (hybrid fusion is RETR-002) and surface
+    // as an ApiError(500) here.
+    ...(params.contains ? { contains: params.contains } : {}),
+    // RETR-003: forward the NORMALIZED window (between= already expanded
+    // by parseTimeRange) so the tool never sees raw params again.
+    ...(timeRange.after ? { after: timeRange.after } : {}),
+    ...(timeRange.before ? { before: timeRange.before } : {}),
+    // RETR-004: forward the RESOLVED commit ref (date inputs already
+    // resolved to a SHA above).
+    ...(asOfRef ? { asOf: asOfRef } : {}),
+    // RETR-006: forward the prefix-stripped attribute filters
+    // (?attr.domain=config → attr: {domain: "config"}).
+    ...(Object.keys(attr).length > 0 ? { attr } : {}),
+    // RETR-011: forward the view selector (absent = current view).
+    ...(params.historical ? { historical: true } : {}),
+    // DF-1013-03: opt-in search diagnostics. ?debug=search collects the
+    // search-leg timing at request time; the plain path never sees the
+    // flag so its call shape is unchanged.
+    ...(params.debug ? { searchDebug: true } : {}),
+  });
 
-    // DB-8: an exact-key request must come back with THAT key and nothing
-    // else. recallTool already filters in SQL, but this is the last gate
-    // between the caller and a "your one key" answer that quietly contains
-    // other keys — a wrong result a caller cannot detect. If any returned row
-    // carries a different key the filter did not take effect (a future
-    // refactor, a stubbed tool, a precedence change), so fail loudly instead
-    // of returning a list the caller will read as exact.
-    if (params.key) {
-      const foreign = memories.filter((m) => m.key !== params.key);
-      if (foreign.length > 0) {
-        throw new ApiError(
-          `Exact-key filter not applied: ?key=${params.key} returned ${foreign.length} row(s) for other keys (first: ${foreign[0].key}). Refusing to return a list as an exact match.`,
-          500,
-          "EXACT_KEY_FILTER_VIOLATION",
-        );
+  if (result.error) {
+    // DB-GAP-036: embeddings down → 503 EMBEDDINGS_UNAVAILABLE with the
+    // recall.ts operator message; any other recall error stays 500.
+    throwRecallError(result.error);
+  }
+
+  const memories = result.memories.map(transformMemory);
+
+  // DB-8: an exact-key request must come back with THAT key and nothing
+  // else. recallTool already filters in SQL, but this is the last gate
+  // between the caller and a "your one key" answer that quietly contains
+  // other keys — a wrong result a caller cannot detect. If any returned row
+  // carries a different key the filter did not take effect (a future
+  // refactor, a stubbed tool, a precedence change), so fail loudly instead
+  // of returning a list the caller will read as exact.
+  if (params.key) {
+    const foreign = memories.filter((m) => m.key !== params.key);
+    if (foreign.length > 0) {
+      throw new ApiError(
+        `Exact-key filter not applied: ?key=${params.key} returned ${foreign.length} row(s) for other keys (first: ${foreign[0].key}). Refusing to return a list as an exact match.`,
+        500,
+        "EXACT_KEY_FILTER_VIOLATION",
+      );
+    }
+  }
+
+  // Filter by author if specified
+  const filteredMemories = params.author
+    ? memories.filter((m) => m.author === params.author)
+    : memories;
+
+  // Check if there are more results. limit=0 is an explicit empty page —
+  // hasMore must be false even when rows exist (GAP-024).
+  // DB-GAP-046: the query layer already returned the requested page — rows
+  // [offset, offset+limit) plus the one extra hasMore probe — so the extra
+  // item is dropped here and the result is NEVER re-sliced by offset.
+  const hasMore =
+    params.limit! > 0 && filteredMemories.length > params.limit!;
+  if (hasMore) {
+    filteredMemories.pop(); // Remove the extra item
+  }
+
+  const offset = params.offset || 0;
+
+  // Defensive slice: a stubbed/ranked path that ignores limit still
+  // yields at most one page.
+  const page = filteredMemories.slice(0, params.limit!);
+  // GAP-024: true COUNT(*) of all rows matching the active filters,
+  // unlimited by limit/offset. Falls back to the fetched-page length for
+  // callers that stub recallTool without a total.
+  const total = result.total ?? filteredMemories.length;
+
+  const response: MemoryListResponse = {
+    items: page,
+    total,
+    offset,
+    limit: params.limit!,
+    hasMore,
+    nextOffset: hasMore ? offset + params.limit! : null,
+    // API-CONTRACT-001: additive aliases. `count` and `memories` were simply
+    // absent, so a client reading either spelling got `undefined`/0 and
+    // reported "no memories" while the server had returned a full page — a
+    // silent-empty instead of a loud error. Both are now always present and
+    // always agree with the canonical `total`/`items`; nothing about the
+    // existing fields changes shape or meaning.
+    count: total,
+    memories: page,
+    // README-11: make keyword-only fallback visible to REST clients.
+    ...(result.degraded ? { degraded: result.degraded } : {}),
+  };
+
+  // DF-1013-03: append the opt-in diagnostics AFTER the canonical
+  // envelope is complete — the plain-path shape is byte-identical to
+  // before; only ?debug=search responses carry the extra key.
+  const responseBody = debugSearch
+    ? {
+        ...response,
+        searchDebug: (result as { searchDebug?: Record<string, unknown> })
+          .searchDebug,
       }
-    }
+    : response;
 
-    // Filter by author if specified
-    const filteredMemories = params.author
-      ? memories.filter((m) => m.author === params.author)
-      : memories;
+  res.json(responseBody);
+}
 
-    // Check if there are more results. limit=0 is an explicit empty page —
-    // hasMore must be false even when rows exist (GAP-024).
-    // DB-GAP-046: the query layer already returned the requested page — rows
-    // [offset, offset+limit) plus the one extra hasMore probe — so the extra
-    // item is dropped here and the result is NEVER re-sliced by offset.
-    const hasMore =
-      params.limit! > 0 && filteredMemories.length > params.limit!;
-    if (hasMore) {
-      filteredMemories.pop(); // Remove the extra item
-    }
+router.get("/", asyncHandler(listMemoriesHandler));
 
-    const offset = params.offset || 0;
-
-    // Defensive slice: a stubbed/ranked path that ignores limit still
-    // yields at most one page.
-    const page = filteredMemories.slice(0, params.limit!);
-    // GAP-024: true COUNT(*) of all rows matching the active filters,
-    // unlimited by limit/offset. Falls back to the fetched-page length for
-    // callers that stub recallTool without a total.
-    const total = result.total ?? filteredMemories.length;
-
-    const response: MemoryListResponse = {
-      items: page,
-      total,
-      offset,
-      limit: params.limit!,
-      hasMore,
-      nextOffset: hasMore ? offset + params.limit! : null,
-      // API-CONTRACT-001: additive aliases. `count` and `memories` were simply
-      // absent, so a client reading either spelling got `undefined`/0 and
-      // reported "no memories" while the server had returned a full page — a
-      // silent-empty instead of a loud error. Both are now always present and
-      // always agree with the canonical `total`/`items`; nothing about the
-      // existing fields changes shape or meaning.
-      count: total,
-      memories: page,
-      // README-11: make keyword-only fallback visible to REST clients.
-      ...(result.degraded ? { degraded: result.degraded } : {}),
-    };
-
-    // DF-1013-03: append the opt-in diagnostics AFTER the canonical
-    // envelope is complete — the plain-path shape is byte-identical to
-    // before; only ?debug=search responses carry the extra key.
-    const responseBody = debugSearch
-      ? {
-          ...response,
-          searchDebug: (result as { searchDebug?: Record<string, unknown> })
-            .searchDebug,
-        }
-      : response;
-
-    res.json(responseBody);
-  }),
-);
+// DBR-005: /search MUST be registered BEFORE the parametrized GET /:id route
+// below — Express matches in registration order, so the literal segment
+// "search" used to fall into GET /:id and was read as a memory id, answering
+// 404 "Memory 'search' not found" (a memory-key/id lookup) instead of search
+// results. Same handler, same parameters, same response envelope as the list
+// route — the search response shape is unchanged.
+router.get("/search", asyncHandler(listMemoriesHandler));
 
 /**
  * GET /api/memories/key/:key

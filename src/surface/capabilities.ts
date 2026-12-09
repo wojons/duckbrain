@@ -89,6 +89,10 @@ export const CAPABILITIES: readonly Capability[] = [
     cli: { verb: "recall" },
     http: [
       "GET /api/memories",
+      // DBR-005: /api/memories/search is the non-redirect spelling of the
+      // legacy /api/search alias and runs the SAME handler as the list route
+      // (registered before /:id so "search" is never read as a memory id).
+      "GET /api/memories/search",
       "GET /api/memories/:id",
       "GET /api/memories/key/*key",
     ],
