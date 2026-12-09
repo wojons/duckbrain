@@ -38,5 +38,11 @@
   "independence": "No depends_on edges between DBR-004 and DBR-005 (verified from canonical rows). File seams disjoint: benchmark fixture/int-test/README vs http route registration/docs. Merges are serial with rebase per row so any shared-file collision surfaces at merge.",
   "closure_constraint": "gitreins tier-2 evaluator cap (INT-CI-103, deferred to 2026-12-14) may cap verdicts at needs_review; if so rows land product with green local gates and stay in_progress with close paths per standing precedent.",
   "residue_policy": "Daemon-owned runtime output (metrics/recall-counter.jsonl and kin) excluded from every commit. Handbook build artifacts already committed at 607c6c13 and published this tick.",
-  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suites, full main-suite gate + test-counts.json resync by foreman when tests changed, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete."
+  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suites, full main-suite gate + test-counts.json resync by foreman when tests changed, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete.",
+  "status": "delivered",
+  "finished_at": "2026-12-09T07:10:00Z",
+  "outcomes": {
+    "DBR-005": "published bb653f72, CI success, verdict 00dd1c11 tier1 PASS tier2 INT-CI-103-capped; row in_progress with close path",
+    "DBR-004": "published f11c4e33, CI success, verdict 3ac6d2bc tier1 PASS criterion PASS tier2 INT-CI-103-capped; row in_progress with close path"
+  }
 }

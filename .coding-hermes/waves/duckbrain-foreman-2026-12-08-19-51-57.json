@@ -39,5 +39,8 @@
   "independence": "No depends_on edges between DBR-004 and DBR-005 (verified from canonical rows). File seams disjoint: benchmark harness+integration test+README vs http route registration+boot default+docs. Merges are serial with rebase per row so any collision surfaces at merge.",
   "closure_constraint": "gitreins tier-2 evaluator cap (INT-CI-103, deferred to 2026-12-14) may cap verdicts at needs_review; if so rows land product with green gates and stay in_progress with close paths per standing precedent.",
   "residue_policy": "Untracked docs/design/memfab-handbook/* is docs-lane residue, excluded from all commits (standing disposition). Daemon-owned runtime output excluded.",
-  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suite + test-counts.json resync when tests change, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete."
+  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suite + test-counts.json resync when tests change, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete.",
+  "recovery_status": "closed",
+  "recovery_result": "superseded by resume tick duckbrain-foreman-2026-12-09-05-25-07: both rows delivered (DBR-005 published bb653f72, DBR-004 published f11c4e33); rows bounded in_progress on INT-CI-103-capped verdicts",
+  "finished_at": "2026-12-09T07:10:00Z"
 }
