@@ -238,6 +238,13 @@ describe("DB-GAP-062: /api/keys enforces namespace grants", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // DBR-005: the missing-namespace guard probes fs.existsSync on the
+    // resolved default namespace after the grant gate. This describe's
+    // contract is grant GRADING over registered namespaces, so the mocked fs
+    // must report the default namespace as present (same fixture convention
+    // as the describes below) — otherwise the bare vi.fn() answers undefined
+    // and the guard turns a granted no-namespace read into a 400.
+    setupMockFs(["a", "b", "c", "default"]);
     mockedListKeysTool.mockResolvedValue({
       keys: [],
       hasMore: false,
