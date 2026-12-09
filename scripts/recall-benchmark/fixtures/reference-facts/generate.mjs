@@ -276,10 +276,13 @@ function slug(text) {
 function buildSeed() {
   const docs = [];
 
+  // `domain` must satisfy the write API's enum (person, event, concept,
+  // message, config, raw_note, lesson, completed, prd): presidents map to
+  // `person`, all other reference tables to `concept`.
   for (const [name, abbr, capital, year, nickname] of US_STATES) {
     docs.push({
       key: `/reference/us-states/${slug(name)}`,
-      domain: "geography",
+      domain: "concept",
       content:
         `${name} is a US state with the postal abbreviation ${abbr}. ` +
         `Its capital is ${capital}, and it was admitted to the Union in ${year}. ` +
@@ -290,7 +293,7 @@ function buildSeed() {
   ELEMENTS.forEach(([name, symbol], i) => {
     docs.push({
       key: `/reference/elements/${slug(name)}`,
-      domain: "chemistry",
+      domain: "concept",
       content: `${name} is a chemical element with the symbol ${symbol} and atomic number ${i + 1}.`,
     });
   });
@@ -298,7 +301,7 @@ function buildSeed() {
   for (const [name, ordinal, from, to, extra] of PRESIDENTS) {
     docs.push({
       key: `/reference/us-presidents/${String(ordinal).padStart(2, "0")}-${slug(name)}`,
-      domain: "history",
+      domain: "person",
       content:
         `${name} was the ${ordinal}${ordinal === 1 ? "st" : ordinal === 2 ? "nd" : ordinal === 3 ? "rd" : "th"} president of the United States, serving from ${from} to ${to}.` +
         (extra ? ` ${extra}` : ""),
@@ -311,7 +314,7 @@ function buildSeed() {
       : "first published in quarto and not included in the First Folio of 1623";
     docs.push({
       key: `/reference/shakespeare/${slug(title)}`,
-      domain: "literature",
+      domain: "concept",
       content: `${title} is a play by William Shakespeare, ${classification}. ${fact}`,
     });
   }
@@ -319,7 +322,7 @@ function buildSeed() {
   for (const [word, letter] of NATO) {
     docs.push({
       key: `/reference/nato-alphabet/${slug(word)}`,
-      domain: "language",
+      domain: "concept",
       content: `${word} is the NATO phonetic alphabet code word for the letter ${letter}.`,
     });
   }
@@ -327,7 +330,7 @@ function buildSeed() {
   GREEK.forEach((name, i) => {
     docs.push({
       key: `/reference/greek-alphabet/${slug(name)}`,
-      domain: "language",
+      domain: "concept",
       content: `${name} is the ${ORDINALS[i]} letter of the Greek alphabet.`,
     });
   });
@@ -335,7 +338,7 @@ function buildSeed() {
   for (const [name, fact] of SOLAR) {
     docs.push({
       key: `/reference/solar-system/${slug(name)}`,
-      domain: "astronomy",
+      domain: "concept",
       content: fact,
     });
   }
