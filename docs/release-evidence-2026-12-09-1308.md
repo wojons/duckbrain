@@ -95,3 +95,11 @@
 
 - Artifact: this file, committed and pushed before the board carrier; its commit SHA and sha256 are bound into the rolling row's `detail`.
 - Ledger: `/releases/duckbrain/duckbrain-releng-2026-12-09-13-00-55-pass56` (namespace `releases`, domain `event`), minted after both carriers push; readback against the partition file is the verification.
+
+## Correction — this artifact's own carrier CI went RED after the commit (recorded 13:14Z)
+
+- Carrier `a552614b90175d4af47189b2864d9564377a1319` (docs-only: one added file) produced hosted run **48309245537**, conclusion **failure**: job `test` failed at step 16 "Run tests"; job `docker` skipped. Suite totals `1 failed | 3107 passed (3108)` tests, `1 failed | 365 passed (366)` files.
+- Failing arm: `src/search/concurrent-search-readme19r4.test.ts > README-19-R4: concurrent search on one namespace > 8 concurrent processes × 3 searches each all exit 0 with the full hit set` — duckdb IO error `Could not set lock on file ".../default/.search/fts.duckdb": Conflicting lock is held … (PID 14685)`; child 2 exited 1 while two siblings returned `RESULT OK 12`.
+- Classification: **load/lock flake on a product-identical tree**, not a product change from this pass. `git show --stat a552614b` names only `docs/release-evidence-2026-12-09-1308.md`; the preceding tip `4161d5a3` passed run 48305439662 seven minutes earlier on the identical product tree, and candidate `f11c4e33` remains green in run 48248608242. The arm is owned by pending **QA-DUCKBRAIN-033** (concurrent documented CLI) and cited by RELEASE-2026-11-15-005.
+- No product patch, retry, or re-judge was attempted from this verify-only lane, and no second board carrier was minted to record the lane's own red. The board carrier `2039b4b9`'s run **48309844284** was `in_progress` at record time (13:14:33Z); its outcome is not predicted here.
+- Scope correction to the CI section above: "20 of 20 success — no red inside the window" is true of the 13:03Z–13:09Z measurement window only; this lane's own carriage after that window went red as described above.
