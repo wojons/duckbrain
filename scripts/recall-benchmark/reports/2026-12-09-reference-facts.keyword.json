@@ -1,0 +1,729 @@
+{
+  "tool": "duckbrain-recall-benchmark",
+  "task": "DF-2026-17",
+  "fixturePath": "scripts/recall-benchmark/fixtures/reference-facts/cases.json",
+  "startedAt": "2026-12-09T06:08:56.757Z",
+  "surface": {
+    "mode": "base-url",
+    "baseUrl": "http://127.0.0.1:24501"
+  },
+  "namespace": "reference-facts",
+  "seeded": 316,
+  "topK": 10,
+  "limits": {
+    "perQueryResultCap": 10,
+    "minPrecisionGate": 0.5,
+    "requestTimeoutMs": 30000,
+    "healthTimeoutMs": 90000
+  },
+  "minPrecisionGate": 0.5,
+  "cases": {
+    "total": 30,
+    "executed": 30,
+    "passed": 27,
+    "missed": 3,
+    "unanswered": 1
+  },
+  "rates": {
+    "casePassRate": {
+      "numerator": 27,
+      "denominator": 30,
+      "value": 0.9
+    },
+    "keyRecallMacro": {
+      "numerator": 23,
+      "denominator": 26,
+      "value": 0.8846153846153846
+    },
+    "keyRecallMicro": {
+      "numerator": 24,
+      "denominator": 27,
+      "value": 0.8888888888888888
+    },
+    "precisionMicro": {
+      "numerator": 24,
+      "denominator": 65,
+      "value": 0.36923076923076925
+    },
+    "correctRefusalRate": {
+      "numerator": 4,
+      "denominator": 4,
+      "value": 1
+    },
+    "unansweredRate": {
+      "numerator": 1,
+      "denominator": 30,
+      "value": 0.03333333333333333
+    }
+  },
+  "keyCaseCount": 26,
+  "refusalCaseCount": 4,
+  "caseCountDeclared": 30,
+  "results": [
+    {
+      "id": 1,
+      "query": "Sacramento",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/california"
+      ],
+      "errored": false,
+      "note": "State capital token; unique to the California document in this corpus.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/california"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 2,
+      "query": "Phoenix",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/arizona"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/arizona"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 3,
+      "query": "Lone Star State",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/texas"
+      ],
+      "errored": false,
+      "note": "Nickname phrase; unique to the Texas document.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/texas"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 4,
+      "query": "Empire State",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/new-york"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/new-york"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 5,
+      "query": "Hoosier State",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/indiana"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/indiana"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 6,
+      "query": "Baton Rouge",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-states/louisiana"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-states/louisiana"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 7,
+      "query": "Tungsten",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/elements/tungsten"
+      ],
+      "errored": false,
+      "note": "Element-name token; the document also carries the symbol W.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/elements/tungsten"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 8,
+      "query": "Chromium",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/elements/chromium"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/elements/chromium"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 9,
+      "query": "Ulysses S. Grant",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-presidents/18-ulysses-s-grant"
+      ],
+      "errored": false,
+      "note": "Full-name AND case; 'Grant' appears in no other document.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/18-ulysses-s-grant"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 10,
+      "query": "Harry S. Truman",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-presidents/33-harry-s-truman"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/33-harry-s-truman"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 11,
+      "query": "Andrew Johnson",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-presidents/17-andrew-johnson"
+      ],
+      "errored": false,
+      "note": "Two-token AND disambiguation: 'Andrew' also matches Jackson, 'Johnson' also matches Lyndon B. Johnson; only this document carries both.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/17-andrew-johnson"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 12,
+      "query": "Grover Cleveland",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-presidents/22-grover-cleveland",
+        "/reference/us-presidents/24-grover-cleveland"
+      ],
+      "errored": false,
+      "note": "Both presidencies of the same person are correct answers.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/22-grover-cleveland",
+        "/reference/us-presidents/24-grover-cleveland"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 13,
+      "query": "Hamlet",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/shakespeare/hamlet"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/shakespeare/hamlet"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 14,
+      "query": "Shakespeare play set in Denmark",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/shakespeare/hamlet"
+      ],
+      "errored": false,
+      "note": "AND case: 'Shakespeare' matches all 38 play documents; 'Denmark' only the Hamlet document.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/shakespeare/hamlet"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 15,
+      "query": "omicron",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/greek-alphabet/omicron"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/greek-alphabet/omicron"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 16,
+      "query": "Juliett",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/nato-alphabet/juliett"
+      ],
+      "errored": false,
+      "note": "Double-t NATO spelling; distinguishes it from Shakespeare's Juliet.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/nato-alphabet/juliett"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 17,
+      "query": "Quebec",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/nato-alphabet/quebec"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/nato-alphabet/quebec"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 18,
+      "query": "the largest planet in the solar system",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/solar-system/jupiter",
+        "/reference/solar-system/ceres"
+      ],
+      "errored": false,
+      "note": "'largest' is unique to the Jupiter document in this corpus.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/solar-system/jupiter"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": [
+        "/reference/solar-system/ceres"
+      ]
+    },
+    {
+      "id": 19,
+      "query": "the red planet",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/solar-system/mars",
+        "/reference/solar-system/jupiter"
+      ],
+      "errored": false,
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/solar-system/mars"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": [
+        "/reference/solar-system/jupiter"
+      ]
+    },
+    {
+      "id": 20,
+      "query": "Pluto",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/solar-system/pluto",
+        "/reference/solar-system/eris"
+      ],
+      "errored": false,
+      "note": "Must return the dwarf-planet document, not any state or president document.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/solar-system/pluto"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": [
+        "/reference/solar-system/eris"
+      ]
+    },
+    {
+      "id": 21,
+      "query": "president during the American Civil War",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/shakespeare/troilus-and-cressida",
+        "/reference/shakespeare/henry-vi-part-3",
+        "/reference/us-presidents/46-joe-biden",
+        "/reference/us-presidents/45-donald-trump",
+        "/reference/us-presidents/44-barack-obama",
+        "/reference/us-presidents/43-george-w-bush",
+        "/reference/us-presidents/42-bill-clinton",
+        "/reference/us-presidents/41-george-h-w-bush",
+        "/reference/us-presidents/40-ronald-reagan",
+        "/reference/us-presidents/39-jimmy-carter"
+      ],
+      "errored": false,
+      "note": "Paraphrase: the Lincoln document carries only the term years 1861-1865, no war tokens.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/16-abraham-lincoln"
+      ],
+      "verdict": "MISS",
+      "unanswered": false,
+      "missing": [
+        "/reference/us-presidents/16-abraham-lincoln"
+      ],
+      "extras": [
+        "/reference/shakespeare/troilus-and-cressida",
+        "/reference/shakespeare/henry-vi-part-3",
+        "/reference/us-presidents/46-joe-biden",
+        "/reference/us-presidents/45-donald-trump",
+        "/reference/us-presidents/44-barack-obama",
+        "/reference/us-presidents/43-george-w-bush",
+        "/reference/us-presidents/42-bill-clinton",
+        "/reference/us-presidents/41-george-h-w-bush",
+        "/reference/us-presidents/40-ronald-reagan",
+        "/reference/us-presidents/39-jimmy-carter"
+      ]
+    },
+    {
+      "id": 22,
+      "query": "element used in light bulb filaments",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/elements/nobelium",
+        "/reference/elements/americium",
+        "/reference/elements/uranium",
+        "/reference/elements/thorium",
+        "/reference/elements/astatine",
+        "/reference/elements/rhenium",
+        "/reference/elements/tungsten",
+        "/reference/elements/neodymium",
+        "/reference/elements/iodine",
+        "/reference/elements/indium"
+      ],
+      "errored": false,
+      "note": "Paraphrase: no filament token anywhere in the corpus.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/elements/tungsten"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": [
+        "/reference/elements/nobelium",
+        "/reference/elements/americium",
+        "/reference/elements/uranium",
+        "/reference/elements/thorium",
+        "/reference/elements/astatine",
+        "/reference/elements/rhenium",
+        "/reference/elements/neodymium",
+        "/reference/elements/iodine",
+        "/reference/elements/indium"
+      ]
+    },
+    {
+      "id": 23,
+      "query": "a precious yellow metal",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [],
+      "errored": false,
+      "note": "Paraphrase: element documents carry only name, symbol and atomic number.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/elements/gold"
+      ],
+      "verdict": "MISS",
+      "unanswered": true,
+      "missing": [
+        "/reference/elements/gold"
+      ],
+      "extras": []
+    },
+    {
+      "id": 24,
+      "query": "play about two young lovers from feuding families",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/shakespeare/romeo-and-juliet"
+      ],
+      "errored": false,
+      "note": "Paraphrase: the document says 'two young lovers from feuding families' only partially; still semantically closest.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/shakespeare/romeo-and-juliet"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 25,
+      "query": "the president who quit the presidency",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/us-presidents/46-joe-biden",
+        "/reference/us-presidents/45-donald-trump",
+        "/reference/us-presidents/44-barack-obama",
+        "/reference/us-presidents/43-george-w-bush",
+        "/reference/us-presidents/42-bill-clinton",
+        "/reference/us-presidents/41-george-h-w-bush",
+        "/reference/us-presidents/40-ronald-reagan",
+        "/reference/us-presidents/39-jimmy-carter",
+        "/reference/us-presidents/38-gerald-ford",
+        "/reference/us-presidents/36-lyndon-b-johnson"
+      ],
+      "errored": false,
+      "note": "Paraphrase: the document says 'resigned', the query says 'quit'.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/us-presidents/37-richard-nixon"
+      ],
+      "verdict": "MISS",
+      "unanswered": false,
+      "missing": [
+        "/reference/us-presidents/37-richard-nixon"
+      ],
+      "extras": [
+        "/reference/us-presidents/46-joe-biden",
+        "/reference/us-presidents/45-donald-trump",
+        "/reference/us-presidents/44-barack-obama",
+        "/reference/us-presidents/43-george-w-bush",
+        "/reference/us-presidents/42-bill-clinton",
+        "/reference/us-presidents/41-george-h-w-bush",
+        "/reference/us-presidents/40-ronald-reagan",
+        "/reference/us-presidents/39-jimmy-carter",
+        "/reference/us-presidents/38-gerald-ford",
+        "/reference/us-presidents/36-lyndon-b-johnson"
+      ]
+    },
+    {
+      "id": 26,
+      "query": "the densest sounding planet with famous rings",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [
+        "/reference/solar-system/saturn",
+        "/reference/solar-system/pluto",
+        "/reference/solar-system/makemake",
+        "/reference/solar-system/earth",
+        "/reference/solar-system/ceres",
+        "/reference/solar-system/mars",
+        "/reference/solar-system/mercury",
+        "/reference/solar-system/neptune",
+        "/reference/solar-system/eris",
+        "/reference/solar-system/haumea"
+      ],
+      "errored": false,
+      "note": "Paraphrase over 'least dense' and 'bright ring system'.",
+      "expectation": "keys",
+      "expectKeys": [
+        "/reference/solar-system/saturn"
+      ],
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": [
+        "/reference/solar-system/pluto",
+        "/reference/solar-system/makemake",
+        "/reference/solar-system/earth",
+        "/reference/solar-system/ceres",
+        "/reference/solar-system/mars",
+        "/reference/solar-system/mercury",
+        "/reference/solar-system/neptune",
+        "/reference/solar-system/eris",
+        "/reference/solar-system/haumea"
+      ]
+    },
+    {
+      "id": 27,
+      "query": "qxzzvpp",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [],
+      "errored": false,
+      "note": "Gibberish must refuse.",
+      "expectation": "refusal",
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 28,
+      "query": "kilimanjaro",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [],
+      "errored": false,
+      "note": "Real word, absent topic: Africa's highest mountain is not in this corpus.",
+      "expectation": "refusal",
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 29,
+      "query": "blockchain",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [],
+      "errored": false,
+      "note": "Modern topical term absent from these reference documents.",
+      "expectation": "refusal",
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    },
+    {
+      "id": 30,
+      "query": "the and of",
+      "namespace": "reference-facts",
+      "httpStatus": 200,
+      "degraded": "keyword-only",
+      "returnedKeys": [],
+      "errored": false,
+      "note": "Stopword-only query: nothing to match; a correct surface refuses.",
+      "expectation": "refusal",
+      "verdict": "PASS",
+      "unanswered": false,
+      "missing": [],
+      "extras": []
+    }
+  ],
+  "verdict": "FAIL",
+  "exitCode": 1
+}
