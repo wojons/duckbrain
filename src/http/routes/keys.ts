@@ -12,6 +12,7 @@ import { KeyTreeResponse } from "../types/api";
 import { buildKeyTree } from "../../utils/keyTree";
 import { resolveNamespaceName } from "../../mcp/tools/shared";
 import { requireNamespaceGrant } from "../../auth/middleware";
+import { missingNamespaceParamGuard } from "./defaultNamespaceGuard";
 
 const router: Router = Router();
 
@@ -30,6 +31,14 @@ const resolveRequestNamespace = (req: Request): string =>
 // `namespace_scope`. Untouched in auth=none mode and for unrestricted tokens
 // (`namespaces` absent).
 router.use(requireNamespaceGrant(resolveRequestNamespace));
+
+// DBR-005: on a fresh data dir, an unscoped READ used to 404 with
+// "Namespace 'default' does not exist" — blaming a namespace the caller
+// never named. Reads with no explicit namespace now answer 400
+// VALIDATION_ERROR naming the missing `namespace` parameter instead (writes
+// and explicit namespaces are untouched: POST keeps namespace
+// auto-creation, GAP-025 keeps its explicit-namespace 404).
+router.use(missingNamespaceParamGuard);
 
 /**
  * GET /api/keys

@@ -46,6 +46,7 @@ import {
   requireNamespaceGrant,
   requireTableGrant,
 } from "../../auth/middleware";
+import { missingNamespaceParamGuard } from "./defaultNamespaceGuard";
 
 /**
  * DB-GAP-036: detect the both-legs-down recall error so semantic endpoints
@@ -157,6 +158,15 @@ router.use((req, res, next) =>
     ? requireMemoryRead(req, res, next)
     : requireMemoryWrite(req, res, next),
 );
+
+// DBR-005: on a fresh data dir, an unscoped READ used to 404 with
+// "Namespace 'default' does not exist" — blaming a namespace the caller
+// never named. Reads with no explicit namespace now answer 400
+// VALIDATION_ERROR naming the missing `namespace` parameter instead (writes
+// and explicit namespaces are untouched: POST keeps namespace
+// auto-creation, GAP-025 keeps its explicit-namespace 404, and
+// ?allNamespaces=true unions never touch the default namespace).
+router.use(missingNamespaceParamGuard);
 
 // GAP-023: upper bound on a single page so one request can never force a
 // multi-hundred-MB response, regardless of how many rows match.
