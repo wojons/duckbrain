@@ -1,0 +1,1813 @@
+{
+  "version": 1,
+  "fixture": "DBR-004 reference-facts recall corpus — 316 public-domain reference documents (50 US states, 118 chemical elements, 47 US presidencies, 38 Shakespeare plays, 26 NATO code words, 24 Greek letters, 13 solar-system bodies) with a 30-case benchmark",
+  "namespace": "reference-facts",
+  "description": "Multi-hundred-memory recall benchmark corpus (DBR-004). Documents are short public-domain factual statements generated deterministically by generate.mjs in this directory; the committed cases.json is that generator's byte-exact output, so a fresh checkout reproduces the corpus without running it. expectKeys cases query tokens unique to the target document; paraphrase cases (21-26) drop every lexical anchor and are passable only by semantic ranking; refusal cases (27-30) expect an empty result. Runs against scripts/recall-benchmark/run.mjs via --scratch or --base-url --seed.",
+  "seed": [
+    {
+      "key": "/reference/us-states/alabama",
+      "domain": "geography",
+      "content": "Alabama is a US state with the postal abbreviation AL. Its capital is Montgomery, and it was admitted to the Union in 1819. Its nickname is the Yellowhammer State."
+    },
+    {
+      "key": "/reference/us-states/alaska",
+      "domain": "geography",
+      "content": "Alaska is a US state with the postal abbreviation AK. Its capital is Juneau, and it was admitted to the Union in 1959. Its nickname is the The Last Frontier."
+    },
+    {
+      "key": "/reference/us-states/arizona",
+      "domain": "geography",
+      "content": "Arizona is a US state with the postal abbreviation AZ. Its capital is Phoenix, and it was admitted to the Union in 1912. Its nickname is the Grand Canyon State."
+    },
+    {
+      "key": "/reference/us-states/arkansas",
+      "domain": "geography",
+      "content": "Arkansas is a US state with the postal abbreviation AR. Its capital is Little Rock, and it was admitted to the Union in 1836. Its nickname is the The Natural State."
+    },
+    {
+      "key": "/reference/us-states/california",
+      "domain": "geography",
+      "content": "California is a US state with the postal abbreviation CA. Its capital is Sacramento, and it was admitted to the Union in 1850. Its nickname is the Golden State."
+    },
+    {
+      "key": "/reference/us-states/colorado",
+      "domain": "geography",
+      "content": "Colorado is a US state with the postal abbreviation CO. Its capital is Denver, and it was admitted to the Union in 1876. Its nickname is the Centennial State."
+    },
+    {
+      "key": "/reference/us-states/connecticut",
+      "domain": "geography",
+      "content": "Connecticut is a US state with the postal abbreviation CT. Its capital is Hartford, and it was admitted to the Union in 1788. Its nickname is the Constitution State."
+    },
+    {
+      "key": "/reference/us-states/delaware",
+      "domain": "geography",
+      "content": "Delaware is a US state with the postal abbreviation DE. Its capital is Dover, and it was admitted to the Union in 1787. Its nickname is the The First State."
+    },
+    {
+      "key": "/reference/us-states/florida",
+      "domain": "geography",
+      "content": "Florida is a US state with the postal abbreviation FL. Its capital is Tallahassee, and it was admitted to the Union in 1845. Its nickname is the Sunshine State."
+    },
+    {
+      "key": "/reference/us-states/georgia",
+      "domain": "geography",
+      "content": "Georgia is a US state with the postal abbreviation GA. Its capital is Atlanta, and it was admitted to the Union in 1788. Its nickname is the Peach State."
+    },
+    {
+      "key": "/reference/us-states/hawaii",
+      "domain": "geography",
+      "content": "Hawaii is a US state with the postal abbreviation HI. Its capital is Honolulu, and it was admitted to the Union in 1959. Its nickname is the Aloha State."
+    },
+    {
+      "key": "/reference/us-states/idaho",
+      "domain": "geography",
+      "content": "Idaho is a US state with the postal abbreviation ID. Its capital is Boise, and it was admitted to the Union in 1890. Its nickname is the Gem State."
+    },
+    {
+      "key": "/reference/us-states/illinois",
+      "domain": "geography",
+      "content": "Illinois is a US state with the postal abbreviation IL. Its capital is Springfield, and it was admitted to the Union in 1818. Its nickname is the Prairie State."
+    },
+    {
+      "key": "/reference/us-states/indiana",
+      "domain": "geography",
+      "content": "Indiana is a US state with the postal abbreviation IN. Its capital is Indianapolis, and it was admitted to the Union in 1816. Its nickname is the Hoosier State."
+    },
+    {
+      "key": "/reference/us-states/iowa",
+      "domain": "geography",
+      "content": "Iowa is a US state with the postal abbreviation IA. Its capital is Des Moines, and it was admitted to the Union in 1846. Its nickname is the Hawkeye State."
+    },
+    {
+      "key": "/reference/us-states/kansas",
+      "domain": "geography",
+      "content": "Kansas is a US state with the postal abbreviation KS. Its capital is Topeka, and it was admitted to the Union in 1861. Its nickname is the Sunflower State."
+    },
+    {
+      "key": "/reference/us-states/kentucky",
+      "domain": "geography",
+      "content": "Kentucky is a US state with the postal abbreviation KY. Its capital is Frankfort, and it was admitted to the Union in 1792. Its nickname is the Bluegrass State."
+    },
+    {
+      "key": "/reference/us-states/louisiana",
+      "domain": "geography",
+      "content": "Louisiana is a US state with the postal abbreviation LA. Its capital is Baton Rouge, and it was admitted to the Union in 1812. Its nickname is the Pelican State."
+    },
+    {
+      "key": "/reference/us-states/maine",
+      "domain": "geography",
+      "content": "Maine is a US state with the postal abbreviation ME. Its capital is Augusta, and it was admitted to the Union in 1820. Its nickname is the Pine Tree State."
+    },
+    {
+      "key": "/reference/us-states/maryland",
+      "domain": "geography",
+      "content": "Maryland is a US state with the postal abbreviation MD. Its capital is Annapolis, and it was admitted to the Union in 1788. Its nickname is the Old Line State."
+    },
+    {
+      "key": "/reference/us-states/massachusetts",
+      "domain": "geography",
+      "content": "Massachusetts is a US state with the postal abbreviation MA. Its capital is Boston, and it was admitted to the Union in 1788. Its nickname is the Bay State."
+    },
+    {
+      "key": "/reference/us-states/michigan",
+      "domain": "geography",
+      "content": "Michigan is a US state with the postal abbreviation MI. Its capital is Lansing, and it was admitted to the Union in 1837. Its nickname is the Great Lakes State."
+    },
+    {
+      "key": "/reference/us-states/minnesota",
+      "domain": "geography",
+      "content": "Minnesota is a US state with the postal abbreviation MN. Its capital is Saint Paul, and it was admitted to the Union in 1858. Its nickname is the North Star State."
+    },
+    {
+      "key": "/reference/us-states/mississippi",
+      "domain": "geography",
+      "content": "Mississippi is a US state with the postal abbreviation MS. Its capital is Jackson, and it was admitted to the Union in 1817. Its nickname is the Magnolia State."
+    },
+    {
+      "key": "/reference/us-states/missouri",
+      "domain": "geography",
+      "content": "Missouri is a US state with the postal abbreviation MO. Its capital is Jefferson City, and it was admitted to the Union in 1821. Its nickname is the Show Me State."
+    },
+    {
+      "key": "/reference/us-states/montana",
+      "domain": "geography",
+      "content": "Montana is a US state with the postal abbreviation MT. Its capital is Helena, and it was admitted to the Union in 1889. Its nickname is the Treasure State."
+    },
+    {
+      "key": "/reference/us-states/nebraska",
+      "domain": "geography",
+      "content": "Nebraska is a US state with the postal abbreviation NE. Its capital is Lincoln, and it was admitted to the Union in 1867. Its nickname is the Cornhusker State."
+    },
+    {
+      "key": "/reference/us-states/nevada",
+      "domain": "geography",
+      "content": "Nevada is a US state with the postal abbreviation NV. Its capital is Carson City, and it was admitted to the Union in 1864. Its nickname is the Silver State."
+    },
+    {
+      "key": "/reference/us-states/new-hampshire",
+      "domain": "geography",
+      "content": "New Hampshire is a US state with the postal abbreviation NH. Its capital is Concord, and it was admitted to the Union in 1788. Its nickname is the Granite State."
+    },
+    {
+      "key": "/reference/us-states/new-jersey",
+      "domain": "geography",
+      "content": "New Jersey is a US state with the postal abbreviation NJ. Its capital is Trenton, and it was admitted to the Union in 1787. Its nickname is the Garden State."
+    },
+    {
+      "key": "/reference/us-states/new-mexico",
+      "domain": "geography",
+      "content": "New Mexico is a US state with the postal abbreviation NM. Its capital is Santa Fe, and it was admitted to the Union in 1912. Its nickname is the Land of Enchantment."
+    },
+    {
+      "key": "/reference/us-states/new-york",
+      "domain": "geography",
+      "content": "New York is a US state with the postal abbreviation NY. Its capital is Albany, and it was admitted to the Union in 1788. Its nickname is the Empire State."
+    },
+    {
+      "key": "/reference/us-states/north-carolina",
+      "domain": "geography",
+      "content": "North Carolina is a US state with the postal abbreviation NC. Its capital is Raleigh, and it was admitted to the Union in 1789. Its nickname is the Tar Heel State."
+    },
+    {
+      "key": "/reference/us-states/north-dakota",
+      "domain": "geography",
+      "content": "North Dakota is a US state with the postal abbreviation ND. Its capital is Bismarck, and it was admitted to the Union in 1889. Its nickname is the Peace Garden State."
+    },
+    {
+      "key": "/reference/us-states/ohio",
+      "domain": "geography",
+      "content": "Ohio is a US state with the postal abbreviation OH. Its capital is Columbus, and it was admitted to the Union in 1803. Its nickname is the Buckeye State."
+    },
+    {
+      "key": "/reference/us-states/oklahoma",
+      "domain": "geography",
+      "content": "Oklahoma is a US state with the postal abbreviation OK. Its capital is Oklahoma City, and it was admitted to the Union in 1907. Its nickname is the Sooner State."
+    },
+    {
+      "key": "/reference/us-states/oregon",
+      "domain": "geography",
+      "content": "Oregon is a US state with the postal abbreviation OR. Its capital is Salem, and it was admitted to the Union in 1859. Its nickname is the Beaver State."
+    },
+    {
+      "key": "/reference/us-states/pennsylvania",
+      "domain": "geography",
+      "content": "Pennsylvania is a US state with the postal abbreviation PA. Its capital is Harrisburg, and it was admitted to the Union in 1787. Its nickname is the Keystone State."
+    },
+    {
+      "key": "/reference/us-states/rhode-island",
+      "domain": "geography",
+      "content": "Rhode Island is a US state with the postal abbreviation RI. Its capital is Providence, and it was admitted to the Union in 1790. Its nickname is the Ocean State."
+    },
+    {
+      "key": "/reference/us-states/south-carolina",
+      "domain": "geography",
+      "content": "South Carolina is a US state with the postal abbreviation SC. Its capital is Columbia, and it was admitted to the Union in 1788. Its nickname is the Palmetto State."
+    },
+    {
+      "key": "/reference/us-states/south-dakota",
+      "domain": "geography",
+      "content": "South Dakota is a US state with the postal abbreviation SD. Its capital is Pierre, and it was admitted to the Union in 1889. Its nickname is the Mount Rushmore State."
+    },
+    {
+      "key": "/reference/us-states/tennessee",
+      "domain": "geography",
+      "content": "Tennessee is a US state with the postal abbreviation TN. Its capital is Nashville, and it was admitted to the Union in 1796. Its nickname is the Volunteer State."
+    },
+    {
+      "key": "/reference/us-states/texas",
+      "domain": "geography",
+      "content": "Texas is a US state with the postal abbreviation TX. Its capital is Austin, and it was admitted to the Union in 1845. Its nickname is the Lone Star State."
+    },
+    {
+      "key": "/reference/us-states/utah",
+      "domain": "geography",
+      "content": "Utah is a US state with the postal abbreviation UT. Its capital is Salt Lake City, and it was admitted to the Union in 1896. Its nickname is the Beehive State."
+    },
+    {
+      "key": "/reference/us-states/vermont",
+      "domain": "geography",
+      "content": "Vermont is a US state with the postal abbreviation VT. Its capital is Montpelier, and it was admitted to the Union in 1791. Its nickname is the Green Mountain State."
+    },
+    {
+      "key": "/reference/us-states/virginia",
+      "domain": "geography",
+      "content": "Virginia is a US state with the postal abbreviation VA. Its capital is Richmond, and it was admitted to the Union in 1788. Its nickname is the Old Dominion."
+    },
+    {
+      "key": "/reference/us-states/washington",
+      "domain": "geography",
+      "content": "Washington is a US state with the postal abbreviation WA. Its capital is Olympia, and it was admitted to the Union in 1889. Its nickname is the Evergreen State."
+    },
+    {
+      "key": "/reference/us-states/west-virginia",
+      "domain": "geography",
+      "content": "West Virginia is a US state with the postal abbreviation WV. Its capital is Charleston, and it was admitted to the Union in 1863. Its nickname is the Mountain State."
+    },
+    {
+      "key": "/reference/us-states/wisconsin",
+      "domain": "geography",
+      "content": "Wisconsin is a US state with the postal abbreviation WI. Its capital is Madison, and it was admitted to the Union in 1848. Its nickname is the Badger State."
+    },
+    {
+      "key": "/reference/us-states/wyoming",
+      "domain": "geography",
+      "content": "Wyoming is a US state with the postal abbreviation WY. Its capital is Cheyenne, and it was admitted to the Union in 1890. Its nickname is the Equality State."
+    },
+    {
+      "key": "/reference/elements/hydrogen",
+      "domain": "chemistry",
+      "content": "Hydrogen is a chemical element with the symbol H and atomic number 1."
+    },
+    {
+      "key": "/reference/elements/helium",
+      "domain": "chemistry",
+      "content": "Helium is a chemical element with the symbol He and atomic number 2."
+    },
+    {
+      "key": "/reference/elements/lithium",
+      "domain": "chemistry",
+      "content": "Lithium is a chemical element with the symbol Li and atomic number 3."
+    },
+    {
+      "key": "/reference/elements/beryllium",
+      "domain": "chemistry",
+      "content": "Beryllium is a chemical element with the symbol Be and atomic number 4."
+    },
+    {
+      "key": "/reference/elements/boron",
+      "domain": "chemistry",
+      "content": "Boron is a chemical element with the symbol B and atomic number 5."
+    },
+    {
+      "key": "/reference/elements/carbon",
+      "domain": "chemistry",
+      "content": "Carbon is a chemical element with the symbol C and atomic number 6."
+    },
+    {
+      "key": "/reference/elements/nitrogen",
+      "domain": "chemistry",
+      "content": "Nitrogen is a chemical element with the symbol N and atomic number 7."
+    },
+    {
+      "key": "/reference/elements/oxygen",
+      "domain": "chemistry",
+      "content": "Oxygen is a chemical element with the symbol O and atomic number 8."
+    },
+    {
+      "key": "/reference/elements/fluorine",
+      "domain": "chemistry",
+      "content": "Fluorine is a chemical element with the symbol F and atomic number 9."
+    },
+    {
+      "key": "/reference/elements/neon",
+      "domain": "chemistry",
+      "content": "Neon is a chemical element with the symbol Ne and atomic number 10."
+    },
+    {
+      "key": "/reference/elements/sodium",
+      "domain": "chemistry",
+      "content": "Sodium is a chemical element with the symbol Na and atomic number 11."
+    },
+    {
+      "key": "/reference/elements/magnesium",
+      "domain": "chemistry",
+      "content": "Magnesium is a chemical element with the symbol Mg and atomic number 12."
+    },
+    {
+      "key": "/reference/elements/aluminium",
+      "domain": "chemistry",
+      "content": "Aluminium is a chemical element with the symbol Al and atomic number 13."
+    },
+    {
+      "key": "/reference/elements/silicon",
+      "domain": "chemistry",
+      "content": "Silicon is a chemical element with the symbol Si and atomic number 14."
+    },
+    {
+      "key": "/reference/elements/phosphorus",
+      "domain": "chemistry",
+      "content": "Phosphorus is a chemical element with the symbol P and atomic number 15."
+    },
+    {
+      "key": "/reference/elements/sulfur",
+      "domain": "chemistry",
+      "content": "Sulfur is a chemical element with the symbol S and atomic number 16."
+    },
+    {
+      "key": "/reference/elements/chlorine",
+      "domain": "chemistry",
+      "content": "Chlorine is a chemical element with the symbol Cl and atomic number 17."
+    },
+    {
+      "key": "/reference/elements/argon",
+      "domain": "chemistry",
+      "content": "Argon is a chemical element with the symbol Ar and atomic number 18."
+    },
+    {
+      "key": "/reference/elements/potassium",
+      "domain": "chemistry",
+      "content": "Potassium is a chemical element with the symbol K and atomic number 19."
+    },
+    {
+      "key": "/reference/elements/calcium",
+      "domain": "chemistry",
+      "content": "Calcium is a chemical element with the symbol Ca and atomic number 20."
+    },
+    {
+      "key": "/reference/elements/scandium",
+      "domain": "chemistry",
+      "content": "Scandium is a chemical element with the symbol Sc and atomic number 21."
+    },
+    {
+      "key": "/reference/elements/titanium",
+      "domain": "chemistry",
+      "content": "Titanium is a chemical element with the symbol Ti and atomic number 22."
+    },
+    {
+      "key": "/reference/elements/vanadium",
+      "domain": "chemistry",
+      "content": "Vanadium is a chemical element with the symbol V and atomic number 23."
+    },
+    {
+      "key": "/reference/elements/chromium",
+      "domain": "chemistry",
+      "content": "Chromium is a chemical element with the symbol Cr and atomic number 24."
+    },
+    {
+      "key": "/reference/elements/manganese",
+      "domain": "chemistry",
+      "content": "Manganese is a chemical element with the symbol Mn and atomic number 25."
+    },
+    {
+      "key": "/reference/elements/iron",
+      "domain": "chemistry",
+      "content": "Iron is a chemical element with the symbol Fe and atomic number 26."
+    },
+    {
+      "key": "/reference/elements/cobalt",
+      "domain": "chemistry",
+      "content": "Cobalt is a chemical element with the symbol Co and atomic number 27."
+    },
+    {
+      "key": "/reference/elements/nickel",
+      "domain": "chemistry",
+      "content": "Nickel is a chemical element with the symbol Ni and atomic number 28."
+    },
+    {
+      "key": "/reference/elements/copper",
+      "domain": "chemistry",
+      "content": "Copper is a chemical element with the symbol Cu and atomic number 29."
+    },
+    {
+      "key": "/reference/elements/zinc",
+      "domain": "chemistry",
+      "content": "Zinc is a chemical element with the symbol Zn and atomic number 30."
+    },
+    {
+      "key": "/reference/elements/gallium",
+      "domain": "chemistry",
+      "content": "Gallium is a chemical element with the symbol Ga and atomic number 31."
+    },
+    {
+      "key": "/reference/elements/germanium",
+      "domain": "chemistry",
+      "content": "Germanium is a chemical element with the symbol Ge and atomic number 32."
+    },
+    {
+      "key": "/reference/elements/arsenic",
+      "domain": "chemistry",
+      "content": "Arsenic is a chemical element with the symbol As and atomic number 33."
+    },
+    {
+      "key": "/reference/elements/selenium",
+      "domain": "chemistry",
+      "content": "Selenium is a chemical element with the symbol Se and atomic number 34."
+    },
+    {
+      "key": "/reference/elements/bromine",
+      "domain": "chemistry",
+      "content": "Bromine is a chemical element with the symbol Br and atomic number 35."
+    },
+    {
+      "key": "/reference/elements/krypton",
+      "domain": "chemistry",
+      "content": "Krypton is a chemical element with the symbol Kr and atomic number 36."
+    },
+    {
+      "key": "/reference/elements/rubidium",
+      "domain": "chemistry",
+      "content": "Rubidium is a chemical element with the symbol Rb and atomic number 37."
+    },
+    {
+      "key": "/reference/elements/strontium",
+      "domain": "chemistry",
+      "content": "Strontium is a chemical element with the symbol Sr and atomic number 38."
+    },
+    {
+      "key": "/reference/elements/yttrium",
+      "domain": "chemistry",
+      "content": "Yttrium is a chemical element with the symbol Y and atomic number 39."
+    },
+    {
+      "key": "/reference/elements/zirconium",
+      "domain": "chemistry",
+      "content": "Zirconium is a chemical element with the symbol Zr and atomic number 40."
+    },
+    {
+      "key": "/reference/elements/niobium",
+      "domain": "chemistry",
+      "content": "Niobium is a chemical element with the symbol Nb and atomic number 41."
+    },
+    {
+      "key": "/reference/elements/molybdenum",
+      "domain": "chemistry",
+      "content": "Molybdenum is a chemical element with the symbol Mo and atomic number 42."
+    },
+    {
+      "key": "/reference/elements/technetium",
+      "domain": "chemistry",
+      "content": "Technetium is a chemical element with the symbol Tc and atomic number 43."
+    },
+    {
+      "key": "/reference/elements/ruthenium",
+      "domain": "chemistry",
+      "content": "Ruthenium is a chemical element with the symbol Ru and atomic number 44."
+    },
+    {
+      "key": "/reference/elements/rhodium",
+      "domain": "chemistry",
+      "content": "Rhodium is a chemical element with the symbol Rh and atomic number 45."
+    },
+    {
+      "key": "/reference/elements/palladium",
+      "domain": "chemistry",
+      "content": "Palladium is a chemical element with the symbol Pd and atomic number 46."
+    },
+    {
+      "key": "/reference/elements/silver",
+      "domain": "chemistry",
+      "content": "Silver is a chemical element with the symbol Ag and atomic number 47."
+    },
+    {
+      "key": "/reference/elements/cadmium",
+      "domain": "chemistry",
+      "content": "Cadmium is a chemical element with the symbol Cd and atomic number 48."
+    },
+    {
+      "key": "/reference/elements/indium",
+      "domain": "chemistry",
+      "content": "Indium is a chemical element with the symbol In and atomic number 49."
+    },
+    {
+      "key": "/reference/elements/tin",
+      "domain": "chemistry",
+      "content": "Tin is a chemical element with the symbol Sn and atomic number 50."
+    },
+    {
+      "key": "/reference/elements/antimony",
+      "domain": "chemistry",
+      "content": "Antimony is a chemical element with the symbol Sb and atomic number 51."
+    },
+    {
+      "key": "/reference/elements/tellurium",
+      "domain": "chemistry",
+      "content": "Tellurium is a chemical element with the symbol Te and atomic number 52."
+    },
+    {
+      "key": "/reference/elements/iodine",
+      "domain": "chemistry",
+      "content": "Iodine is a chemical element with the symbol I and atomic number 53."
+    },
+    {
+      "key": "/reference/elements/xenon",
+      "domain": "chemistry",
+      "content": "Xenon is a chemical element with the symbol Xe and atomic number 54."
+    },
+    {
+      "key": "/reference/elements/caesium",
+      "domain": "chemistry",
+      "content": "Caesium is a chemical element with the symbol Cs and atomic number 55."
+    },
+    {
+      "key": "/reference/elements/barium",
+      "domain": "chemistry",
+      "content": "Barium is a chemical element with the symbol Ba and atomic number 56."
+    },
+    {
+      "key": "/reference/elements/lanthanum",
+      "domain": "chemistry",
+      "content": "Lanthanum is a chemical element with the symbol La and atomic number 57."
+    },
+    {
+      "key": "/reference/elements/cerium",
+      "domain": "chemistry",
+      "content": "Cerium is a chemical element with the symbol Ce and atomic number 58."
+    },
+    {
+      "key": "/reference/elements/praseodymium",
+      "domain": "chemistry",
+      "content": "Praseodymium is a chemical element with the symbol Pr and atomic number 59."
+    },
+    {
+      "key": "/reference/elements/neodymium",
+      "domain": "chemistry",
+      "content": "Neodymium is a chemical element with the symbol Nd and atomic number 60."
+    },
+    {
+      "key": "/reference/elements/promethium",
+      "domain": "chemistry",
+      "content": "Promethium is a chemical element with the symbol Pm and atomic number 61."
+    },
+    {
+      "key": "/reference/elements/samarium",
+      "domain": "chemistry",
+      "content": "Samarium is a chemical element with the symbol Sm and atomic number 62."
+    },
+    {
+      "key": "/reference/elements/europium",
+      "domain": "chemistry",
+      "content": "Europium is a chemical element with the symbol Eu and atomic number 63."
+    },
+    {
+      "key": "/reference/elements/gadolinium",
+      "domain": "chemistry",
+      "content": "Gadolinium is a chemical element with the symbol Gd and atomic number 64."
+    },
+    {
+      "key": "/reference/elements/terbium",
+      "domain": "chemistry",
+      "content": "Terbium is a chemical element with the symbol Tb and atomic number 65."
+    },
+    {
+      "key": "/reference/elements/dysprosium",
+      "domain": "chemistry",
+      "content": "Dysprosium is a chemical element with the symbol Dy and atomic number 66."
+    },
+    {
+      "key": "/reference/elements/holmium",
+      "domain": "chemistry",
+      "content": "Holmium is a chemical element with the symbol Ho and atomic number 67."
+    },
+    {
+      "key": "/reference/elements/erbium",
+      "domain": "chemistry",
+      "content": "Erbium is a chemical element with the symbol Er and atomic number 68."
+    },
+    {
+      "key": "/reference/elements/thulium",
+      "domain": "chemistry",
+      "content": "Thulium is a chemical element with the symbol Tm and atomic number 69."
+    },
+    {
+      "key": "/reference/elements/ytterbium",
+      "domain": "chemistry",
+      "content": "Ytterbium is a chemical element with the symbol Yb and atomic number 70."
+    },
+    {
+      "key": "/reference/elements/lutetium",
+      "domain": "chemistry",
+      "content": "Lutetium is a chemical element with the symbol Lu and atomic number 71."
+    },
+    {
+      "key": "/reference/elements/hafnium",
+      "domain": "chemistry",
+      "content": "Hafnium is a chemical element with the symbol Hf and atomic number 72."
+    },
+    {
+      "key": "/reference/elements/tantalum",
+      "domain": "chemistry",
+      "content": "Tantalum is a chemical element with the symbol Ta and atomic number 73."
+    },
+    {
+      "key": "/reference/elements/tungsten",
+      "domain": "chemistry",
+      "content": "Tungsten is a chemical element with the symbol W and atomic number 74."
+    },
+    {
+      "key": "/reference/elements/rhenium",
+      "domain": "chemistry",
+      "content": "Rhenium is a chemical element with the symbol Re and atomic number 75."
+    },
+    {
+      "key": "/reference/elements/osmium",
+      "domain": "chemistry",
+      "content": "Osmium is a chemical element with the symbol Os and atomic number 76."
+    },
+    {
+      "key": "/reference/elements/iridium",
+      "domain": "chemistry",
+      "content": "Iridium is a chemical element with the symbol Ir and atomic number 77."
+    },
+    {
+      "key": "/reference/elements/platinum",
+      "domain": "chemistry",
+      "content": "Platinum is a chemical element with the symbol Pt and atomic number 78."
+    },
+    {
+      "key": "/reference/elements/gold",
+      "domain": "chemistry",
+      "content": "Gold is a chemical element with the symbol Au and atomic number 79."
+    },
+    {
+      "key": "/reference/elements/mercury",
+      "domain": "chemistry",
+      "content": "Mercury is a chemical element with the symbol Hg and atomic number 80."
+    },
+    {
+      "key": "/reference/elements/thallium",
+      "domain": "chemistry",
+      "content": "Thallium is a chemical element with the symbol Tl and atomic number 81."
+    },
+    {
+      "key": "/reference/elements/lead",
+      "domain": "chemistry",
+      "content": "Lead is a chemical element with the symbol Pb and atomic number 82."
+    },
+    {
+      "key": "/reference/elements/bismuth",
+      "domain": "chemistry",
+      "content": "Bismuth is a chemical element with the symbol Bi and atomic number 83."
+    },
+    {
+      "key": "/reference/elements/polonium",
+      "domain": "chemistry",
+      "content": "Polonium is a chemical element with the symbol Po and atomic number 84."
+    },
+    {
+      "key": "/reference/elements/astatine",
+      "domain": "chemistry",
+      "content": "Astatine is a chemical element with the symbol At and atomic number 85."
+    },
+    {
+      "key": "/reference/elements/radon",
+      "domain": "chemistry",
+      "content": "Radon is a chemical element with the symbol Rn and atomic number 86."
+    },
+    {
+      "key": "/reference/elements/francium",
+      "domain": "chemistry",
+      "content": "Francium is a chemical element with the symbol Fr and atomic number 87."
+    },
+    {
+      "key": "/reference/elements/radium",
+      "domain": "chemistry",
+      "content": "Radium is a chemical element with the symbol Ra and atomic number 88."
+    },
+    {
+      "key": "/reference/elements/actinium",
+      "domain": "chemistry",
+      "content": "Actinium is a chemical element with the symbol Ac and atomic number 89."
+    },
+    {
+      "key": "/reference/elements/thorium",
+      "domain": "chemistry",
+      "content": "Thorium is a chemical element with the symbol Th and atomic number 90."
+    },
+    {
+      "key": "/reference/elements/protactinium",
+      "domain": "chemistry",
+      "content": "Protactinium is a chemical element with the symbol Pa and atomic number 91."
+    },
+    {
+      "key": "/reference/elements/uranium",
+      "domain": "chemistry",
+      "content": "Uranium is a chemical element with the symbol U and atomic number 92."
+    },
+    {
+      "key": "/reference/elements/neptunium",
+      "domain": "chemistry",
+      "content": "Neptunium is a chemical element with the symbol Np and atomic number 93."
+    },
+    {
+      "key": "/reference/elements/plutonium",
+      "domain": "chemistry",
+      "content": "Plutonium is a chemical element with the symbol Pu and atomic number 94."
+    },
+    {
+      "key": "/reference/elements/americium",
+      "domain": "chemistry",
+      "content": "Americium is a chemical element with the symbol Am and atomic number 95."
+    },
+    {
+      "key": "/reference/elements/curium",
+      "domain": "chemistry",
+      "content": "Curium is a chemical element with the symbol Cm and atomic number 96."
+    },
+    {
+      "key": "/reference/elements/berkelium",
+      "domain": "chemistry",
+      "content": "Berkelium is a chemical element with the symbol Bk and atomic number 97."
+    },
+    {
+      "key": "/reference/elements/californium",
+      "domain": "chemistry",
+      "content": "Californium is a chemical element with the symbol Cf and atomic number 98."
+    },
+    {
+      "key": "/reference/elements/einsteinium",
+      "domain": "chemistry",
+      "content": "Einsteinium is a chemical element with the symbol Es and atomic number 99."
+    },
+    {
+      "key": "/reference/elements/fermium",
+      "domain": "chemistry",
+      "content": "Fermium is a chemical element with the symbol Fm and atomic number 100."
+    },
+    {
+      "key": "/reference/elements/mendelevium",
+      "domain": "chemistry",
+      "content": "Mendelevium is a chemical element with the symbol Md and atomic number 101."
+    },
+    {
+      "key": "/reference/elements/nobelium",
+      "domain": "chemistry",
+      "content": "Nobelium is a chemical element with the symbol No and atomic number 102."
+    },
+    {
+      "key": "/reference/elements/lawrencium",
+      "domain": "chemistry",
+      "content": "Lawrencium is a chemical element with the symbol Lr and atomic number 103."
+    },
+    {
+      "key": "/reference/elements/rutherfordium",
+      "domain": "chemistry",
+      "content": "Rutherfordium is a chemical element with the symbol Rf and atomic number 104."
+    },
+    {
+      "key": "/reference/elements/dubnium",
+      "domain": "chemistry",
+      "content": "Dubnium is a chemical element with the symbol Db and atomic number 105."
+    },
+    {
+      "key": "/reference/elements/seaborgium",
+      "domain": "chemistry",
+      "content": "Seaborgium is a chemical element with the symbol Sg and atomic number 106."
+    },
+    {
+      "key": "/reference/elements/bohrium",
+      "domain": "chemistry",
+      "content": "Bohrium is a chemical element with the symbol Bh and atomic number 107."
+    },
+    {
+      "key": "/reference/elements/hassium",
+      "domain": "chemistry",
+      "content": "Hassium is a chemical element with the symbol Hs and atomic number 108."
+    },
+    {
+      "key": "/reference/elements/meitnerium",
+      "domain": "chemistry",
+      "content": "Meitnerium is a chemical element with the symbol Mt and atomic number 109."
+    },
+    {
+      "key": "/reference/elements/darmstadtium",
+      "domain": "chemistry",
+      "content": "Darmstadtium is a chemical element with the symbol Ds and atomic number 110."
+    },
+    {
+      "key": "/reference/elements/roentgenium",
+      "domain": "chemistry",
+      "content": "Roentgenium is a chemical element with the symbol Rg and atomic number 111."
+    },
+    {
+      "key": "/reference/elements/copernicium",
+      "domain": "chemistry",
+      "content": "Copernicium is a chemical element with the symbol Cn and atomic number 112."
+    },
+    {
+      "key": "/reference/elements/nihonium",
+      "domain": "chemistry",
+      "content": "Nihonium is a chemical element with the symbol Nh and atomic number 113."
+    },
+    {
+      "key": "/reference/elements/flerovium",
+      "domain": "chemistry",
+      "content": "Flerovium is a chemical element with the symbol Fl and atomic number 114."
+    },
+    {
+      "key": "/reference/elements/moscovium",
+      "domain": "chemistry",
+      "content": "Moscovium is a chemical element with the symbol Mc and atomic number 115."
+    },
+    {
+      "key": "/reference/elements/livermorium",
+      "domain": "chemistry",
+      "content": "Livermorium is a chemical element with the symbol Lv and atomic number 116."
+    },
+    {
+      "key": "/reference/elements/tennessine",
+      "domain": "chemistry",
+      "content": "Tennessine is a chemical element with the symbol Ts and atomic number 117."
+    },
+    {
+      "key": "/reference/elements/oganesson",
+      "domain": "chemistry",
+      "content": "Oganesson is a chemical element with the symbol Og and atomic number 118."
+    },
+    {
+      "key": "/reference/us-presidents/01-george-washington",
+      "domain": "history",
+      "content": "George Washington was the 1st president of the United States, serving from 1789 to 1797."
+    },
+    {
+      "key": "/reference/us-presidents/02-john-adams",
+      "domain": "history",
+      "content": "John Adams was the 2nd president of the United States, serving from 1797 to 1801."
+    },
+    {
+      "key": "/reference/us-presidents/03-thomas-jefferson",
+      "domain": "history",
+      "content": "Thomas Jefferson was the 3rd president of the United States, serving from 1801 to 1809."
+    },
+    {
+      "key": "/reference/us-presidents/04-james-madison",
+      "domain": "history",
+      "content": "James Madison was the 4th president of the United States, serving from 1809 to 1817."
+    },
+    {
+      "key": "/reference/us-presidents/05-james-monroe",
+      "domain": "history",
+      "content": "James Monroe was the 5th president of the United States, serving from 1817 to 1825."
+    },
+    {
+      "key": "/reference/us-presidents/06-john-quincy-adams",
+      "domain": "history",
+      "content": "John Quincy Adams was the 6th president of the United States, serving from 1825 to 1829."
+    },
+    {
+      "key": "/reference/us-presidents/07-andrew-jackson",
+      "domain": "history",
+      "content": "Andrew Jackson was the 7th president of the United States, serving from 1829 to 1837."
+    },
+    {
+      "key": "/reference/us-presidents/08-martin-van-buren",
+      "domain": "history",
+      "content": "Martin Van Buren was the 8th president of the United States, serving from 1837 to 1841."
+    },
+    {
+      "key": "/reference/us-presidents/09-william-henry-harrison",
+      "domain": "history",
+      "content": "William Henry Harrison was the 9th president of the United States, serving from 1841 to 1841. He died in office in 1841."
+    },
+    {
+      "key": "/reference/us-presidents/10-john-tyler",
+      "domain": "history",
+      "content": "John Tyler was the 10th president of the United States, serving from 1841 to 1845."
+    },
+    {
+      "key": "/reference/us-presidents/11-james-k-polk",
+      "domain": "history",
+      "content": "James K. Polk was the 11th president of the United States, serving from 1845 to 1849."
+    },
+    {
+      "key": "/reference/us-presidents/12-zachary-taylor",
+      "domain": "history",
+      "content": "Zachary Taylor was the 12th president of the United States, serving from 1849 to 1850. He died in office in 1850."
+    },
+    {
+      "key": "/reference/us-presidents/13-millard-fillmore",
+      "domain": "history",
+      "content": "Millard Fillmore was the 13th president of the United States, serving from 1850 to 1853."
+    },
+    {
+      "key": "/reference/us-presidents/14-franklin-pierce",
+      "domain": "history",
+      "content": "Franklin Pierce was the 14th president of the United States, serving from 1853 to 1857."
+    },
+    {
+      "key": "/reference/us-presidents/15-james-buchanan",
+      "domain": "history",
+      "content": "James Buchanan was the 15th president of the United States, serving from 1857 to 1861."
+    },
+    {
+      "key": "/reference/us-presidents/16-abraham-lincoln",
+      "domain": "history",
+      "content": "Abraham Lincoln was the 16th president of the United States, serving from 1861 to 1865. He died in office in 1865."
+    },
+    {
+      "key": "/reference/us-presidents/17-andrew-johnson",
+      "domain": "history",
+      "content": "Andrew Johnson was the 17th president of the United States, serving from 1865 to 1869."
+    },
+    {
+      "key": "/reference/us-presidents/18-ulysses-s-grant",
+      "domain": "history",
+      "content": "Ulysses S. Grant was the 18th president of the United States, serving from 1869 to 1877."
+    },
+    {
+      "key": "/reference/us-presidents/19-rutherford-b-hayes",
+      "domain": "history",
+      "content": "Rutherford B. Hayes was the 19th president of the United States, serving from 1877 to 1881."
+    },
+    {
+      "key": "/reference/us-presidents/20-james-a-garfield",
+      "domain": "history",
+      "content": "James A. Garfield was the 20th president of the United States, serving from 1881 to 1881. He died in office in 1881."
+    },
+    {
+      "key": "/reference/us-presidents/21-chester-a-arthur",
+      "domain": "history",
+      "content": "Chester A. Arthur was the 21th president of the United States, serving from 1881 to 1885."
+    },
+    {
+      "key": "/reference/us-presidents/22-grover-cleveland",
+      "domain": "history",
+      "content": "Grover Cleveland was the 22th president of the United States, serving from 1885 to 1889."
+    },
+    {
+      "key": "/reference/us-presidents/23-benjamin-harrison",
+      "domain": "history",
+      "content": "Benjamin Harrison was the 23th president of the United States, serving from 1889 to 1893."
+    },
+    {
+      "key": "/reference/us-presidents/24-grover-cleveland",
+      "domain": "history",
+      "content": "Grover Cleveland was the 24th president of the United States, serving from 1893 to 1897. This was his second, non-consecutive term."
+    },
+    {
+      "key": "/reference/us-presidents/25-william-mckinley",
+      "domain": "history",
+      "content": "William McKinley was the 25th president of the United States, serving from 1897 to 1901. He died in office in 1901."
+    },
+    {
+      "key": "/reference/us-presidents/26-theodore-roosevelt",
+      "domain": "history",
+      "content": "Theodore Roosevelt was the 26th president of the United States, serving from 1901 to 1909."
+    },
+    {
+      "key": "/reference/us-presidents/27-william-howard-taft",
+      "domain": "history",
+      "content": "William Howard Taft was the 27th president of the United States, serving from 1909 to 1913."
+    },
+    {
+      "key": "/reference/us-presidents/28-woodrow-wilson",
+      "domain": "history",
+      "content": "Woodrow Wilson was the 28th president of the United States, serving from 1913 to 1921."
+    },
+    {
+      "key": "/reference/us-presidents/29-warren-g-harding",
+      "domain": "history",
+      "content": "Warren G. Harding was the 29th president of the United States, serving from 1921 to 1923. He died in office in 1923."
+    },
+    {
+      "key": "/reference/us-presidents/30-calvin-coolidge",
+      "domain": "history",
+      "content": "Calvin Coolidge was the 30th president of the United States, serving from 1923 to 1929."
+    },
+    {
+      "key": "/reference/us-presidents/31-herbert-hoover",
+      "domain": "history",
+      "content": "Herbert Hoover was the 31th president of the United States, serving from 1929 to 1933."
+    },
+    {
+      "key": "/reference/us-presidents/32-franklin-d-roosevelt",
+      "domain": "history",
+      "content": "Franklin D. Roosevelt was the 32th president of the United States, serving from 1933 to 1945. He died in office in 1945."
+    },
+    {
+      "key": "/reference/us-presidents/33-harry-s-truman",
+      "domain": "history",
+      "content": "Harry S. Truman was the 33th president of the United States, serving from 1945 to 1953."
+    },
+    {
+      "key": "/reference/us-presidents/34-dwight-d-eisenhower",
+      "domain": "history",
+      "content": "Dwight D. Eisenhower was the 34th president of the United States, serving from 1953 to 1961."
+    },
+    {
+      "key": "/reference/us-presidents/35-john-f-kennedy",
+      "domain": "history",
+      "content": "John F. Kennedy was the 35th president of the United States, serving from 1961 to 1963. He died in office in 1963."
+    },
+    {
+      "key": "/reference/us-presidents/36-lyndon-b-johnson",
+      "domain": "history",
+      "content": "Lyndon B. Johnson was the 36th president of the United States, serving from 1963 to 1969."
+    },
+    {
+      "key": "/reference/us-presidents/37-richard-nixon",
+      "domain": "history",
+      "content": "Richard Nixon was the 37th president of the United States, serving from 1969 to 1974. He resigned from office in 1974."
+    },
+    {
+      "key": "/reference/us-presidents/38-gerald-ford",
+      "domain": "history",
+      "content": "Gerald Ford was the 38th president of the United States, serving from 1974 to 1977."
+    },
+    {
+      "key": "/reference/us-presidents/39-jimmy-carter",
+      "domain": "history",
+      "content": "Jimmy Carter was the 39th president of the United States, serving from 1977 to 1981."
+    },
+    {
+      "key": "/reference/us-presidents/40-ronald-reagan",
+      "domain": "history",
+      "content": "Ronald Reagan was the 40th president of the United States, serving from 1981 to 1989."
+    },
+    {
+      "key": "/reference/us-presidents/41-george-h-w-bush",
+      "domain": "history",
+      "content": "George H. W. Bush was the 41th president of the United States, serving from 1989 to 1993."
+    },
+    {
+      "key": "/reference/us-presidents/42-bill-clinton",
+      "domain": "history",
+      "content": "Bill Clinton was the 42th president of the United States, serving from 1993 to 2001."
+    },
+    {
+      "key": "/reference/us-presidents/43-george-w-bush",
+      "domain": "history",
+      "content": "George W. Bush was the 43th president of the United States, serving from 2001 to 2009."
+    },
+    {
+      "key": "/reference/us-presidents/44-barack-obama",
+      "domain": "history",
+      "content": "Barack Obama was the 44th president of the United States, serving from 2009 to 2017."
+    },
+    {
+      "key": "/reference/us-presidents/45-donald-trump",
+      "domain": "history",
+      "content": "Donald Trump was the 45th president of the United States, serving from 2017 to 2021."
+    },
+    {
+      "key": "/reference/us-presidents/46-joe-biden",
+      "domain": "history",
+      "content": "Joe Biden was the 46th president of the United States, serving from 2021 to 2025."
+    },
+    {
+      "key": "/reference/us-presidents/47-donald-trump",
+      "domain": "history",
+      "content": "Donald Trump was the 47th president of the United States, serving from 2025 to 2029. This is his second, non-consecutive term."
+    },
+    {
+      "key": "/reference/shakespeare/the-tempest",
+      "domain": "literature",
+      "content": "The Tempest is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It is set on a remote island and features Prospero."
+    },
+    {
+      "key": "/reference/shakespeare/the-two-gentlemen-of-verona",
+      "domain": "literature",
+      "content": "The Two Gentlemen of Verona is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It is set partly in Verona and Milan."
+    },
+    {
+      "key": "/reference/shakespeare/the-merry-wives-of-windsor",
+      "domain": "literature",
+      "content": "The Merry Wives of Windsor is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It features Sir John Falstaff in a bourgeois town setting."
+    },
+    {
+      "key": "/reference/shakespeare/measure-for-measure",
+      "domain": "literature",
+      "content": "Measure for Measure is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It is set in Vienna."
+    },
+    {
+      "key": "/reference/shakespeare/the-comedy-of-errors",
+      "domain": "literature",
+      "content": "The Comedy of Errors is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It centers on two sets of identical twins separated by shipwreck."
+    },
+    {
+      "key": "/reference/shakespeare/much-ado-about-nothing",
+      "domain": "literature",
+      "content": "Much Ado About Nothing is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It features the witty sparring of Beatrice and Benedick."
+    },
+    {
+      "key": "/reference/shakespeare/love-s-labour-s-lost",
+      "domain": "literature",
+      "content": "Love's Labour's Lost is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It follows four young men who vow to forswear women."
+    },
+    {
+      "key": "/reference/shakespeare/a-midsummer-night-s-dream",
+      "domain": "literature",
+      "content": "A Midsummer Night's Dream is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It features the fairy king Oberon and the trickster Puck."
+    },
+    {
+      "key": "/reference/shakespeare/the-merchant-of-venice",
+      "domain": "literature",
+      "content": "The Merchant of Venice is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It is set in Venice and features the moneylender Shylock."
+    },
+    {
+      "key": "/reference/shakespeare/as-you-like-it",
+      "domain": "literature",
+      "content": "As You Like It is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. Most of it is set in the Forest of Arden."
+    },
+    {
+      "key": "/reference/shakespeare/the-taming-of-the-shrew",
+      "domain": "literature",
+      "content": "The Taming of the Shrew is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It centers on the courtship of the headstrong Katherina."
+    },
+    {
+      "key": "/reference/shakespeare/all-s-well-that-ends-well",
+      "domain": "literature",
+      "content": "All's Well That Ends Well is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It follows Helen's pursuit of Bertram."
+    },
+    {
+      "key": "/reference/shakespeare/twelfth-night",
+      "domain": "literature",
+      "content": "Twelfth Night is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It features the shipwrecked twins Viola and Sebastian."
+    },
+    {
+      "key": "/reference/shakespeare/the-winter-s-tale",
+      "domain": "literature",
+      "content": "The Winter's Tale is a play by William Shakespeare, classified as one of the comedies in the First Folio of 1623. It moves from Sicilia to a Bohemian coastline."
+    },
+    {
+      "key": "/reference/shakespeare/king-john",
+      "domain": "literature",
+      "content": "King John is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the reign of King John of England."
+    },
+    {
+      "key": "/reference/shakespeare/richard-ii",
+      "domain": "literature",
+      "content": "Richard II is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the downfall of King Richard II of England."
+    },
+    {
+      "key": "/reference/shakespeare/henry-iv-part-1",
+      "domain": "literature",
+      "content": "Henry IV, Part 1 is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It features Prince Hal and Sir John Falstaff."
+    },
+    {
+      "key": "/reference/shakespeare/henry-iv-part-2",
+      "domain": "literature",
+      "content": "Henry IV, Part 2 is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It continues the story of Prince Hal toward the crown."
+    },
+    {
+      "key": "/reference/shakespeare/henry-v",
+      "domain": "literature",
+      "content": "Henry V is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the Battle of Agincourt in 1415."
+    },
+    {
+      "key": "/reference/shakespeare/henry-vi-part-1",
+      "domain": "literature",
+      "content": "Henry VI, Part 1 is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It covers the loss of England's French territories."
+    },
+    {
+      "key": "/reference/shakespeare/henry-vi-part-2",
+      "domain": "literature",
+      "content": "Henry VI, Part 2 is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the breakdown of noble order in England."
+    },
+    {
+      "key": "/reference/shakespeare/henry-vi-part-3",
+      "domain": "literature",
+      "content": "Henry VI, Part 3 is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the Wars of the Roses."
+    },
+    {
+      "key": "/reference/shakespeare/richard-iii",
+      "domain": "literature",
+      "content": "Richard III is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the rise and fall of King Richard III of England."
+    },
+    {
+      "key": "/reference/shakespeare/henry-viii",
+      "domain": "literature",
+      "content": "Henry VIII is a play by William Shakespeare, classified as one of the histories in the First Folio of 1623. It dramatizes the reign of King Henry VIII of England."
+    },
+    {
+      "key": "/reference/shakespeare/troilus-and-cressida",
+      "domain": "literature",
+      "content": "Troilus and Cressida is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set during the Trojan War."
+    },
+    {
+      "key": "/reference/shakespeare/coriolanus",
+      "domain": "literature",
+      "content": "Coriolanus is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It centers on the Roman general Caius Marcius Coriolanus."
+    },
+    {
+      "key": "/reference/shakespeare/titus-andronicus",
+      "domain": "literature",
+      "content": "Titus Andronicus is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is a revenge tragedy set in the late Roman Empire."
+    },
+    {
+      "key": "/reference/shakespeare/romeo-and-juliet",
+      "domain": "literature",
+      "content": "Romeo and Juliet is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set in Verona and centers on two young lovers from feuding families."
+    },
+    {
+      "key": "/reference/shakespeare/timon-of-athens",
+      "domain": "literature",
+      "content": "Timon of Athens is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It centers on the ruin of an Athenian misanthrope."
+    },
+    {
+      "key": "/reference/shakespeare/julius-caesar",
+      "domain": "literature",
+      "content": "Julius Caesar is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It dramatizes the assassination of Julius Caesar in Rome."
+    },
+    {
+      "key": "/reference/shakespeare/macbeth",
+      "domain": "literature",
+      "content": "Macbeth is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set in Scotland and follows Macbeth's bloody rise to the throne."
+    },
+    {
+      "key": "/reference/shakespeare/hamlet",
+      "domain": "literature",
+      "content": "Hamlet is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set in Denmark and centers on Prince Hamlet of Denmark."
+    },
+    {
+      "key": "/reference/shakespeare/king-lear",
+      "domain": "literature",
+      "content": "King Lear is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It centers on an aging British king who divides his kingdom among his daughters."
+    },
+    {
+      "key": "/reference/shakespeare/othello",
+      "domain": "literature",
+      "content": "Othello is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set between Venice and Cyprus and centers on Othello and Iago."
+    },
+    {
+      "key": "/reference/shakespeare/antony-and-cleopatra",
+      "domain": "literature",
+      "content": "Antony and Cleopatra is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. It is set between Rome and Egypt and centers on Mark Antony and Cleopatra."
+    },
+    {
+      "key": "/reference/shakespeare/cymbeline",
+      "domain": "literature",
+      "content": "Cymbeline is a play by William Shakespeare, classified as one of the tragedies in the First Folio of 1623. Modern editors often class it among the late romances."
+    },
+    {
+      "key": "/reference/shakespeare/pericles-prince-of-tyre",
+      "domain": "literature",
+      "content": "Pericles, Prince of Tyre is a play by William Shakespeare, first published in quarto and not included in the First Folio of 1623. It was first published in 1609 and is not in the First Folio."
+    },
+    {
+      "key": "/reference/shakespeare/the-two-noble-kinsmen",
+      "domain": "literature",
+      "content": "The Two Noble Kinsmen is a play by William Shakespeare, first published in quarto and not included in the First Folio of 1623. It was first published in 1634 and is attributed to William Shakespeare and John Fletcher."
+    },
+    {
+      "key": "/reference/nato-alphabet/alfa",
+      "domain": "language",
+      "content": "Alfa is the NATO phonetic alphabet code word for the letter A."
+    },
+    {
+      "key": "/reference/nato-alphabet/bravo",
+      "domain": "language",
+      "content": "Bravo is the NATO phonetic alphabet code word for the letter B."
+    },
+    {
+      "key": "/reference/nato-alphabet/charlie",
+      "domain": "language",
+      "content": "Charlie is the NATO phonetic alphabet code word for the letter C."
+    },
+    {
+      "key": "/reference/nato-alphabet/delta",
+      "domain": "language",
+      "content": "Delta is the NATO phonetic alphabet code word for the letter D."
+    },
+    {
+      "key": "/reference/nato-alphabet/echo",
+      "domain": "language",
+      "content": "Echo is the NATO phonetic alphabet code word for the letter E."
+    },
+    {
+      "key": "/reference/nato-alphabet/foxtrot",
+      "domain": "language",
+      "content": "Foxtrot is the NATO phonetic alphabet code word for the letter F."
+    },
+    {
+      "key": "/reference/nato-alphabet/golf",
+      "domain": "language",
+      "content": "Golf is the NATO phonetic alphabet code word for the letter G."
+    },
+    {
+      "key": "/reference/nato-alphabet/hotel",
+      "domain": "language",
+      "content": "Hotel is the NATO phonetic alphabet code word for the letter H."
+    },
+    {
+      "key": "/reference/nato-alphabet/india",
+      "domain": "language",
+      "content": "India is the NATO phonetic alphabet code word for the letter I."
+    },
+    {
+      "key": "/reference/nato-alphabet/juliett",
+      "domain": "language",
+      "content": "Juliett is the NATO phonetic alphabet code word for the letter J."
+    },
+    {
+      "key": "/reference/nato-alphabet/kilo",
+      "domain": "language",
+      "content": "Kilo is the NATO phonetic alphabet code word for the letter K."
+    },
+    {
+      "key": "/reference/nato-alphabet/lima",
+      "domain": "language",
+      "content": "Lima is the NATO phonetic alphabet code word for the letter L."
+    },
+    {
+      "key": "/reference/nato-alphabet/mike",
+      "domain": "language",
+      "content": "Mike is the NATO phonetic alphabet code word for the letter M."
+    },
+    {
+      "key": "/reference/nato-alphabet/november",
+      "domain": "language",
+      "content": "November is the NATO phonetic alphabet code word for the letter N."
+    },
+    {
+      "key": "/reference/nato-alphabet/oscar",
+      "domain": "language",
+      "content": "Oscar is the NATO phonetic alphabet code word for the letter O."
+    },
+    {
+      "key": "/reference/nato-alphabet/papa",
+      "domain": "language",
+      "content": "Papa is the NATO phonetic alphabet code word for the letter P."
+    },
+    {
+      "key": "/reference/nato-alphabet/quebec",
+      "domain": "language",
+      "content": "Quebec is the NATO phonetic alphabet code word for the letter Q."
+    },
+    {
+      "key": "/reference/nato-alphabet/romeo",
+      "domain": "language",
+      "content": "Romeo is the NATO phonetic alphabet code word for the letter R."
+    },
+    {
+      "key": "/reference/nato-alphabet/sierra",
+      "domain": "language",
+      "content": "Sierra is the NATO phonetic alphabet code word for the letter S."
+    },
+    {
+      "key": "/reference/nato-alphabet/tango",
+      "domain": "language",
+      "content": "Tango is the NATO phonetic alphabet code word for the letter T."
+    },
+    {
+      "key": "/reference/nato-alphabet/uniform",
+      "domain": "language",
+      "content": "Uniform is the NATO phonetic alphabet code word for the letter U."
+    },
+    {
+      "key": "/reference/nato-alphabet/victor",
+      "domain": "language",
+      "content": "Victor is the NATO phonetic alphabet code word for the letter V."
+    },
+    {
+      "key": "/reference/nato-alphabet/whiskey",
+      "domain": "language",
+      "content": "Whiskey is the NATO phonetic alphabet code word for the letter W."
+    },
+    {
+      "key": "/reference/nato-alphabet/x-ray",
+      "domain": "language",
+      "content": "X-ray is the NATO phonetic alphabet code word for the letter X."
+    },
+    {
+      "key": "/reference/nato-alphabet/yankee",
+      "domain": "language",
+      "content": "Yankee is the NATO phonetic alphabet code word for the letter Y."
+    },
+    {
+      "key": "/reference/nato-alphabet/zulu",
+      "domain": "language",
+      "content": "Zulu is the NATO phonetic alphabet code word for the letter Z."
+    },
+    {
+      "key": "/reference/greek-alphabet/alpha",
+      "domain": "language",
+      "content": "alpha is the first letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/beta",
+      "domain": "language",
+      "content": "beta is the second letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/gamma",
+      "domain": "language",
+      "content": "gamma is the third letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/delta",
+      "domain": "language",
+      "content": "delta is the fourth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/epsilon",
+      "domain": "language",
+      "content": "epsilon is the fifth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/zeta",
+      "domain": "language",
+      "content": "zeta is the sixth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/eta",
+      "domain": "language",
+      "content": "eta is the seventh letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/theta",
+      "domain": "language",
+      "content": "theta is the eighth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/iota",
+      "domain": "language",
+      "content": "iota is the ninth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/kappa",
+      "domain": "language",
+      "content": "kappa is the tenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/lambda",
+      "domain": "language",
+      "content": "lambda is the eleventh letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/mu",
+      "domain": "language",
+      "content": "mu is the twelfth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/nu",
+      "domain": "language",
+      "content": "nu is the thirteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/xi",
+      "domain": "language",
+      "content": "xi is the fourteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/omicron",
+      "domain": "language",
+      "content": "omicron is the fifteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/pi",
+      "domain": "language",
+      "content": "pi is the sixteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/rho",
+      "domain": "language",
+      "content": "rho is the seventeenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/sigma",
+      "domain": "language",
+      "content": "sigma is the eighteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/tau",
+      "domain": "language",
+      "content": "tau is the nineteenth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/upsilon",
+      "domain": "language",
+      "content": "upsilon is the twentieth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/phi",
+      "domain": "language",
+      "content": "phi is the twenty-first letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/chi",
+      "domain": "language",
+      "content": "chi is the twenty-second letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/psi",
+      "domain": "language",
+      "content": "psi is the twenty-third letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/greek-alphabet/omega",
+      "domain": "language",
+      "content": "omega is the twenty-fourth letter of the Greek alphabet."
+    },
+    {
+      "key": "/reference/solar-system/mercury",
+      "domain": "astronomy",
+      "content": "Mercury is the smallest planet in the solar system and the closest to the Sun."
+    },
+    {
+      "key": "/reference/solar-system/venus",
+      "domain": "astronomy",
+      "content": "Venus is the hottest planet in the solar system, wrapped in a thick carbon dioxide atmosphere."
+    },
+    {
+      "key": "/reference/solar-system/earth",
+      "domain": "astronomy",
+      "content": "Earth is the only known planet with liquid water oceans and life."
+    },
+    {
+      "key": "/reference/solar-system/mars",
+      "domain": "astronomy",
+      "content": "Mars is the red planet, colored by iron oxide dust."
+    },
+    {
+      "key": "/reference/solar-system/jupiter",
+      "domain": "astronomy",
+      "content": "Jupiter is the largest planet in the solar system and carries the Great Red Spot storm."
+    },
+    {
+      "key": "/reference/solar-system/saturn",
+      "domain": "astronomy",
+      "content": "Saturn is famous for its bright ring system and is the least dense planet."
+    },
+    {
+      "key": "/reference/solar-system/uranus",
+      "domain": "astronomy",
+      "content": "Uranus is an ice giant that rotates almost on its side."
+    },
+    {
+      "key": "/reference/solar-system/neptune",
+      "domain": "astronomy",
+      "content": "Neptune is the farthest planet from the Sun and has the strongest winds in the solar system."
+    },
+    {
+      "key": "/reference/solar-system/ceres",
+      "domain": "astronomy",
+      "content": "Ceres is a dwarf planet and the largest object in the asteroid belt."
+    },
+    {
+      "key": "/reference/solar-system/pluto",
+      "domain": "astronomy",
+      "content": "Pluto is a dwarf planet, reclassified from the ninth planet by the IAU in 2006."
+    },
+    {
+      "key": "/reference/solar-system/haumea",
+      "domain": "astronomy",
+      "content": "Haumea is an elongated dwarf planet that spins faster than any other large body in the solar system."
+    },
+    {
+      "key": "/reference/solar-system/makemake",
+      "domain": "astronomy",
+      "content": "Makemake is a dwarf planet in the Kuiper Belt beyond Neptune."
+    },
+    {
+      "key": "/reference/solar-system/eris",
+      "domain": "astronomy",
+      "content": "Eris is a dwarf planet more massive than Pluto; its discovery in 2005 prompted Pluto's reclassification."
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "query": "Sacramento",
+      "expectKeys": [
+        "/reference/us-states/california"
+      ],
+      "note": "State capital token; unique to the California document in this corpus."
+    },
+    {
+      "id": 2,
+      "query": "Phoenix",
+      "expectKeys": [
+        "/reference/us-states/arizona"
+      ]
+    },
+    {
+      "id": 3,
+      "query": "Lone Star State",
+      "expectKeys": [
+        "/reference/us-states/texas"
+      ],
+      "note": "Nickname phrase; unique to the Texas document."
+    },
+    {
+      "id": 4,
+      "query": "Empire State",
+      "expectKeys": [
+        "/reference/us-states/new-york"
+      ]
+    },
+    {
+      "id": 5,
+      "query": "Hoosier State",
+      "expectKeys": [
+        "/reference/us-states/indiana"
+      ]
+    },
+    {
+      "id": 6,
+      "query": "Baton Rouge",
+      "expectKeys": [
+        "/reference/us-states/louisiana"
+      ]
+    },
+    {
+      "id": 7,
+      "query": "Tungsten",
+      "expectKeys": [
+        "/reference/elements/tungsten"
+      ],
+      "note": "Element-name token; the document also carries the symbol W."
+    },
+    {
+      "id": 8,
+      "query": "Chromium",
+      "expectKeys": [
+        "/reference/elements/chromium"
+      ]
+    },
+    {
+      "id": 9,
+      "query": "Ulysses S. Grant",
+      "expectKeys": [
+        "/reference/us-presidents/18-ulysses-s-grant"
+      ],
+      "note": "Full-name AND case; 'Grant' appears in no other document."
+    },
+    {
+      "id": 10,
+      "query": "Harry S. Truman",
+      "expectKeys": [
+        "/reference/us-presidents/33-harry-s-truman"
+      ]
+    },
+    {
+      "id": 11,
+      "query": "Andrew Johnson",
+      "expectKeys": [
+        "/reference/us-presidents/17-andrew-johnson"
+      ],
+      "note": "Two-token AND disambiguation: 'Andrew' also matches Jackson, 'Johnson' also matches Lyndon B. Johnson; only this document carries both."
+    },
+    {
+      "id": 12,
+      "query": "Grover Cleveland",
+      "expectKeys": [
+        "/reference/us-presidents/22-grover-cleveland",
+        "/reference/us-presidents/24-grover-cleveland"
+      ],
+      "note": "Both presidencies of the same person are correct answers."
+    },
+    {
+      "id": 13,
+      "query": "Hamlet",
+      "expectKeys": [
+        "/reference/shakespeare/hamlet"
+      ]
+    },
+    {
+      "id": 14,
+      "query": "Shakespeare play set in Denmark",
+      "expectKeys": [
+        "/reference/shakespeare/hamlet"
+      ],
+      "note": "AND case: 'Shakespeare' matches all 38 play documents; 'Denmark' only the Hamlet document."
+    },
+    {
+      "id": 15,
+      "query": "omicron",
+      "expectKeys": [
+        "/reference/greek-alphabet/omicron"
+      ]
+    },
+    {
+      "id": 16,
+      "query": "Juliett",
+      "expectKeys": [
+        "/reference/nato-alphabet/juliett"
+      ],
+      "note": "Double-t NATO spelling; distinguishes it from Shakespeare's Juliet."
+    },
+    {
+      "id": 17,
+      "query": "Quebec",
+      "expectKeys": [
+        "/reference/nato-alphabet/quebec"
+      ]
+    },
+    {
+      "id": 18,
+      "query": "the largest planet in the solar system",
+      "expectKeys": [
+        "/reference/solar-system/jupiter"
+      ],
+      "note": "'largest' is unique to the Jupiter document in this corpus."
+    },
+    {
+      "id": 19,
+      "query": "the red planet",
+      "expectKeys": [
+        "/reference/solar-system/mars"
+      ]
+    },
+    {
+      "id": 20,
+      "query": "Pluto",
+      "expectKeys": [
+        "/reference/solar-system/pluto"
+      ],
+      "note": "Must return the dwarf-planet document, not any state or president document."
+    },
+    {
+      "id": 21,
+      "query": "president during the American Civil War",
+      "expectKeys": [
+        "/reference/us-presidents/16-abraham-lincoln"
+      ],
+      "note": "Paraphrase: the Lincoln document carries only the term years 1861-1865, no war tokens."
+    },
+    {
+      "id": 22,
+      "query": "element used in light bulb filaments",
+      "expectKeys": [
+        "/reference/elements/tungsten"
+      ],
+      "note": "Paraphrase: no filament token anywhere in the corpus."
+    },
+    {
+      "id": 23,
+      "query": "a precious yellow metal",
+      "expectKeys": [
+        "/reference/elements/gold"
+      ],
+      "note": "Paraphrase: element documents carry only name, symbol and atomic number."
+    },
+    {
+      "id": 24,
+      "query": "play about two young lovers from feuding families",
+      "expectKeys": [
+        "/reference/shakespeare/romeo-and-juliet"
+      ],
+      "note": "Paraphrase: the document says 'two young lovers from feuding families' only partially; still semantically closest."
+    },
+    {
+      "id": 25,
+      "query": "the president who quit the presidency",
+      "expectKeys": [
+        "/reference/us-presidents/37-richard-nixon"
+      ],
+      "note": "Paraphrase: the document says 'resigned', the query says 'quit'."
+    },
+    {
+      "id": 26,
+      "query": "the densest sounding planet with famous rings",
+      "expectKeys": [
+        "/reference/solar-system/saturn"
+      ],
+      "note": "Paraphrase over 'least dense' and 'bright ring system'."
+    },
+    {
+      "id": 27,
+      "query": "qxzzvpp",
+      "expectRefusal": true,
+      "note": "Gibberish must refuse."
+    },
+    {
+      "id": 28,
+      "query": "kilimanjaro",
+      "expectRefusal": true,
+      "note": "Real word, absent topic: Africa's highest mountain is not in this corpus."
+    },
+    {
+      "id": 29,
+      "query": "blockchain",
+      "expectRefusal": true,
+      "note": "Modern topical term absent from these reference documents."
+    },
+    {
+      "id": 30,
+      "query": "the and of",
+      "expectRefusal": true,
+      "note": "Stopword-only query: nothing to match; a correct surface refuses."
+    }
+  ]
+}
