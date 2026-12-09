@@ -90,3 +90,10 @@ None on product or environment. No tag created, moved, or deleted; no Release ob
 2. Board carrier: rolling row RELEASE-2026-11-09-001 — `foreman_note` pass-45 append, `detail` structured refresh, `updated_at` stamp; committed with an explicit pathspec and pushed; read back from origin/main.
 3. Ledger record `/releases/duckbrain/duckbrain-releng-2026-12-09-05-48-57-pass45` in namespace `releases`, minted AFTER both carriers push, citing only SHAs that already exist.
 4. Delivery of this pass's decision and evidence table to the scheduler delivery channel, after the ledger readback.
+
+## Dated correction — mid-pass tip advance (recorded 2026-12-09T05:57Z)
+
+- The measured product tip of this pass is c3174bc662a1959e5f7f40f5a044abc58cefc771 (green: run 48238189420, test + docker success). While this pass was writing its artifact, the sibling foreman tick committed **d2324f64** into the same shared checkout ("chore(board): tick duckbrain-foreman-2026-12-09-05-25-07 — rows DBR-004/DBR-005 in_progress, dispatch channel + seat notes"), a 2-line change to `.coding-hermes/board/tasks.jsonl` only.
+- Delta class: **bookkeeping** — zero shipped paths, so the census, the candidate binding and the NO-CUT decision are unchanged and are not re-derived. Per-SHA CI lines for the window: c3174bc6 → run 48238189420 success; d2324f64 → run 48239397073 IN PROGRESS at 05:56Z (product CI, not a verdict); this artifact's own carrier 872683a8 → run 48239710223 IN PROGRESS. Neither pending run is claimed as green.
+- No sibling product work was pushed over: d2324f64 was already committed locally before this artifact's commit, and this pass pushed only its own path.
+
