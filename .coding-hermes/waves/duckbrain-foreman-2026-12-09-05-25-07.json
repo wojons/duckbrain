@@ -1,0 +1,42 @@
+{
+  "tick_id": "duckbrain-foreman-2026-12-09-05-25-07",
+  "composed_at_utc": "2026-12-09T10:45:00Z",
+  "resumes": {
+    "prior_tick": "duckbrain-foreman-2026-12-08-19-51-57",
+    "prior_outcome": "composed-but-undelivered: manifest never stamped (no status/finished_at), no product commits landed, worktrees found clean at base 26c83c98 with zero residue, gitreins tasks DBR-004/DBR-005 confirmed in_progress in the tracked registry. Reconciled by fresh census this tick (ownership receipt GATE_PASSED); bindings reused, no re-creation."
+  },
+  "block": "DBR-005 (family: DBR retrieval-quality block)",
+  "base_sha": "607c6c132bfd4845c036e216e9ae411ed234d131",
+  "wave_budget": 12,
+  "slots": 6,
+  "slots_calc": "nproc=16, loadavg1m=5.74 -> ceil=6 -> max(1, min(6, 16-6))=6",
+  "wave_size": 2,
+  "path": "wave",
+  "reason": "RESUME FIRST: last tick's manifest names block DBR-005 which still has ready rows (DBR-004+DBR-005, both pending, no depends_on edges, disjoint file seams). Slots=6 covers both; no cross-block fills (one-block scope; prior tick's correction is binding precedent for this prompt shape). Inherited worktrees at base were fast-forwarded to this manifest's commit before dispatch.",
+  "worker_model": "glm-5.3-flash",
+  "worker_provider": "zai-glm",
+  "rows": [
+    {
+      "id": "DBR-004",
+      "block": "DBR-005",
+      "worktree": "/home/kara/worktrees/duckbrain-DBR-004",
+      "branch": "wt/DBR-004",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-09-05-25-07/brief-DBR-004.md",
+      "gitreins_task": "DBR-004 (created+started 2026-12-08; reused, not re-created)",
+      "seam": "scripts/recall-benchmark/ (fixture + reports), tests/recall-benchmark.int.test.ts, README.md benchmark section"
+    },
+    {
+      "id": "DBR-005",
+      "block": "DBR-005",
+      "worktree": "/home/kara/worktrees/duckbrain-DBR-005",
+      "branch": "wt/DBR-005",
+      "brief": "/home/kara/.hermes/cache/scratch/duckbrain-foreman-2026-12-09-05-25-07/brief-DBR-005.md",
+      "gitreins_task": "DBR-005 (created+started 2026-12-08; reused, not re-created)",
+      "seam": "src/http/routes/ registration order, missing-namespace error shape, docs/ (NOT README)"
+    }
+  ],
+  "independence": "No depends_on edges between DBR-004 and DBR-005 (verified from canonical rows). File seams disjoint: benchmark fixture/int-test/README vs http route registration/docs. Merges are serial with rebase per row so any shared-file collision surfaces at merge.",
+  "closure_constraint": "gitreins tier-2 evaluator cap (INT-CI-103, deferred to 2026-12-14) may cap verdicts at needs_review; if so rows land product with green local gates and stay in_progress with close paths per standing precedent.",
+  "residue_policy": "Daemon-owned runtime output (metrics/recall-counter.jsonl and kin) excluded from every commit. Handbook build artifacts already committed at 607c6c13 and published this tick.",
+  "merge_plan": "serial: rebase wt branch onto origin/main in its own worktree, deletions==0 check, pnpm install --frozen-lockfile, focused suites, full main-suite gate + test-counts.json resync by foreman when tests changed, push branch, FF to main, push main, standalone gitreins judge per row at the graded tip, boardctl complete with evidence run id + graded tip, then gitreins task complete."
+}
