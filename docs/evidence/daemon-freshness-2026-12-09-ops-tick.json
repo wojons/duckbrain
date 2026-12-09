@@ -1,0 +1,108 @@
+{
+  "tick": "duckbrain-ops-2026-12-09-13-02-23",
+  "row": "RELEASE-2026-12-01-001",
+  "actor": "duckbrain-ops",
+  "measured_at_utc": "2026-12-09T13:23:45Z",
+  "reentry_gate": {
+    "base_at_tick_start": "4161d5a32b1c5a5df399230a1e5affb9cb545176",
+    "slug_count_in_published_events": 0,
+    "slug_count_in_published_tasks_foreman_note": 0,
+    "verdict": "fresh tick, not a re-entry; no wave manifest for this slug"
+  },
+  "published_base": "fd8687ef7cd654f4fe98689fad0ab65abca6d9f4",
+  "published_base_note": "origin/main advanced mid-tick from 4161d5a3 (tick start, fetched) to fd8687ef (releng pass 56 board/docs commit by a sibling lane). Row status re-read at fd8687ef: pending, updated_at 2026-12-08T12:46:53Z, note unchanged. All measurements below were taken against the canonical checkout /home/kara/duckbrain, which is clean (`git status --porcelain` empty) and served the same source tree.",
+  "arms": [
+    {
+      "arm": "build",
+      "criterion": "`npm run build:cli` (tsc -p tsconfig.build.json) exits 0 and rewrites dist/bin/duckbrain.js with an advanced mtime",
+      "status": "PASS",
+      "command": "cd /home/kara/duckbrain && npm run build:cli",
+      "exit_code": 0,
+      "stdout_tail": "> duckbrain@1.2.0 build:cli\n> tsc -p tsconfig.build.json",
+      "dist_mtime_before": "2026-12-07 17:27:27.888057925 -0500",
+      "dist_mtime_after": "2026-12-09 08:07:24.632337832 -0500",
+      "row_recorded_mtime": "2026-11-30 16:56:33 -0500 (from row reasoning; superseded long ago)"
+    },
+    {
+      "arm": "freshness-relation",
+      "criterion": "`find src bin -name '*.ts' -newer dist/bin/duckbrain.js` prints no lines after the build",
+      "status": "PASS",
+      "newer_count_before": 18,
+      "newer_count_after": 0,
+      "newer_files_before": [
+        "src/cli/human.ts",
+        "src/cli/list-keys-dogfood027r2.test.ts",
+        "src/cli/namespace-guard.ts",
+        "src/cli/namespace-not-found-parity-dogfood039.test.ts",
+        "src/cli/query-retr009.test.ts",
+        "src/cli/query.ts",
+        "src/cli/recall-prefix-keyprefix-qa042.test.ts",
+        "src/cli/recall-space-form-dogfood027.test.ts",
+        "src/http/readLedger.ts",
+        "src/http/routes/defaultNamespaceGuard.ts",
+        "src/http/routes/fresh-install-namespace-param-dbr005.test.ts",
+        "src/http/routes/keys.ts",
+        "src/http/routes/memories-contains-readme19.test.ts",
+        "src/http/routes/memories-search-route-dbr005.test.ts",
+        "src/http/routes/memories.ts",
+        "src/http/routes/rest-namespace-grant-dbgap062.test.ts",
+        "src/sdk/sdk-readme-contract-dogfood035.test.ts",
+        "src/surface/capabilities.ts"
+      ]
+    },
+    {
+      "arm": "rebuilt-dist-loads",
+      "criterion": "the artifact this fire replaced still loads (sanity gate on our own write, not a row arm)",
+      "status": "PASS",
+      "command": "cd /home/kara/.hermes/cache/scratch && node /home/kara/duckbrain/bin/duckbrain.js --version",
+      "exit_code": 0,
+      "stderr": "[duckbrain] Cleared stale DuckDB connections",
+      "stdout": "duckbrain v1.2.0",
+      "post_check": "daemon untouched by this probe: MainPID 176825, NRestarts 0, /health 200 (0.002355s) measured immediately after"
+    },
+    {
+      "arm": "restart-and-health",
+      "criterion": "`systemctl --user restart duckbrain-http.service`, ExecMainStartTimestamp later than `stat -c %y dist/bin/duckbrain.js`, `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health` prints 200",
+      "status": "DEFERRED",
+      "deferred_not_failed": true,
+      "reason": "foreign duckbrain lanes were in flight for the whole measurement window, so restarting the shared :3000 daemon risked aborting their MCP memory writes (the Hermes duckbrain MCP client is HTTP: config.yaml mcp.servers.duckbrain.url = http://127.0.0.1:3000/mcp, so a daemon restart is directly in every lane's closeout path).",
+      "in_flight_evidence": {
+        "scheduler_rows_touching_this_window": [
+          "duckbrain-foreman-2026-12-09-12-54-22 (spawn 07:54:22, completed 08:17:23)",
+          "duckbrain-releng-2026-12-09-13-00-55 (spawn 08:00:55, completed 08:21:16)",
+          "duckbrain-foreman-2026-12-09-13-19-28 (spawn 08:19:29, still running at final probe)",
+          "duckbrain-releng-2026-12-09-13-22-48 (spawn 08:22:48, still running at final probe)"
+        ],
+        "observed_gaps_between_completion_and_next_spawn": "126 s (08:17:23 -> 08:19:29) and 92 s (08:21:16 -> 08:22:48)",
+        "poll_window": "08:07 to 08:30 -05, 9 polls at 40-170 s intervals; no poll observed zero foreign duckbrain lanes running",
+        "liveness_corroboration": "state.db sessions: 8 sessions started within the 5 minutes before 08:17 (models cx/gpt-6.1-terra, glm-5.3-flash, muse-spark-1.2) - the sibling ticks were actively spawning work, not stale rows"
+      }
+    }
+  ],
+  "daemon_before_restart": {
+    "unit": "duckbrain-http.service",
+    "MainPID": 176825,
+    "ActiveState": "active",
+    "ExecMainStartTimestamp": "Mon 2026-12-07 05:39:41 -05",
+    "NRestarts": 0,
+    "FragmentPath": "/home/kara/.config/systemd/user/duckbrain-http.service",
+    "health_http_code": 200,
+    "health_uptime_seconds": 182072.195604503,
+    "health_embedding": "provider=openai model=qwen/qwen3-embedding-8b healthy=true",
+    "loaded_entry": "bin/duckbrain.js requires dist/bin/duckbrain.js at startup when it exists (bin/duckbrain.js:76-79); node does not reload it, so the running process still executes the pre-12-09 build even though dist is now rebuilt"
+  },
+  "unserved_product_commits": [
+    "26b67f3d 2026-12-09 01:37:49 -0500 feat(http): fresh-install unscoped reads answer 400 naming the missing namespace parameter",
+    "cf640fe7 2026-12-09 01:37:49 -0500 fix(http): register /api/memories/search before the /:id route so search never resolves as a memory id",
+    "461a1a32 2026-12-07 18:23:40 -0500 fix: CLI read verbs reject missing namespaces with not-found parity (query/recall/list-keys). Addresses DOGFOOD-039."
+  ],
+  "structural_finding": "This is the third consecutive deferral of the same arm (12-05, 12-08, 12-09). No monitor fires when dist is rebuilt without a restart: grep for 'newer dist/bin/duckbrain.js' across ~/.hermes/scripts returns nothing, and no unit/watchdog references a freshness-vs-start comparison. The duckbrain lane family now overlaps near-continuously (releng ~every 15 min with 2-18 min runs, foreman hourly, ops every ~4h), so a quiet window is not something an idle poll finds reliably within a tick.",
+  "next_fire_contract": [
+    "poll: sqlite3 -readonly /home/kara/.hermes/coding-hermes/scheduler.db \"select id,status from ticks where id like 'duckbrain-%' and status='running'\" until only this ops tick's own row is listed; corroborate no live sibling work via state.db sessions in the last 5 minutes",
+    "when that holds: systemctl --user restart duckbrain-http.service",
+    "then: systemctl --user show duckbrain-http.service -p ExecMainStartTimestamp --value must be LATER than `stat -c %y dist/bin/duckbrain.js`",
+    "then: curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/health must print 200",
+    "only then close RELEASE-2026-12-01-001 with --evidence-run-id"
+  ],
+  "worktree_state": "build wrote only gitignored dist/ (git check-ignore -v dist/bin/duckbrain.js -> .gitignore:5:dist/); canonical checkout `git status --porcelain` empty before and after the build"
+}
