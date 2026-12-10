@@ -120,3 +120,12 @@ Gate 3 is decisive and sits before gate 4, so the cut is blocked at the publish 
 
 - The CLI probe `node bin/duckbrain.js --version` printed `[duckbrain] Cleared stale DuckDB connections` before its output. No product file, release artifact or service was modified, but the probe is not claimed side-effect-free.
 - `duckbrain.db` remains untracked residue in the checkout and was not touched.
+
+## Correction (appended by pass 83, tick `duckbrain-releng-2026-12-10-06-54-09`)
+
+The CI section above, and board event **9122** on `INT-CI-106`, counted **six** README-19-R4 FTS-lock reds in the 100-run window and named run `48466755156` at `e39d3e5d` as one of them. That attribution is wrong and is superseded here; the original text is preserved above as the record of what pass 82 measured.
+
+- Run `48466755156`'s only failing test is `src/embedding/search-concurrency.test.ts:291:21` — `OPS-008 pooled wall time` (`K=8 C=4 latency=100ms → elapsed=702ms … budget 500ms`), and the same run's log shows `✓ src/search/concurrent-search-readme19r4.test.ts (1 test) 24076ms`. `grep -c 'Conflicting lock is held'` on its failed-step log = 0.
+- Run `48466544774` at `91757bbb` is the genuine FTS red (lock ×2 at `concurrent-search-readme19r4.test.ts:176:11`), as stated above.
+- Corrected tallies over the same window (92 success / 8 failure), re-derived per run by failing test name: **readme19r4_fts_lock 5** (was stated 6), **http_mcp_enotempty 2** (unchanged), **ops008_search_concurrency 1** (separated from the FTS arm). The FTS arm moved 4F → 5F, two short of the 7-failure escalation threshold, and the OPS-008 timing arm is the distinct arm pass 81 had already named.
+- Full per-run classification table and the rebind receipts: `docs/release-evidence-2026-12-10-0705.md`. The rolling row `RELEASE-2026-11-09-001` carries the corrected `ci_cohort_100` and this file's new hash.
