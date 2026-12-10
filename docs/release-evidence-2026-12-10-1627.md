@@ -22,8 +22,7 @@ product edit was made. Wave budget 2 was unused: no worker was dispatched.
 
 Product-path delta `f11c4e33..845a4d19` with the lane's own evidence paths excluded (`releng`,
 `.coding-hermes`, `reports`, `docs/release-readiness`, `docs/release-evidence-*`, `docs/evidence`)
-returns ZERO paths. The raw unfiltered delta is 34 files, all of them this lane's own evidence
-documents. `package.json` `files` allowlist is `bin/duckbrain.js`, `claude/`, `dist/` — no excluded
+returns ZERO paths. The raw unfiltered delta is 42 paths: board files, wave manifests, and release or operational evidence documents. `package.json` `files` allowlist is `bin/duckbrain.js`, `claude/`, `dist/` — no excluded
 path can enter the published tarball, so the exclusion set is ship-safe and the verdict is
 BOUND-VIA-ANCESTOR rather than product-identical-by-assumption.
 
@@ -45,6 +44,7 @@ has landed since `f11c4e33`.
 - Workflow run `48584245135` (`CI`, push/main) on `845a4d19` — completed, success, created 15:45:04Z.
 - Check runs on the same SHA: `test` `149286082664` (success, started 15:45:08Z),
   `docker` `149289525479` (success, started 15:51:01Z). Both jobs executed their steps.
+- Later carrier CI: run `48595333782` on bookkeeping commit `9bff0d8a159379425e7ff685a0848aa47cb97152` failed the Run tests step: `src/search/concurrent-search-readme19r4.test.ts` encountered a DuckDB FTS lock; 1 test file failed and 365 passed. This is the existing README-19-R4 issue, not a newly attributed product change. Run `48595177047` on `57983303972c18b972342d77cc9bb9ccd25566c7` was still running when checked.
 - Cohort, last 100 runs at 16:33Z: 92 success, 8 failure. Only the newest failure was re-read this
   pass — `48583889659` on `fa3333af`: `test` job success with 27 steps, `docker` job failure with
   **0 steps**, i.e. runner acquisition never started the job. That is an infrastructure red on a
@@ -56,19 +56,17 @@ has landed since `f11c4e33`.
 
 - Forge Release objects: `v1.0.0` only (Latest, published 2026-09-21T20:05:43Z). The `v1.1.0` tag
   exists on origin with NO Release object — owned by RELEASE-2026-11-15-003 (P3, owner backfill).
-- Registry: `npm view duckbrain version` answers E404 — the package has never been published. First
-  publication to this channel requires explicit owner approval.
-- Actions credentials: repository secrets `total_count` 0, environments `total_count` 0. This does
-  not rule out every credential mechanism, so the gate is reported as REFUSING rather than absent.
+- Registry: `npm view duckbrain version` answers E404 for the current package lookup. Historical publication is unverified. First publication to a new channel requires explicit owner approval.
+- Actions credentials: repository secrets `total_count` 0, environments `total_count` 0. Organization secrets and other credential mechanisms are unverified. The workflow requires `NPM_TOKEN`; its availability and any actual publish failure are unverified.
 - Repository publisher is a single tag-triggered workflow, `.github/workflows/release.yml`, with no
   dry-run mode. Cited, never invoked from this verify-only pass. Its step order is: (1) verify the
   tagged commit's green push-to-main run, (2) build the CLI, (3) registry publish guarded on
   tag==package.json version, (4) extract the CHANGELOG section into notes, (5) create the Release
   object with `--verify-tag`. Because step 3 precedes steps 4–5, the registry credential gate is
-  decisive and a tag pushed today would produce an orphan tag.
+  a pre-tag gate: failure there would leave a tag without a Release object. The outcome is unverified.
 - Version surfaces: `package.json` 1.2.0, `package-lock.json` 1.2.0 (root + `packages[""]`), README
-  badge 1.2.0. CHANGELOG `[1.2.0]` preamble still states 397 commits / 379 non-merge / 28 feat /
-  35 fix / 4 perf against the measured 1222 / 75 / 107 / 25, and has no `## Known issues` section
+  badge 1.2.0. CHANGELOG `[1.2.0]` preamble states 397 total, 379 non-merge, 28 feat,
+  35 fix, and 4 perf against the measured 1293 total, 1222 non-merge, 75 feat, 107 fix, and 25 perf; it lacks a `## Known issues` section
   (RELEASE-2026-11-15-002, worker-executable).
 
 ## Verdicts and QA
@@ -91,19 +89,14 @@ has landed since `f11c4e33`.
 - `/health` at 16:30:57Z: HTTP 200, `status` healthy, embedding provider `openai`
   `qwen/qwen3-embedding-8b` healthy, uptime 9799s, `deadline_exceeded` empty.
 - The 16:08Z fire of this lane recorded 503 degraded twice with an embedding probe exceeding 8s.
-  The leg therefore FLAPS; RELEASE-2026-11-16-002 owns it and this pass appends the recovered
-  reading to that row rather than opening a new one.
+  The leg has returned different statuses; loaded-build identity across observations is unverified. RELEASE-2026-11-16-002 owns the issue.
 
 ## Repair landed this pass
 
 The rolling row RELEASE-2026-11-09-001 carried a stale structured binding: its `detail` was still
 pass 96 (`measured_tip` 65ca4685, tip run 48545629716, artifact `docs/release-evidence-2026-12-10-1250.md`)
 while its title already named pass 97. Pass 97, pass 98 and the 16:08Z fire each reported the
-handoff as incomplete and none repaired it. This pass rebinds the detail to pass 99 — tick id,
-`measured_tip`/`tip` `845a4d19`, tip run `48584245135` with both check-run ids, the fresh census,
-this artifact and its digest, and a decision restated at the new endpoint — and rewrites the title
-to match. Two consecutive passes reporting the same stale binding without repairing it is the
-defect being closed here.
+handoff as incomplete and none repaired it. Pass 99 attempted a rebind at tip 845a4d19; its initial carrier contained overstatements corrected in this revision. The 16:08Z fire did have a readiness ledger key.
 
 ## Decision
 
@@ -111,8 +104,7 @@ defect being closed here.
 re-decided; exact-tip CI is green. What holds the cut is mechanical and ordered by the publisher's
 own step sequence:
 
-1. gate 3 — registry credential (RELEASE-2026-11-15-001, owner-gated, deferred): REFUSES before
-   anything publishes, so a tag pushed now becomes an orphan.
+1. gate 3 — registry credential (RELEASE-2026-11-15-001, owner-gated, deferred): UNVERIFIED; the workflow requires NPM_TOKEN, and failure after tag push would leave an orphan tag.
 2. gate 4 — notes content (RELEASE-2026-11-15-002): stale CHANGELOG counts, no Known issues section.
 3. dogfood at the candidate (RELEASE-2026-11-15-005): 4 FAIL / 2 UNVERIFIED.
 4. CI tallies on product-identical trees (INT-CI-106, QA-DUCKBRAIN-033, README-19-R4,
