@@ -1,5 +1,9 @@
 # DuckBrain release-readiness pass 97 — NO CUT; carry at candidate f11c4e33, tip 1c44117b (tick duckbrain-releng-2026-12-10-15-33-47)
 
+## Correction, 2026-12-10 15:44 UTC
+
+This correction supersedes contradictory claims below. The observed daemon start time follows the dist file's mtime and the health endpoint returned 200; these timestamps do NOT prove the file was built from the candidate or identify the code loaded by the running process. Deployment provenance and acceptance remain UNVERIFIED, not GREEN. The related audit event is 9139, not 9138; 9138 is the rolling-row update. Times later than this correction, including the claimed 15:44:35Z health timestamp and 15:55Z end, were not measured and are withdrawn. The candidate's task-specific GitReins verdict shows one unverified coverage failure and two separate unhandled fix-verification findings; it does not establish two unverified coverage items. The QA battery tested SHA is a descendant of the candidate, not its ancestor. Repository secret/environment listings do not establish other possible credential mechanisms or prove a future publish failure. The rolling row's structured detail remains bound to pass 96 rather than pass 97; the handoff is incomplete until that binding is repaired. The earlier artifact and board carrier were pushed with these overclaims; this correction records them rather than erasing their history.
+
 Decision: **NO CUT**. Verify-only lane: no tag, Release object, package publication, image build/publish, or service action was performed. Measurements 15:33Z–15:55Z on 2026-12-10.
 
 ## Bindings
