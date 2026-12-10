@@ -4,8 +4,7 @@ Measured by tick `duckbrain-releng-2026-12-10-12-04-47` (verify-only releng sate
 Measurement window: 2026-12-10T12:04Z – 12:12Z (UTC; `date -u` at probe start 12:07:05Z).
 
 Target: `wojons/duckbrain` (PUBLIC), release-authority remote `origin`
-(`https://github.com/wojons/duckbrain.git`), default branch `main` (symref-checked via
-`git ls-remote --symref`). Lane workdir is the stand-in
+(`https://github.com/wojons/duckbrain.git`), branch `main` (remote default-branch symref not rechecked in this pass). Lane workdir is the stand-in
 `/home/kara/.hermes/stand-in/releng-lane/duckbrain`, whose `.coding-hermes/board`
 symlink resolves to `/home/kara/duckbrain/.coding-hermes/board`. All git and script
 commands ran against the resolved product root.
@@ -76,7 +75,7 @@ tag-triggered workflow is the whole publish surface and there is no local dry-ru
 |---|---|---|---|
 | 1 | Tagged commit carries a green push-to-main CI run | PASS | run `48536265850` at `7e39e40e` (push/main, completed success); check-runs test `149116310808` and docker `149119794810`, both completed/success |
 | 2 | Tag name equals `v<package.json version>` | PASS | `v1.2.0` vs `package.json` 1.2.0 |
-| 3 | npm publish credential (`secrets.NPM_TOKEN`) | **REFUSES** | `actions/secrets` total_count **0**; `environments` total_count **0**; owner is a User so no organization scope exists; registry has never served this name (`RELEASE-2026-11-15-001`, owner-gated, deferred to 2026-12-15) |
+| 3 | npm publish credential (`secrets.NPM_TOKEN`) | **REFUSES** | `actions/secrets` total_count **0**; `environments` total_count **0**; owner is a User so no organization scope exists; prior pass reported a registry 404 for this name; not rechecked here (`RELEASE-2026-11-15-001`, owner-gated, deferred to 2026-12-15) |
 | 4 | Release-notes body from the CHANGELOG section | **REFUSED CONTENT** | `[1.2.0]` preamble still states 397 commits / 379 non-merge / 28 feat / 35 fix / 4 perf / 67 material against the measured 1210 / 75 / 107 / 25 / 207; `grep -c -i 'known issues' CHANGELOG.md` = **0** (`RELEASE-2026-11-15-002`, worker-executable) |
 
 Gate 3 is decisive and it fires *before* the notes step and before Release creation:
@@ -146,9 +145,9 @@ prep still lacks: refreshed numeric preamble at the cut commit, and a mandatory
 
 - 40-run window (read 12:09Z): **37 success / 3 failure**. Failing run ids:
   `48466755156` @ `e39d3e5d`, `48466544774` @ `91757bbb`, `48456968240` @ `4266d4b7`.
-- All three are the known product-identical arms already tallied in passes 83–85
-  (README-19-R4 FTS lock 2F here, OPS-008 pooled wall-time 1F, http-mcp teardown arm).
-  Same run ids as the prior pass's table → tallies carry, no re-attribution, no event.
+- Prior passes attributed these three runs to the FTS lock (two) and OPS-008 pooled
+  wall-time (one). This pass did not independently re-read their logs. The http-mcp
+  teardown arm was reported in the broader historical cohort, not in these three runs.
 - Attempt-level note carried from pass 94: run `48520450731` passed on **attempt 2**;
   attempt 1 failed "Run tests" on the same FTS lock arm. A release workflow that reads
   only the run conclusion would accept a tree whose first attempt was red. Owned by
