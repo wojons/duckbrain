@@ -4818,3 +4818,17 @@ tasks:
     entrypoint.'
   status: in_progress
   created_at: '2026-12-08T19:47:12.750340+00:00'
+- id: S3-READ-AMPLIFICATION-002
+  title: Bounded remote prune for s3 sync push
+  criteria:
+  - 'PROOF(red,pre-fix): after local partition compaction + delta push, wildcard s3
+    query over the partition still reports stale object count and refuses. PROOF(green,post-fix):
+    duckbrain s3 sync <ns> push --prune-remote --yes --requested-by=<who> deletes
+    exactly the remote objects absent from the fresh manifest (count reported), re-LIST
+    shows them gone, wildcard query completes within default budget. PROOF(bounded):
+    --prune-max=N below stale count REFUSES and deletes nothing; dry-run prints plan
+    without deleting. FAILIF: prune deletes any manifest-present object, runs without
+    --yes/--requested-by, or prunes against a stale/incomplete manifest. Gate: pnpm
+    test:run green; new tests under src/**/*.test.ts; test-counts.json synced.'
+  status: in_progress
+  created_at: '2026-12-11T03:05:48.417689+00:00'
