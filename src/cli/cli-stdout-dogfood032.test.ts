@@ -18,7 +18,30 @@ function run(...args: string[]) {
   return execFileSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
+function sleepSync(ms: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+afterAll(() => {
+  // CLI children can flush the scratch namespace git store (namespaces/default/.git)
+  // briefly after their process exits, so a single rmSync can race a late write and
+  // leave nested-repository residue in the repo (breaks gitreins verdict persistence).
+  // Bounded retry, mirroring the drainAsyncCommits + removeTempDirSafely teardown
+  // convention in src/cli/http-auth.test.ts.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      fs.rmSync(scratch, { recursive: true, force: true });
+      return;
+    } catch {
+      sleepSync(250);
+    }
+  }
+  try {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  } catch {
+    // give up quietly: OS tmp cleanup owns it, and leaving it beats a red afterAll
+  }
+});
 
 describe("DOGFOOD-032 read stdout", () => {
   it("pipes recall, list-keys, and search into a JSON parser", () => {
