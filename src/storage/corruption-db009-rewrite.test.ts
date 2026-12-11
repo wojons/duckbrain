@@ -73,6 +73,7 @@ if (process.env.DB009_SIMULATE_INERT_CTIME === "1") {
 
 /** Whole-millisecond epoch used for every pinned mtime (deterministic). */
 const PINNED_MS = 1_600_000_000_000;
+const LARGE_CHUNK_BYTES = 34_960;
 
 let dir: string;
 
@@ -112,6 +113,14 @@ function writeChunk(name: string, body: string): string {
 /** Re-pin the mtime after an in-place write (`touch -r` equivalent). */
 function restoreMtime(file: string): void {
   fs.utimesSync(file, PINNED_MS / 1000, PINNED_MS / 1000);
+}
+
+/** One valid JSONL record padded to the large-chunk regression size. */
+function largeChunk(): string {
+  const empty = '{"payload":""}\n';
+  const body = `{"payload":"${"a".repeat(LARGE_CHUNK_BYTES - Buffer.byteLength(empty, "utf-8"))}"}\n`;
+  expect(Buffer.byteLength(body, "utf-8")).toBe(LARGE_CHUNK_BYTES);
+  return body;
 }
 
 describe("DB-009: in-place rewrite with preserved size AND mtimeMs", () => {
@@ -244,6 +253,71 @@ describe("DB-009: in-place rewrite with preserved size AND mtimeMs", () => {
     expect(m1.cacheHits - m0.cacheHits).toBe(1);
     expect(m1.contentReads - m0.contentReads).toBe(0);
     expect(m1.identityChanges - m0.identityChanges).toBe(0);
+  });
+
+  it("DB-009-R2: serves an unchanged 34960-byte chunk from the verify-digest cache", () => {
+    for (const size of [0, 4096, 4097, 8192, 8193, LARGE_CHUNK_BYTES]) {
+      const body = size === LARGE_CHUNK_BYTES ? largeChunk() : " ".repeat(size);
+      const file = writeChunk(`unchanged-${size}.jsonl`, body);
+      expect(fs.statSync(file).size).toBe(size);
+      expect(scanMalformedLines([file]).skipped).toBe(0);
+
+      const m0 = __corruptionScanForTests("peek");
+      const report = scanMalformedLines([file]);
+      const m1 = __corruptionScanForTests("peek");
+
+      expect(report.skipped).toBe(0);
+      expect(m1.cacheHits - m0.cacheHits).toBe(1);
+      expect(m1.contentReads - m0.contentReads).toBe(0);
+      expect(m1.hitVerifyContentChanges - m0.hitVerifyContentChanges).toBe(0);
+    }
+  });
+
+  it("DB-009-R2: detects a head-window rewrite in a 34960-byte chunk when ctime never advances", () => {
+    const file = writeChunk("0008.jsonl", largeChunk());
+    expect(scanMalformedLines([file]).skipped).toBe(0);
+
+    const before = fs.statSync(file);
+    const frozenCtimeMs = before.ctimeMs;
+    const realStatSync = fs.statSync.bind(fs);
+    const stub = vi
+      .spyOn(fs, "statSync")
+      .mockImplementation(((p: fs.PathLike, options?: unknown) => {
+        const s = realStatSync(p, options as never);
+        if (typeof s !== "object" || s === null || !("ctimeMs" in s)) return s;
+        return Object.assign(
+          Object.create(Object.getPrototypeOf(s)) as fs.Stats,
+          s,
+          { ctimeMs: frozenCtimeMs },
+        );
+      }) as unknown as typeof fs.statSync);
+
+    try {
+      // Rewrite the first byte inside the head sample without changing size,
+      // mtime, inode, or the stubbed ctime. The valid JSONL row becomes junk.
+      const rewritten = fs.readFileSync(file);
+      expect(rewritten).toHaveLength(LARGE_CHUNK_BYTES);
+      rewritten[0] = "x".charCodeAt(0);
+      fs.writeFileSync(file, rewritten);
+      restoreMtime(file);
+
+      const after = fs.statSync(file);
+      expect(after.size).toBe(before.size);
+      expect(after.mtimeMs).toBe(before.mtimeMs);
+      expect(after.ino).toBe(before.ino);
+      expect(after.ctimeMs).toBe(frozenCtimeMs);
+
+      const m0 = __corruptionScanForTests("peek");
+      const report = scanMalformedLines([file]);
+      const m1 = __corruptionScanForTests("peek");
+
+      expect(report.skipped).toBe(1);
+      expect(m1.cacheHits - m0.cacheHits).toBe(0);
+      expect(m1.contentReads - m0.contentReads).toBe(1);
+      expect(m1.hitVerifyContentChanges - m0.hitVerifyContentChanges).toBe(1);
+    } finally {
+      stub.mockRestore();
+    }
   });
 
   it("DB-009-R2: detects a same-identity rewrite when ctime never advances (stubbed)", () => {

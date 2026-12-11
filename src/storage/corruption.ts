@@ -46,10 +46,10 @@ interface ScanCacheEntry {
   /** DB-009: bounded content fingerprint of the bytes this scan read. */
   sampleDigest: string;
   /**
-   * DB-009-R2: byte-level fingerprint of the head+tail sample window, used to
-   * VERIFY a stat-identical cache hit (see VERIFY_SAMPLE_BYTES). Unlike
-   * `sampleDigest` this one is reproducible from a positional byte read, so
-   * the hit path can consult it without a full-file read.
+   * DB-009-R2: byte-level fingerprint of the whole content up to 2 *
+   * VERIFY_SAMPLE_BYTES, otherwise the bounded head+tail window, used to
+   * VERIFY a stat-identical cache hit. Unlike `sampleDigest` this one is
+   * reproducible from positional byte reads without a full-file read.
    */
   verifyDigest: string;
   /** DB-009 rework: content-derived record-time ceiling of the bytes read. */
@@ -328,6 +328,17 @@ function verifyDigestOfBytes(buf: Buffer): string {
     .padStart(8, "0")}`;
 }
 
+/** Hash the whole buffer if small, otherwise only its bounded end windows. */
+function verifyDigestOfBuffer(buf: Buffer): string {
+  const sample = buf.length <= VERIFY_SAMPLE_BYTES * 2
+    ? buf
+    : Buffer.concat([
+        buf.subarray(0, VERIFY_SAMPLE_BYTES),
+        buf.subarray(buf.length - VERIFY_SAMPLE_BYTES),
+      ]);
+  return verifyDigestOfBytes(sample);
+}
+
 /** Fill `buf` completely from `fd` at `position`; throw on short read. */
 function readWindowInto(fd: number, buf: Buffer, position: number): void {
   let read = 0;
@@ -355,14 +366,16 @@ function readVerifyDigest(abs: string, size: number): string | null {
     return null;
   }
   try {
-    const head = Buffer.alloc(Math.min(size, VERIFY_SAMPLE_BYTES));
-    readWindowInto(fd, head, 0);
     if (size <= VERIFY_SAMPLE_BYTES * 2) {
-      return verifyDigestOfBytes(head);
+      const whole = Buffer.alloc(size);
+      readWindowInto(fd, whole, 0);
+      return verifyDigestOfBuffer(whole);
     }
+    const head = Buffer.alloc(VERIFY_SAMPLE_BYTES);
     const tail = Buffer.alloc(VERIFY_SAMPLE_BYTES);
+    readWindowInto(fd, head, 0);
     readWindowInto(fd, tail, size - VERIFY_SAMPLE_BYTES);
-    return verifyDigestOfBytes(Buffer.concat([head, tail]));
+    return verifyDigestOfBuffer(Buffer.concat([head, tail]));
   } catch {
     return null;
   } finally {
@@ -501,7 +514,7 @@ function scanFileWithStat(filePath: string): {
     // re-encoding is lossy there — a digest computed from `Buffer.from(
     // content, "utf-8")` would disagree with the file on every hit and
     // force a spurious full re-read each scan.
-    rawVerifyDigest = verifyDigestOfBytes(raw);
+    rawVerifyDigest = verifyDigestOfBuffer(raw);
     content = raw.toString("utf-8");
   } catch {
     scanMetrics.unreadable += 1;
