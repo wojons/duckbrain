@@ -38,5 +38,6 @@
     "markers": "no operation dirs; ORIG_HEAD present (historical pointer, stale-benign, untouched)",
     "residue": "duckbrain.db untracked 0 bytes mtime 2026-12-09, no opener, not gitignored - preserved, excluded from every commit"
   },
-  "finished_utc": null
+  "finished_utc": "2026-12-11T16:05:00Z",
+  "result": "row advanced: rework landed at 72efc1af (pushed, parity 0/0); both substantive criteria band=pass; row left in_progress BOUNDED on the INT-CI-103 evaluator cascade; BUG-040 filed; no worker re-dispatch owed"
 }
