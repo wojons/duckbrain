@@ -1,0 +1,23 @@
+{
+  "scheduler_tick_id": "duckbrain-foreman-2026-12-11-03-03-09",
+  "block_id": "S3-HISTORY-PUSH-STALL-001",
+  "mode": "serial",
+  "serial_reason": "block has exactly 1 ready row (S3-READ-AMPLIFICATION-002); parent row S3-READ-AMPLIFICATION-001 is deferred owner-decision until 2026-12-15; slots=6 unused, reported",
+  "slots_computed": 6,
+  "wave_budget": 12,
+  "base_sha": "036bef8b",
+  "rows": [
+    {
+      "id": "S3-READ-AMPLIFICATION-002",
+      "worktree": "/home/kara/worktrees/duckbrain-S3-READ-AMPLIFICATION-002",
+      "branch": "wt/S3-READ-AMPLIFICATION-002",
+      "brief": "/tmp/brief-s3readamp002-20261211-0303.md",
+      "model": "gpt-6.2-astra",
+      "provider": "openai-codex",
+      "status": "dispatched"
+    }
+  ],
+  "exclusions": [
+    "S3-READ-AMPLIFICATION-001: deferred (owner-decision, review-by 2026-12-15); its remaining arm IS this row"
+  ]
+}
