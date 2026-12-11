@@ -2126,6 +2126,9 @@ async function squashCommand(args: string[]): Promise<void> {
     );
     console.log("  --partition <id>  Compact specific partition only");
     console.log(
+      "  --namespace <name> Operate on a named namespace (defaults to the active namespace)",
+    );
+    console.log(
       "  --aggressive      More aggressive compaction (lower thresholds)",
     );
     console.log(
@@ -2162,8 +2165,11 @@ async function squashCommand(args: string[]): Promise<void> {
   // 2026-09` (the documented space form) used to bind partition="true" and
   // fail with 'Partition not found: <ns>/true'. The boolean flags (--stats,
   // --dry-run, --aggressive, --segments) stay OUT of the list so they never
-  // swallow the following token.
-  const { flags } = parseArgs(normalizeSpaceFormFlags(args, ["--partition"]));
+  // swallow the following token. --namespace is a value flag too — a space
+  // form must bind the namespace name, never the "true" sentinel.
+  const { flags } = parseArgs(
+    normalizeSpaceFormFlags(args, ["--partition", "--namespace"]),
+  );
 
   // A bare/dangling --partition still binds the "true" sentinel (nothing
   // followed it, or the next token was another flag). Refuse it loudly with
@@ -2172,6 +2178,16 @@ async function squashCommand(args: string[]): Promise<void> {
   if (flags.partition === "true") {
     console.error(
       "Error: --partition requires a value: use --partition=<domain/YYYY-MM> or --partition <domain/YYYY-MM>.",
+    );
+    process.exit(1);
+  }
+
+  // Same sentinel rule for --namespace (S3-READ-AMPLIFICATION-001): a bare
+  // --namespace must refuse loudly, never resolve a namespace literally
+  // named "true" on a destructive verb.
+  if (flags.namespace === "true") {
+    console.error(
+      "Error: --namespace requires a value: use --namespace=<name> or --namespace <name>.",
     );
     process.exit(1);
   }
@@ -2202,6 +2218,13 @@ async function squashCommand(args: string[]): Promise<void> {
 
   if (flags.partition) {
     input.partition = flags.partition;
+  }
+
+  // S3-READ-AMPLIFICATION-001: forward --namespace so the partition resolves
+  // under the NAMED namespace — omitting it made squash silently target the
+  // config default namespace on a destructive verb.
+  if (flags.namespace) {
+    input.namespace = flags.namespace;
   }
 
   // Handle --stats flag separately
@@ -3237,6 +3260,7 @@ function showHelp(): void {
     --port=PORT        SSH port (default: 22)
 
   Squash Options:
+    --namespace=NAME   Operate on a named namespace (default: active namespace)
     --partition=PATH   Target specific partition
     --dry-run          Preview without modifying files
     --aggressive       Include git history squashing

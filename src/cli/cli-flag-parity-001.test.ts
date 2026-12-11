@@ -350,6 +350,60 @@ describe("CLI-FLAG-PARITY-001: squash --partition binds both forms", () => {
 });
 
 // ---------------------------------------------------------------------------
+// S3-READ-AMPLIFICATION-001 — squash --namespace must forward to the tool.
+// Defect: squashCommand built the tool input with dryRun/confirm/aggressive/
+// partition only, so `squash --partition=config/2026-08 --namespace=coding-hermes`
+// silently resolved the partition under the config DEFAULT namespace
+// (memory-fabric) — wrong-target targeting on a destructive verb.
+// ---------------------------------------------------------------------------
+
+describe("CLI-FLAG-PARITY-001: squash --namespace forwards to the tool", () => {
+  it("DEFECT REPRO: --namespace=<name> reaches the tool, not the config default namespace", async () => {
+    const { eq, sp } = await driveBothForms(
+      "squash",
+      ["--partition=config/2026-08", "--namespace=coding-hermes", "--dry-run"],
+      [
+        "--partition",
+        "config/2026-08",
+        "--namespace",
+        "coding-hermes",
+        "--dry-run",
+      ],
+    );
+
+    expect(vi.mocked(squashTool).mock.calls.length).toBe(2);
+    const [eqCall, spCall] = vi.mocked(squashTool).mock.calls;
+    expect(spCall).toEqual(eqCall);
+    // The namespace the operator named must be in the tool input — this is
+    // exactly what squashTool resolves the partition path under.
+    expect(spCall[0]).toEqual({
+      dryRun: true,
+      confirm: false,
+      aggressive: false,
+      partition: "config/2026-08",
+      namespace: "coding-hermes",
+    });
+    expect((spCall[0] as Record<string, unknown>).namespace).toBe(
+      "coding-hermes",
+    );
+    expect((spCall[0] as Record<string, unknown>).namespace).not.toBe(
+      "memory-fabric",
+    );
+    expect(eq.rejected).toBe(sp.rejected);
+  });
+
+  it("a dangling --namespace fails loudly and never resolves the 'true' sentinel", async () => {
+    const { errors, rejected } = await capture(() =>
+      runHumanCLI("squash", ["--namespace"]),
+    );
+    expect(rejected).toBe(true);
+    expect(errors.join("\n")).toContain("--namespace requires a value");
+    expect(errors.join("\n")).not.toContain("Partition not found");
+    expect(vi.mocked(squashTool)).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // PARITY — every other flag-taking verb through the shared binder
 // ---------------------------------------------------------------------------
 
