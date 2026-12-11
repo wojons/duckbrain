@@ -19,9 +19,19 @@
  * Every test asserts its own premises (identical size, identical mtimeMs)
  * so a fixture that stops producing the shape fails loudly instead of
  * passing vacuously.
+ *
+ * DB-009-R2: the ctime tripwire is inert on filesystems that never advance
+ * ctime at all — chmod and same-size in-place rewrites included — where the
+ * whole stat identity (size, mtimeMs, ctimeMs, ino) stays byte-identical
+ * across a rewrite and the detector never fires. The identity signal is now
+ * content-derived: a stat-identical cache hit is verified against a bounded
+ * byte sample before its cached verdict is served. Set
+ * DB009_SIMULATE_INERT_CTIME=1 to run this whole file against a simulated
+ * ctime-inert filesystem (every path's ctime freezes at its first observed
+ * value); both runs — real and simulated — must be green (AC b).
  */
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -32,6 +42,34 @@ import {
   scanMalformedLinesDetailed,
   __corruptionScanForTests,
 } from "./corruption";
+
+/**
+ * DB-009-R2 dual-filesystem harness. Freezes each path's ctimeMs at its
+ * FIRST observed value, so the suite behaves as if the underlying filesystem
+ * never advances ctime — the clean JIT-agent class where the original
+ * detector was inert. Unset (default), nothing is patched and the tests run
+ * against the real, ctime-advancing filesystem.
+ */
+if (process.env.DB009_SIMULATE_INERT_CTIME === "1") {
+  const realStatSync = fs.statSync.bind(fs);
+  const frozenCtimes = new Map<string, number>();
+  const patched = ((p: fs.PathLike, options?: unknown) => {
+    const s = realStatSync(p, options as never);
+    if (typeof s !== "object" || s === null || !("ctimeMs" in s)) return s;
+    const key = String(p);
+    let frozen = frozenCtimes.get(key);
+    if (frozen === undefined) {
+      frozen = (s as fs.Stats).ctimeMs;
+      frozenCtimes.set(key, frozen);
+    }
+    return Object.assign(
+      Object.create(Object.getPrototypeOf(s)) as fs.Stats,
+      s,
+      { ctimeMs: frozen },
+    );
+  }) as unknown as typeof fs.statSync;
+  fs.statSync = patched;
+}
 
 /** Whole-millisecond epoch used for every pinned mtime (deterministic). */
 const PINNED_MS = 1_600_000_000_000;
@@ -125,7 +163,15 @@ describe("DB-009: in-place rewrite with preserved size AND mtimeMs", () => {
     expect(stat?.size).toBe(before.size);
     expect(stat?.mtimeMs).toBe(before.mtimeMs);
     expect(stat?.ino).toBe(before.ino);
-    expect(stat?.ctimeMs).not.toBe(before.ctimeMs);
+    // DB-009-R2: the identity MUST move on a rewrite even when the
+    // filesystem never advances ctime. On a healthy filesystem ctime is the
+    // anchor that moved; on a ctime-inert one the content-derived sample
+    // digest is. (size/mtime/ino above are asserted unchanged either way.)
+    const ctimeMoved = stat !== undefined && stat.ctimeMs !== before.ctimeMs;
+    const digestMoved =
+      stat?.sampleDigest !== undefined &&
+      stat.sampleDigest !== clean.fileStats[0]?.sampleDigest;
+    expect(ctimeMoved || digestMoved).toBe(true);
     expect(typeof stat?.sampleDigest).toBe("string");
     expect(stat?.sampleDigest).toHaveLength(16);
     // The fingerprint is content-derived: different bytes → different digest.
@@ -137,21 +183,35 @@ describe("DB-009: in-place rewrite with preserved size AND mtimeMs", () => {
     expect(scanMalformedLines([file]).skipped).toBe(0);
 
     const before = fs.statSync(file);
-    fs.chmodSync(file, 0o600); // ctime moves; size, mtime and bytes do not
+    fs.chmodSync(file, 0o600); // ctime moves on a healthy FS; size, mtime and bytes do not
     const after = fs.statSync(file);
     expect(after.size).toBe(before.size);
     expect(after.mtimeMs).toBe(before.mtimeMs);
-    expect(after.ctimeMs).not.toBe(before.ctimeMs);
+    // DB-009-R2: whether ctime moved is itself filesystem-dependent — a
+    // ctime-inert filesystem leaves ALL stat fields untouched here. Branch
+    // on the observed behaviour instead of assuming it.
+    const ctimeAdvanced = after.ctimeMs !== before.ctimeMs;
 
     const m0 = __corruptionScanForTests("peek");
     const report = scanMalformedLines([file]);
     const m1 = __corruptionScanForTests("peek");
 
     expect(report.skipped).toBe(0);
-    expect(m1.identityChanges - m0.identityChanges).toBe(1);
-    expect(m1.contentReads - m0.contentReads).toBe(1);
     // Re-invalidated (safe) but NOT a content change — the fingerprint agrees.
     expect(m1.sampleDigestChanges - m0.sampleDigestChanges).toBe(0);
+    if (ctimeAdvanced) {
+      // Healthy filesystem: the metadata touch itself moves the stat
+      // identity and forces a full re-read.
+      expect(m1.identityChanges - m0.identityChanges).toBe(1);
+      expect(m1.contentReads - m0.contentReads).toBe(1);
+    } else {
+      // Ctime-inert filesystem: chmod is invisible to the stat identity AND
+      // the bounded content verify proves the bytes did not move, so the
+      // cached verdict stays served — still correct, because the content
+      // genuinely did not change. The verify itself is observable.
+      expect(m1.identityChanges - m0.identityChanges).toBe(0);
+      expect(m1.hitVerifies - m0.hitVerifies).toBe(1);
+    }
   });
 
   it("detects an atomic replace that keeps size and mtimeMs via the inode change", () => {
@@ -184,5 +244,58 @@ describe("DB-009: in-place rewrite with preserved size AND mtimeMs", () => {
     expect(m1.cacheHits - m0.cacheHits).toBe(1);
     expect(m1.contentReads - m0.contentReads).toBe(0);
     expect(m1.identityChanges - m0.identityChanges).toBe(0);
+  });
+
+  it("DB-009-R2: detects a same-identity rewrite when ctime never advances (stubbed)", () => {
+    const file = writeChunk("0006.jsonl", row("hhhh") + row("iiii"));
+    expect(scanMalformedLines([file]).skipped).toBe(0);
+
+    const before = fs.statSync(file);
+    const frozenCtimeMs = before.ctimeMs;
+
+    // Stub a filesystem that NEVER advances ctime: every statSync reports
+    // this path's ctime pinned at its current value, no matter what writes
+    // happen. On the real JIT-agent class of filesystems this is not a
+    // simulation — it is what the kernel actually returns.
+    const realStatSync = fs.statSync.bind(fs);
+    const stub = vi
+      .spyOn(fs, "statSync")
+      .mockImplementation(((p: fs.PathLike, options?: unknown) => {
+        const s = realStatSync(p, options as never);
+        if (typeof s !== "object" || s === null || !("ctimeMs" in s)) return s;
+        return Object.assign(
+          Object.create(Object.getPrototypeOf(s)) as fs.Stats,
+          s,
+          { ctimeMs: frozenCtimeMs },
+        );
+      }) as unknown as typeof fs.statSync);
+
+    try {
+      // Same byte count, different bytes: the second record becomes junk.
+      const garbage = "x".repeat(before.size - 1) + "\n";
+      expect(Buffer.byteLength(garbage, "utf-8")).toBe(before.size);
+      fs.writeFileSync(file, garbage, "utf-8");
+      restoreMtime(file);
+
+      const after = fs.statSync(file);
+      // PREMISES — every stat field the old detector keyed on is unchanged
+      // end to end: size, mtime, ino AND the stubbed ctime.
+      expect(after.size).toBe(before.size);
+      expect(after.mtimeMs).toBe(before.mtimeMs);
+      expect(after.ino).toBe(before.ino);
+      expect(after.ctimeMs).toBe(frozenCtimeMs);
+
+      const m0 = __corruptionScanForTests("peek");
+      const report = scanMalformedLines([file]);
+      const m1 = __corruptionScanForTests("peek");
+
+      // The content-derived verify fired: the stale verdict is NOT served.
+      expect(report.skipped).toBe(1);
+      expect(m1.contentReads - m0.contentReads).toBe(1);
+      expect(m1.identityChanges - m0.identityChanges).toBe(1);
+      expect(m1.sampleDigestChanges - m0.sampleDigestChanges).toBe(1);
+    } finally {
+      stub.mockRestore();
+    }
   });
 });

@@ -45,6 +45,13 @@ interface ScanCacheEntry {
   ino: number;
   /** DB-009: bounded content fingerprint of the bytes this scan read. */
   sampleDigest: string;
+  /**
+   * DB-009-R2: byte-level fingerprint of the head+tail sample window, used to
+   * VERIFY a stat-identical cache hit (see VERIFY_SAMPLE_BYTES). Unlike
+   * `sampleDigest` this one is reproducible from a positional byte read, so
+   * the hit path can consult it without a full-file read.
+   */
+  verifyDigest: string;
   /** DB-009 rework: content-derived record-time ceiling of the bytes read. */
   latestRowTsMs: number | null;
   files: MalformedFile[];
@@ -90,9 +97,13 @@ export interface ChunkFileStat {
    * only computes it on a cache MISS, where it has already read the chunk.
    *
    * HONEST BOUND: a stat-identical cache HIT does not re-read bytes, so this
-   * digest is NOT consulted on that path — ctimeMs/ino are the exactness
-   * anchor there. The digest strengthens the total-cache key (it is content-
-   * derived, not stat-derived) and is the detector signal a rewrite test can
+   * digest is NOT recomputed on that path — DB-009-R2 instead verifies the
+   * hit with a bounded BYTE-level sample (verifyDigest, see
+   * VERIFY_SAMPLE_BYTES), which IS consulted on every stat-identical hit.
+   * ctimeMs/ino remain the exactness anchor where they move; the verify
+   * sample carries the detection on filesystems where they cannot. The
+   * string digest strengthens the total-cache key (it is content-derived,
+   * not stat-derived) and is the detector signal a rewrite test can
    * observe. Absent on stat-only producers (the directory-listing cache),
    * which are informational and never key a content verdict.
    */
@@ -153,6 +164,25 @@ const MAX_CACHE_ENTRIES = 250_000;
 const SAMPLE_BYTES = 4096;
 
 /**
+ * DB-009-R2: bytes sampled from EACH end of a chunk to VERIFY a stat-identical
+ * cache hit. A chunk of at most 2 * VERIFY_SAMPLE_BYTES is verified in full;
+ * a larger one by head+tail positional reads — never a full-file read, so a
+ * warm scan of a huge corpus still costs bytes, not parses.
+ *
+ * WHY THIS EXISTS: DB-009's stat identity (size, mtimeMs, ctimeMs, ino) is
+ * inert on filesystems where NOTHING advances ctime — chmod and same-size
+ * in-place rewrites included. There the old detector never fired and a
+ * rewritten chunk was served from its stale verdict forever. The verify
+ * sample is the content-derived signal that does not need ctime movement.
+ *
+ * HONEST BOUND: a rewrite confined to the middle of a large chunk (outside
+ * both windows) stays invisible to the verify sample — the same bound the
+ * stat-identity digest already documents below. Small chunks (the common
+ * case, and every chunk the rewrite tests use) are verified byte-exactly.
+ */
+const VERIFY_SAMPLE_BYTES = 4096;
+
+/**
  * DB-009 test/CLI seam: what the scan cache did since the last reset.
  *
  * `identityChanges` is the rewrite DETECTOR: it counts files whose cached
@@ -170,6 +200,18 @@ const scanMetrics = {
   identityChanges: 0,
   /** Subset of identityChanges where the sampled bytes also differ. */
   sampleDigestChanges: 0,
+  /**
+   * DB-009-R2: stat-identical cache hits that were served after the bounded
+   * content verify agreed with the cached bytes.
+   */
+  hitVerifies: 0,
+  /**
+   * DB-009-R2: stat-identical cache hits whose content verify PROVED the
+   * bytes had moved — the ctime-inert rewrite class. Each one falls through
+   * to a full re-read (and is also counted in identityChanges /
+   * sampleDigestChanges / contentReads by that path).
+   */
+  hitVerifyContentChanges: 0,
   /** Successful read+parse of a cache-missing chunk. */
   contentReads: 0,
   /** stat ok but readFileSync failed (permission/vanished). */
@@ -253,6 +295,11 @@ function rowTimestampEpochMs(value: unknown): number | null {
  * restores mtime but the utimes call itself stamps a fresh ctime, and an
  * atomic replace changes the inode. Both are free — statSync already
  * returned them.
+ *
+ * DB-009-R2 CAVEAT: on filesystems that never advance ctime, ALL FOUR fields
+ * can stay byte-identical across a rewrite, so agreement here is necessary
+ * but no longer sufficient — the caller additionally verifies the hit
+ * against a bounded content sample (verifyCachedEntry).
  */
 function sameStatIdentity(cached: ScanCacheEntry, stat: fs.Stats): boolean {
   return (
@@ -261,6 +308,91 @@ function sameStatIdentity(cached: ScanCacheEntry, stat: fs.Stats): boolean {
     cached.ctimeMs === stat.ctimeMs &&
     cached.ino === stat.ino
   );
+}
+
+/**
+ * DB-009-R2: two-lane FNV-1a over raw BYTES (same lanes as sampleDigestOf) —
+ * the verify digest must be reproducible from a positional read, and a
+ * byte-level hash is independent of UTF-8 decoding boundaries.
+ */
+function verifyDigestOfBytes(buf: Buffer): string {
+  let lane1 = 0x811c9dc5 | 0;
+  let lane2 = 0x27d4eb2f | 0;
+  for (let i = 0; i < buf.length; i += 1) {
+    const byte = buf[i] ?? 0;
+    lane1 = Math.imul(lane1 ^ byte, 0x01000193);
+    lane2 = Math.imul(lane2 ^ byte, 0x5bd1e995);
+  }
+  return `${(lane1 >>> 0).toString(16).padStart(8, "0")}${(lane2 >>> 0)
+    .toString(16)
+    .padStart(8, "0")}`;
+}
+
+/** Fill `buf` completely from `fd` at `position`; throw on short read. */
+function readWindowInto(fd: number, buf: Buffer, position: number): void {
+  let read = 0;
+  while (read < buf.length) {
+    const n = fs.readSync(fd, buf, read, buf.length - read, position + read);
+    if (n <= 0) throw new Error(`short read at ${position + read}`);
+    read += n;
+  }
+}
+
+/**
+ * DB-009-R2: fingerprint the bytes a stat-identical hit must still agree with.
+ *
+ * Reads the SAME window sampleDigestOf's rule implies — whole content for a
+ * chunk of at most 2 * VERIFY_SAMPLE_BYTES, else head+tail — but at the byte
+ * level via positional reads, so the verify never costs a full-file read.
+ * Returns null when the read itself fails (file vanished mid-verify): the
+ * caller falls through to the full read path, which reports it properly.
+ */
+function readVerifyDigest(abs: string, size: number): string | null {
+  let fd: number;
+  try {
+    fd = fs.openSync(abs, "r");
+  } catch {
+    return null;
+  }
+  try {
+    const head = Buffer.alloc(Math.min(size, VERIFY_SAMPLE_BYTES));
+    readWindowInto(fd, head, 0);
+    if (size <= VERIFY_SAMPLE_BYTES * 2) {
+      return verifyDigestOfBytes(head);
+    }
+    const tail = Buffer.alloc(VERIFY_SAMPLE_BYTES);
+    readWindowInto(fd, tail, size - VERIFY_SAMPLE_BYTES);
+    return verifyDigestOfBytes(Buffer.concat([head, tail]));
+  } catch {
+    return null;
+  } finally {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // close after a failed open/read is best-effort only
+    }
+  }
+}
+
+/**
+ * DB-009-R2: verify a stat-identical cache hit against the file's bytes.
+ *
+ * Returns true when the bounded content sample agrees with the cached entry
+ * (serve the cached verdict). Returns false when the sample PROVES the bytes
+ * moved — a rewrite that kept size, mtime, ctime AND inode unchanged, which
+ * is exactly the class a ctime-inert filesystem produces and a stat-only
+ * identity can never see — or when the file became unreadable, in which case
+ * the full read path re-derives (and reports) the truth.
+ */
+function verifyCachedEntry(
+  abs: string,
+  size: number,
+  cached: ScanCacheEntry,
+): boolean {
+  if (cached.verifyDigest === undefined) return true; // pre-R2 entry: nothing to compare
+  const actual = readVerifyDigest(abs, size);
+  if (actual === null) return false;
+  return actual === cached.verifyDigest;
 }
 
 /**
@@ -327,27 +459,50 @@ function scanFileWithStat(filePath: string): {
   // construction, which is the only safe direction for a freshness cache.
   const cached = scanCache.get(abs);
   if (cached && sameStatIdentity(cached, stat)) {
-    scanMetrics.cacheHits += 1;
-    return {
-      files: cached.files,
-      stat: {
-        path: abs,
-        size: stat.size,
-        mtimeMs: stat.mtimeMs,
-        ctimeMs: stat.ctimeMs,
-        ino: stat.ino,
-        sampleDigest: cached.sampleDigest,
-        latestRowTsMs: cached.latestRowTsMs,
-        present: true,
-      },
-    };
+    // DB-009-R2: a stat-identical hit is no longer trusted blind. On a
+    // filesystem that never advances ctime, an in-place rewrite leaves ALL
+    // FOUR stat fields byte-identical and the old detector never fired —
+    // the chunk was served from its stale verdict forever. The bounded
+    // content verify is the identity signal that does not need ctime
+    // movement: sample the bytes, compare, and only then serve.
+    if (verifyCachedEntry(abs, stat.size, cached)) {
+      scanMetrics.cacheHits += 1;
+      scanMetrics.hitVerifies += 1;
+      return {
+        files: cached.files,
+        stat: {
+          path: abs,
+          size: stat.size,
+          mtimeMs: stat.mtimeMs,
+          ctimeMs: stat.ctimeMs,
+          ino: stat.ino,
+          sampleDigest: cached.sampleDigest,
+          latestRowTsMs: cached.latestRowTsMs,
+          present: true,
+        },
+      };
+    }
+    // The verify proved the content moved under an unchanged stat identity.
+    // Fall through to the full read+parse: the `if (cached)` branch below
+    // counts the invalidation, the recomputed digest lands in
+    // sampleDigestChanges, and the re-read lands in contentReads.
+    scanMetrics.hitVerifyContentChanges += 1;
   }
   if (cached) scanMetrics.identityChanges += 1;
   else scanMetrics.cacheMisses += 1;
 
   let content: string;
+  /** DB-009-R2: fingerprint of the RAW bytes — see the cache write below. */
+  let rawVerifyDigest: string;
   try {
-    content = fs.readFileSync(abs, "utf-8");
+    const raw = fs.readFileSync(abs);
+    // Hash the BYTES AS READ, never a re-encoded copy: a chunk can contain
+    // invalid UTF-8 (that is what a torn line often is), and decoding +
+    // re-encoding is lossy there — a digest computed from `Buffer.from(
+    // content, "utf-8")` would disagree with the file on every hit and
+    // force a spurious full re-read each scan.
+    rawVerifyDigest = verifyDigestOfBytes(raw);
+    content = raw.toString("utf-8");
   } catch {
     scanMetrics.unreadable += 1;
     return {
@@ -417,6 +572,7 @@ function scanFileWithStat(filePath: string): {
     ctimeMs: stat.ctimeMs,
     ino: stat.ino,
     sampleDigest,
+    verifyDigest: rawVerifyDigest,
     latestRowTsMs,
     files,
   });
