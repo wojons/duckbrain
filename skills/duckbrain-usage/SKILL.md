@@ -645,33 +645,28 @@ the one env var that overrides the endpoint on BOTH sync and push paths.
    `{"defaultNamespace":"default","namespacesPath":"./<dir>","gitBatching":
    {"maxLines":100,"maxSeconds":30,"enabled":true}}`.
 
-37. **CLI `recall --prefix=<p>` returns the WHOLE namespace and says so
-   confidently (measured 2026-11-17, QA-DUCKBRAIN-042).** On a 44-memory
-   namespace, `duckbrain recall --prefix=/team/roster/ --limit=100` printed
-   `Found 44 memories` and listed every prefix; a prefix that cannot exist
-   returned 44 too, rc=0, no warning. Same data over REST
-   (`?prefix=/team/roster/`) gave 9 items, over MCP (`keyPrefix`) 9. The CLI
-   parses the flag and then drops it — its own stderr shows
-   `Tool called with input: {…,"mode":"prefix","prefix":"…"}` followed by
-   `Validated input: { limit, offset, namespace }` — because the recall tool's
-   schema names the filter `keyPrefix` and silently ignores unknown fields.
-   **Until fixed: scope reads with REST `?prefix=` or MCP `keyPrefix`; treat
-   any CLI `--prefix` result as unfiltered.**
-38. **`list-keys` counts keys it does not print, and `--help` runs the
-   listing (measured 2026-11-17, QA-DUCKBRAIN-043).**
-   `duckbrain list-keys --prefix=/team/roster/` prints `Keys (9 total):` and
-   then only the directory nodes `/team/` and `/team/roster/` — the nine
-   leaves are withheld by a hard-coded `maxDepth: 3`, there is no
-   `--depth`/leaf flag on the CLI, and nothing marks the truncation. Use the
-   HTTP `?prefix=` listing (which returns the keys) when you need the leaves.
-   `list-keys --help` also executes the listing instead of printing usage
-   (same class as `s3 --help`, `token --help`, `http --help`).
-39. **CLI flags: the `--flag=value` form works, at least two `--flag value`
-   forms are silently dropped (refines QA-DUCKBRAIN-036, measured
-   2026-11-17).** `recall --limit 3` validates as `limit: 10` while
-   `--limit=3` validates as 3; `list-keys --namespace alpha` misparses to
-   `true` (DOGFOOD-027-R2). Always write `--flag=value` in scripts and agent
-   prompts; a space-form flag does not error, it is discarded.
+37. **CLI `recall --prefix=<p>` returned the WHOLE namespace (measured
+   2026-11-17, QA-DUCKBRAIN-042 — FIXED).** The CLI built `{mode,prefix}` but
+   the tool schema names the filter `keyPrefix`, so every CLI `--prefix` read
+   ran unfiltered. The CLI now forwards `keyPrefix` (guarded by
+   `recall-prefix-keyprefix-qa042.test.ts`); treat pre-fix results as
+   unfiltered.
+38. **`list-keys` withheld leaves under a hard-coded maxDepth, and `--help`
+   ran the listing (measured 2026-11-17, QA-DUCKBRAIN-043 — FIXED).** The
+   CLI now prints the leaf keys under `--prefix=<p>` plus an explicit
+   `+N keys under <prefix>` line (stderr; stdout stays JSON, truncation is
+   marked), `--depth=<n>` (both flag forms) reaches the tool as the schema
+   field `maxDepth` instead of being silently stripped, and `list-keys
+   --help` prints usage and exits 0 with zero keys (guarded by
+   `list-keys-prefix-help-qaduckbrain043.test.ts`).
+39. **CLI flags: the `--flag=value` form worked, several `--flag value`
+   forms were silently dropped (refines QA-DUCKBRAIN-036 — FIXED).** All
+   value flags now bind in both forms (CLI-FLAG-PARITY-001), and
+   `recall/search --limit` validate out-of-range values (negative,
+   non-numeric) with a nonzero exit instead of silently paging at the
+   default 10 (guarded by `limit-space-form-qaduckbrain036.test.ts`).
+   Space-form flags no longer error-or-discard, but `--flag=value` remains
+   the safest spelling in scripts.
 40. **The validity window is a TOP-LEVEL record field, not an attribute
    (measured 2026-11-17, DOC-26).** `{"valid_until": "2026-10-01T00:00:00Z",
    …}` at the top level hides the fact from the current view and surfaces it

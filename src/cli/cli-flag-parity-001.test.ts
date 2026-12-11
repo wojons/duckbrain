@@ -519,7 +519,9 @@ describe("CLI-FLAG-PARITY-001: every flag-taking verb binds both forms identical
       limit: 5,
       offset: 10,
       prefix: "/team/",
-      depth: 3,
+      // QA-DUCKBRAIN-043: --depth must reach the tool under the schema's
+      // field name (`maxDepth`) — `depth` was silently stripped by zod.
+      maxDepth: 3,
       regex: "^/a",
     });
     expect(eq.rejected).toBe(sp.rejected);

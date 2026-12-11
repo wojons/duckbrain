@@ -606,7 +606,9 @@ async function recallCommand(args: string[]): Promise<void> {
 
   const input: any = {
     namespace: flags.namespace || getDefaultNamespace(),
-    limit: parseInt(flags.limit) || 10,
+    // QA-DUCKBRAIN-036: out-of-range --limit values are rejected loudly
+    // (nonzero exit) instead of silently falling back to 10.
+    limit: parseLimitValue(flags.limit, 10),
     ...(timeRange.after ? { after: timeRange.after } : {}),
     ...(timeRange.before ? { before: timeRange.before } : {}),
     // RETR-004: pass the RESOLVED commit so the tool never re-resolves
@@ -656,6 +658,25 @@ async function recallCommand(args: string[]): Promise<void> {
     console.error("Error:", error instanceof Error ? error.message : error);
     process.exit(1);
   }
+}
+
+/**
+ * QA-DUCKBRAIN-036: shared --limit validator for the read verbs that page
+ * results (recall, search). The old `parseInt(flags.limit) || 10` binding
+ * silently swallowed ANY out-of-range value: `--limit abc` and a dangling
+ * `--limit` both fell back to the default page and `--limit -5` passed a
+ * negative limit straight into the tool — all with exit 0. Out-of-range
+ * values must be rejected loudly with a nonzero exit instead (the same
+ * GAP-023 doctrine query.ts and the HTTP ?limit= parser apply).
+ */
+function parseLimitValue(raw: string | undefined, fallback: number): number {
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) {
+    console.error(`✗ --limit must be a non-negative integer (got '${raw}').`);
+    process.exit(1);
+  }
+  return n;
 }
 
 /**
@@ -768,7 +789,10 @@ async function searchCommand(args: string[]): Promise<void> {
     process.exit(1);
   }
 
-  const limit = parseInt(flags.limit) || 10;
+  // QA-DUCKBRAIN-036: search --limit is validated by the same shared rule as
+  // recall --limit — out-of-range values (negative, non-numeric, dangling)
+  // exit nonzero instead of silently paging at the default 10.
+  const limit = parseLimitValue(flags.limit, 10);
   // RETR-007: --all-namespaces unions over every manifest namespace.
   // Mutually exclusive with --namespace (the tool rejects the pair, so
   // the flag simply wins the input construction here).
@@ -831,6 +855,38 @@ async function searchCommand(args: string[]): Promise<void> {
  * List-keys command
  */
 async function listKeysCommand(args: string[]): Promise<void> {
+  // QA-DUCKBRAIN-043 (AC3): `list-keys --help` used to run the listing —
+  // the verb printed its full key dump and exited 0 with no usage block
+  // (the DB-GAP-029 / DB-GAP-034 / HTTP-HELP-001 missing-guard class).
+  // Handle help BEFORE parsing so no flag and no key is ever printed.
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log("Usage: duckbrain list-keys [options]");
+    console.log("");
+    console.log("Browse the key structure of a namespace (leaf keys + prefix summary).");
+    console.log("");
+    console.log("Options:");
+    console.log(
+      "  --namespace=<name> Select namespace (default: config defaultNamespace)",
+    );
+    console.log(
+      "  --prefix=<prefix>  Only keys under this prefix (e.g. /team/roster/); the",
+    );
+    console.log(
+      "                     full leaf keys under the prefix are always printed and",
+    );
+    console.log(
+      "                     a '+N keys under <prefix>' summary line names the count",
+    );
+    console.log(
+      "  --depth=<n>        Max hierarchy depth of the prefix summary (default: 3)",
+    );
+    console.log("  --limit=<n>        Max keys to return (default: 50)");
+    console.log("  --offset=<n>       Pagination offset (default: 0)");
+    console.log("  --regex=<regex>    Forwarded to the tool's input (informational)");
+    console.log("  --help, -h         Show this help message");
+    return;
+  }
+
   // CLI-FLAG-PARITY-001: every list-keys flag takes a value, so all six join
   // the space-form list — `list-keys --namespace default --limit 5` used to
   // bind namespace="true" and silently list the wrong namespace.
@@ -883,8 +939,20 @@ async function listKeysCommand(args: string[]): Promise<void> {
     input.prefix = flags.prefix;
   }
 
-  if (flags.depth) {
-    input.depth = parseInt(flags.depth);
+  // QA-DUCKBRAIN-043 (AC2): the depth/leaf control binds in BOTH flag forms
+  // (space form is normalized above) and reaches the tool under the field
+  // name the list_keys schema actually validates — `maxDepth`. The old
+  // `input.depth` binding parsed fine but was silently stripped by zod
+  // (unknown key), so every invocation ran at the default maxDepth=3 and the
+  // flag changed nothing. Out-of-range values are rejected loudly (exit 1)
+  // instead of silently running at the default depth.
+  if (flags.depth !== undefined) {
+    const depth = Number(flags.depth);
+    if (!Number.isInteger(depth) || depth < 1) {
+      console.error(`✗ --depth must be a positive integer (got '${flags.depth}').`);
+      process.exit(1);
+    }
+    input.maxDepth = depth;
   }
 
   if (flags.regex) {
@@ -893,6 +961,20 @@ async function listKeysCommand(args: string[]): Promise<void> {
 
   try {
     const result = await listKeysTool(input);
+
+    // QA-DUCKBRAIN-043 (AC1): when a prefix scopes the listing, say explicitly
+    // how many leaf keys it matched — the renderer once printed a total that
+    // implied the leaves were shown while it only rendered directory nodes.
+    // The leaf keys themselves are always in the printed `keys` array; this
+    // line names the count on stderr (stdout stays machine-readable JSON).
+    // When the page is truncated, say so instead of implying completeness.
+    if (flags.prefix) {
+      const printed = (result.keys ?? []).length;
+      const more = result.hasMore
+        ? ` (showing first ${printed}; increase --limit to see more)`
+        : "";
+      console.error(`+${printed} keys under ${flags.prefix}${more}`);
+    }
 
     console.log(safeJsonStringify(result, 2));
   } catch (error) {

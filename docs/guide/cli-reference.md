@@ -179,8 +179,12 @@ duckbrain search-index status
 duckbrain list-keys [--prefix=<prefix>] [--depth=<n>] [--limit=<n>] [--offset=<n>] [--namespace=<name>]
 ```
 
-Renders the memory structure as a plain-text tree — the quickest way to see
-what lives under a prefix (defaults: prefix `/`, depth 3, limit 50).
+Prints the leaf keys (full paths) plus a prefix summary as JSON — the
+quickest way to see what lives under a prefix (defaults: prefix `/`, depth 3,
+limit 50). With `--prefix=<p>`, an explicit `+N keys under <p>` line (stderr)
+names the matched count, and a truncated page says so. `--depth` (both
+`--depth 3` and `--depth=3` forms) controls the prefix summary's hierarchy
+depth. `list-keys --help` prints the usage block and exits 0 without listing.
 
 **Safety:** read-only.
 
