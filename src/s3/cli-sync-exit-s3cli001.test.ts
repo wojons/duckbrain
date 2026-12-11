@@ -44,6 +44,8 @@ vi.mock("./sync", () => ({
   listRemoteNamespaces: async () => [],
   syncAllNamespaces: async () => state.report.stats,
   syncAllNamespacesResult: async () => state.report,
+  // S3-READ-AMPLIFICATION-002: cli.ts imports the prune default from ./sync.
+  DEFAULT_PRUNE_MAX: 1000,
 }));
 
 let tmp: string;

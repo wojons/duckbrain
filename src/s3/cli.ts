@@ -33,7 +33,10 @@ import {
   syncNamespace,
   syncAllNamespacesResult,
   listRemoteNamespaces,
+  DEFAULT_PRUNE_MAX,
   type PullHistoryOptions,
+  type PruneOptions,
+  type PruneOutcome,
 } from "./sync";
 import { runS3Query } from "./query";
 import {
@@ -222,6 +225,24 @@ Usage:
                                       history-less tree. Without the flag a
                                       pull that would discard history says how
                                       many commits it is discarding.
+  duckbrain s3 sync <ns> push --prune-remote [--prune-max=N] [--yes]
+                                    [--requested-by=<who>]
+                                    — after the push, build a FRESH manifest of
+                                      the local namespace tree (this run's own
+                                      walk, never a cached manifest file) and
+                                      delete remote objects under the namespace
+                                      prefix that are ABSENT from it. The push's
+                                      own artifacts (checksum ledger, .s3state/
+                                      sync-state) are never candidates; history
+                                      bundles live under a separate prefix.
+                                      DEFAULT (no --yes) is a DRY-RUN: the full
+                                      deletion plan (key + bytes, count and
+                                      total) is printed and nothing is deleted.
+                                      A real prune requires BOTH --yes and
+                                      --requested-by=<who>. Above --prune-max
+                                      planned deletions (default
+                                      ${DEFAULT_PRUNE_MAX}) it REFUSES and
+                                      deletes nothing.
   duckbrain s3 query "SELECT ..." [--allow-many-objects] [--max-objects=N]
                                     — SQL over s3:// via DuckDB httpfs. A
                                       wildcard path is planned from one LIST
@@ -819,16 +840,55 @@ export async function s3Status(
   }
 }
 
+/**
+ * S3-READ-AMPLIFICATION-002: render the prune outcome below the push summary.
+ * Dry-run prints the FULL deletion plan (key + bytes per object, count and
+ * total bytes) — the operator explicitly asked to see it before paying.
+ * A refusal is stderr + nonzero exit; a real deletion reports the count.
+ */
+function printPruneReport(ns: string, prune: PruneOutcome): void {
+  if (prune.dryRun) {
+    console.log(
+      `DRY-RUN — s3 sync ${ns} push --prune-remote would delete ${prune.plan.objects.length} remote object(s) (${prune.plan.totalBytes} bytes) absent from the fresh local manifest:`,
+    );
+    for (const o of prune.plan.objects) {
+      console.log(`  ${o.key} (${o.size}B)`);
+    }
+    console.log(
+      `Nothing was deleted. Re-run with --yes --requested-by=<who> (and optionally --prune-max=N, default ${DEFAULT_PRUNE_MAX}) to prune.`,
+    );
+    return;
+  }
+  if (prune.refused) {
+    console.error(`[S3] prune ${ns}: REFUSED — ${prune.reason}`);
+    console.error(
+      `Deletion plan size: ${prune.plan.objects.length} object(s), ${prune.plan.totalBytes} bytes. Nothing was deleted.`,
+    );
+    return;
+  }
+  console.log(
+    `[S3] prune ${ns}: deleted=${prune.deleted} failed=${prune.failed} (${prune.plan.totalBytes} bytes reclaimed; plan guarded by a fresh local manifest of ${prune.plan.freshLocalObjects} file(s))`,
+  );
+}
+
 export async function s3Sync(
   configDir: string,
   nsArg: string | undefined,
   direction: "push" | "pull",
   historyOpts?: PullHistoryOptions,
+  pruneOpts?: PruneOptions,
 ): Promise<void> {
   const s3 = requireEnabled(configDir);
   const nsRoot = namespacesPath(configDir);
   if (nsArg && nsArg !== "all") {
-    const stats = await syncNamespace(s3, nsArg, nsRoot, direction, historyOpts);
+    const stats = await syncNamespace(
+      s3,
+      nsArg,
+      nsRoot,
+      direction,
+      historyOpts,
+      pruneOpts,
+    );
     if (stats) {
       const failed = stats.failed ?? 0;
       const detail =
@@ -840,6 +900,16 @@ export async function s3Sync(
       console.log(
         `[S3] ${direction} ${stats.ns}: uploaded=${stats.uploaded} downloaded=${stats.downloaded} skipped=${stats.skipped}${detail} in ${stats.durationMs}ms`,
       );
+      // S3-READ-AMPLIFICATION-002: the prune report follows the push summary.
+      // A refused prune (over --prune-max, or --yes without --requested-by)
+      // and any failed deletion make the command exit nonzero — a destructive
+      // pass that did not fully succeed must never look like success.
+      if (stats.prune) {
+        printPruneReport(stats.ns, stats.prune);
+        if (stats.prune.refused || (stats.prune.failed ?? 0) > 0) {
+          process.exit(1);
+        }
+      }
       // S3-PULL-INTEGRITY-001: an object that failed verification (or its
       // transfer) is not a warning — the restore is incomplete, so name every
       // failed key and exit nonzero.
@@ -1249,16 +1319,50 @@ export async function s3Command(
       // both bind — the same parseCliFlags idiom `s3 status` uses). Parsing
       // here, not args[1]/args[2], keeps the flag from being read as a
       // namespace or a direction.
-      const { flags, positional } = parseCliFlags(args.slice(1));
+      // S3-READ-AMPLIFICATION-002: `push` also takes the bounded remote-prune
+      // flags; `--prune-max` and `--requested-by` accept the space form too.
+      const { flags, positional } = parseCliFlags(
+        args.slice(1),
+        new Set(["prune-max", "requested-by"]),
+      );
       const historyOpts: PullHistoryOptions | undefined =
         flags["with-history"] === undefined
           ? undefined
           : { withHistory: flags["with-history"] !== "false" };
+      let pruneOpts: PruneOptions | undefined;
+      if (flags["prune-remote"] !== undefined) {
+        if (positional[1] !== "push") {
+          console.error(
+            "✗ --prune-remote applies to `s3 sync <ns> push` only (the prune is defined against the push's fresh manifest).",
+          );
+          process.exit(1);
+        }
+        const pruneMax =
+          flags["prune-max"] === undefined
+            ? undefined
+            : Number(flags["prune-max"]);
+        if (
+          pruneMax !== undefined &&
+          (!Number.isFinite(pruneMax) || pruneMax < 0)
+        ) {
+          console.error(
+            "✗ --prune-max must be a non-negative number (e.g. --prune-max=100).",
+          );
+          process.exit(1);
+        }
+        pruneOpts = {
+          pruneRemote: true,
+          yes: flags["yes"] !== undefined,
+          requestedBy: flags["requested-by"] ?? "",
+          ...(pruneMax === undefined ? {} : { pruneMax }),
+        };
+      }
       await s3Sync(
         configDir,
         positional[0],
         (positional[1] as "push" | "pull") ?? "push",
         historyOpts,
+        pruneOpts,
       );
       break;
     }

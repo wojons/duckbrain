@@ -449,6 +449,12 @@ export interface SyncStats {
    * bytes and says so.
    */
   checksumLedger: "pushed" | "present" | "absent";
+  /**
+   * S3-READ-AMPLIFICATION-002 (push only): the outcome of the bounded remote
+   * prune, present only when the caller passed prune options
+   * (`s3 sync <ns> push --prune-remote`).
+   */
+  prune?: PruneOutcome;
 }
 
 /**
@@ -1022,6 +1028,218 @@ function fileContentsIdentity(
   return { sha256: sha256Hex(body), ...(remoteEtag ? { etag: remoteEtag } : {}) };
 }
 
+/**
+ * S3-READ-AMPLIFICATION-002 — bounded remote prune on `s3 sync <ns> push`.
+ *
+ * After an authorized compaction (10,001 local .jsonl files → 1 parquet) the
+ * push stays additive-only and the stale remote fragments persist forever,
+ * keeping a wildcard read over the partition refused. The prune closes that
+ * gap on the push path itself:
+ *
+ *   - the plan is exactly {remote objects under the namespace prefix} \
+ *     {keys of a FRESH local walk built by this same run} — never a cached
+ *     or stale manifest file — so an object that exists locally can never be
+ *     a deletion candidate regardless of how its remote size/ETag differ;
+ *   - the push's own artifacts are excluded: the published checksum ledger
+ *     and every `.s3state/` sync-state file (the git-history bundles live
+ *     under gitHistoryPrefix, OUTSIDE the namespace prefix, so a
+ *     namespace-scoped listing can never see them);
+ *   - DEFAULT (no --yes) is a DRY-RUN: the full plan is reported, nothing
+ *     is deleted;
+ *   - a real deletion requires BOTH --yes and --requested-by=<who> (audit
+ *     trail, same convention as `s3 clear`);
+ *   - above --prune-max (default DEFAULT_PRUNE_MAX) planned deletions the
+ *     prune REFUSES and deletes nothing.
+ */
+export const DEFAULT_PRUNE_MAX = 1000;
+
+/** Prune flags threaded from the CLI into the push. */
+export interface PruneOptions {
+  /** Enable the post-push prune (--prune-remote). */
+  pruneRemote?: boolean;
+  /** Safety bound on the deletion plan (--prune-max=N). */
+  pruneMax?: number;
+  /** Consent to actually delete (--yes). Absent ⇒ dry-run. */
+  yes?: boolean;
+  /** Who ordered the deletion (--requested-by=<who>). Required with --yes. */
+  requestedBy?: string;
+}
+
+/** One object the prune would delete. */
+export interface PrunePlanEntry {
+  /** Full remote key. */
+  key: string;
+  /** Path relative to the namespace prefix. */
+  relPath: string;
+  /** Listed object size (bytes). */
+  size: number;
+}
+
+/** The deletion plan, plus the fresh-manifest facts it was built against. */
+export interface PrunePlan {
+  ns: string;
+  prefix: string;
+  objects: PrunePlanEntry[];
+  /** Sum of the planned objects' bytes. */
+  totalBytes: number;
+  /** Keys in the fresh local walk the plan was guarded against. */
+  freshLocalObjects: number;
+}
+
+/** Outcome of one prune pass (dry-run, refusal, or real deletion). */
+export interface PruneOutcome {
+  plan: PrunePlan;
+  /** True when nothing was deleted because --yes was absent (the default). */
+  dryRun: boolean;
+  /** True when the prune REFUSED (missing --requested-by, or over --prune-max). */
+  refused: boolean;
+  /** Why it refused (or why it stayed a dry-run); undefined when executed. */
+  reason?: string;
+  /** Objects actually deleted (0 for dry-run/refusal). */
+  deleted: number;
+  /** Full keys of the deleted objects, in deletion completion order. */
+  deletedKeys: string[];
+  /** Deletion calls that threw (each already logged loudly). */
+  failed: number;
+}
+
+/**
+ * Build the prune plan from a FRESH remote listing and a FRESH local walk.
+ * Pure function (unit-tested offline).
+ */
+export function buildPrunePlan(
+  cfg: S3Config,
+  ns: string,
+  remote: Map<string, RemoteObject>,
+  freshLocalRelPaths: Set<string>,
+): PrunePlan {
+  const prefix = `${cfg.prefix}/${ns}/`;
+  const objects: PrunePlanEntry[] = [];
+  for (const [key, obj] of remote) {
+    if (!key.startsWith(prefix)) continue;
+    const relPath = key.slice(prefix.length);
+    // A bare `<prefix>/<ns>` directory-marker key is not restorable data.
+    if (relPath === "") continue;
+    // The push's own artifacts are never candidates: the published checksum
+    // ledger and every .s3state/ sync-state file. (History bundles live under
+    // gitHistoryPrefix — outside this prefix — so they cannot appear here.)
+    if (relPath === LEDGER_REL_PATH) continue;
+    if (relPath.startsWith(".s3state/")) continue;
+    // Manifest guard (FAILIF): a key whose file exists in the fresh local
+    // tree is NEVER a deletion candidate — the guard is the walk of THIS
+    // run, so size/ETag drift on the remote cannot manufacture a deletion.
+    if (freshLocalRelPaths.has(relPath)) continue;
+    objects.push({ key, relPath, size: obj.size });
+  }
+  objects.sort((a, b) => a.key.localeCompare(b.key));
+  return {
+    ns,
+    prefix,
+    objects,
+    totalBytes: objects.reduce((acc, o) => acc + o.size, 0),
+    freshLocalObjects: freshLocalRelPaths.size,
+  };
+}
+
+/**
+ * Run the post-push prune. The listing and the local walk are both taken
+ * HERE — after the push's uploads — so the plan can never be built against
+ * a stale snapshot. Deletes at most a plan within --prune-max, and only
+ * with --yes plus a non-empty --requested-by.
+ */
+async function pruneRemoteAfterPush(
+  cfg: S3Config,
+  ns: string,
+  client: S3Client,
+  nsDir: string,
+  pruneOpts: PruneOptions,
+  signal?: AbortSignal,
+  hooks?: SyncHooks,
+): Promise<PruneOutcome> {
+  const { listRemoteObjects, deleteObject } = await loadClient();
+  const prefix = `${cfg.prefix}/${ns}/`;
+  // Fresh local tree from THIS run (never a cached manifest file) and a
+  // fresh remote listing of what the prefix holds after the push.
+  const freshLocal = walkLocal(nsDir);
+  const guard = new Set(freshLocal.keys());
+  const remote = await listRemoteObjects(client, cfg.bucket, prefix, signal);
+  const plan = buildPrunePlan(cfg, ns, remote, guard);
+
+  const yes = pruneOpts.yes === true;
+  const requestedBy = (pruneOpts.requestedBy ?? "").trim();
+  const pruneMax =
+    pruneOpts.pruneMax !== undefined && Number.isFinite(pruneOpts.pruneMax)
+      ? Math.floor(pruneOpts.pruneMax)
+      : DEFAULT_PRUNE_MAX;
+
+  if (!yes) {
+    return {
+      plan,
+      dryRun: true,
+      refused: false,
+      reason: `dry-run: ${plan.objects.length} remote object(s) absent from the fresh local manifest would be deleted — re-run with --yes --requested-by=<who> to prune`,
+      deleted: 0,
+      deletedKeys: [],
+      failed: 0,
+    };
+  }
+  if (!requestedBy) {
+    return {
+      plan,
+      dryRun: false,
+      refused: true,
+      reason:
+        "--requested-by=<who> is required with --yes for any real prune deletion (audit trail); nothing was deleted",
+      deleted: 0,
+      deletedKeys: [],
+      failed: 0,
+    };
+  }
+  if (plan.objects.length > pruneMax) {
+    return {
+      plan,
+      dryRun: false,
+      refused: true,
+      reason: `deletion plan holds ${plan.objects.length} object(s), above --prune-max=${pruneMax} (default ${DEFAULT_PRUNE_MAX}); nothing was deleted`,
+      deleted: 0,
+      deletedKeys: [],
+      failed: 0,
+    };
+  }
+
+  const deletedKeys: string[] = [];
+  let failed = 0;
+  // S3-DEADLINE-001: the prune's deletions are real work — report the plan so
+  // the per-namespace watchdog derives its budget from the actual remaining
+  // work instead of the earlier upload count, and keep the stall window
+  // re-armed per completed delete.
+  hooks?.plan?.(plan.objects.length);
+  await runPool(
+    plan.objects,
+    syncConcurrency(),
+    async (entry) => {
+      try {
+        await deleteObject(client, cfg.bucket, entry.key, signal);
+        deletedKeys.push(entry.key);
+      } catch (err) {
+        failed += 1;
+        console.error(
+          `[S3] prune ${ns}: delete FAILED for ${entry.key}: ${(err as Error).message}`,
+        );
+      }
+    },
+    (done) => hooks?.progress?.(done, plan.objects.length),
+  );
+  return {
+    plan,
+    dryRun: false,
+    refused: false,
+    deleted: deletedKeys.length,
+    deletedKeys,
+    failed,
+  };
+}
+
 /** Push a single namespace's deltas to S3. */
 export async function pushNamespace(
   cfg: S3Config,
@@ -1030,6 +1248,7 @@ export async function pushNamespace(
   signal?: AbortSignal,
   hooks?: SyncHooks,
   historyOpts?: PullHistoryOptions,
+  pruneOpts?: PruneOptions,
 ): Promise<SyncStats> {
   const start = Date.now();
   const { buildClient, listRemoteObjects, putObject } = await loadClient();
@@ -1210,6 +1429,38 @@ export async function pushNamespace(
     ledgerComplete: checksumLedger === "pushed" ? ledgerComplete : (previousPush?.ledgerComplete ?? null),
   });
 
+  /**
+   * S3-READ-AMPLIFICATION-002: the bounded remote prune runs AFTER the push's
+   * own artifacts are published (ledger + push state), so the fresh listing
+   * sees the complete prefix and the .s3state exclusions hold. The plan is
+   * guarded by the fresh walk taken inside the prune itself, so even files
+   * whose upload FAILED this pass (present locally, absent in syncedFiles)
+   * can never be deletion candidates.
+   */
+  let prune: PruneOutcome | undefined;
+  if (pruneOpts?.pruneRemote === true) {
+    prune = await pruneRemoteAfterPush(
+      cfg,
+      ns,
+      client,
+      nsDir,
+      pruneOpts,
+      signal,
+      hooks,
+    );
+    if (prune.dryRun) {
+      console.log(
+        `[S3] prune ${ns}: DRY-RUN — ${prune.plan.objects.length} remote object(s) absent from the fresh local manifest (${prune.plan.totalBytes} bytes) would be deleted; nothing was deleted. Re-run with --yes --requested-by=<who>.`,
+      );
+    } else if (prune.refused) {
+      console.error(`[S3] prune ${ns}: REFUSED — ${prune.reason}`);
+    } else {
+      console.log(
+        `[S3] prune ${ns}: deleted=${prune.deleted} failed=${prune.failed} (${prune.plan.totalBytes} bytes reclaimed, plan guarded by a fresh local manifest of ${prune.plan.freshLocalObjects} file(s))`,
+      );
+    }
+  }
+
   return {
     ns,
     direction: "push",
@@ -1223,6 +1474,7 @@ export async function pushNamespace(
     failed: failures.length,
     failures,
     checksumLedger,
+    ...(prune !== undefined ? { prune } : {}),
   };
 }
 
@@ -1907,6 +2159,11 @@ export class NamespaceDeadline {
   plan(total: number): void {
     if (this.settled) return;
     this.total = total;
+    // S3-READ-AMPLIFICATION-002: plan() may be called again when more work is
+    // discovered after the transfers (the post-push prune's deletion plan).
+    // Re-arm cleanly — the previous budget timer must not survive to fire on
+    // a total that no longer describes the remaining work.
+    if (this.budgetTimer) clearTimeout(this.budgetTimer);
     const budget = syncDeadlineBudgetSeconds(total, this.stallSeconds);
     this.budgetTimer = this.arm(
       setTimeout(() => {
@@ -2012,6 +2269,7 @@ export async function syncNamespace(
   namespacesPath: string,
   direction: "push" | "pull" = "push",
   historyOpts?: PullHistoryOptions,
+  pruneOpts?: PruneOptions,
 ): Promise<SyncStats | null> {
   if (!cfg.enabled) {
     console.warn("[S3] sync skipped: s3.enabled is false");
@@ -2048,7 +2306,15 @@ export async function syncNamespace(
     };
     const innerPromise =
       direction === "push"
-        ? pushNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts)
+        ? pushNamespace(
+            cfg,
+            ns,
+            namespacesPath,
+            deadline.controller.signal,
+            hooks,
+            historyOpts,
+            pruneOpts,
+          )
         : pullNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts);
     // Losing the race means the transfer is being aborted; its own rejection
     // must not surface as an unhandled rejection.

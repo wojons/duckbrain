@@ -56,6 +56,8 @@ vi.mock("./sync", () => ({
     failed: 0,
     failures: [],
   }),
+  // S3-READ-AMPLIFICATION-002: cli.ts imports the prune default from ./sync.
+  DEFAULT_PRUNE_MAX: 1000,
 }));
 
 let tmp: string;
