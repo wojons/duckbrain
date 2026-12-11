@@ -1,32 +1,37 @@
 {
   "tick": "duckbrain-foreman-2026-12-11-09-01-15",
-  "block": "DB-009-R2 (block_drive rank-6 block, 80% done; rank-1 DUCKBRAIN-001 deferred owner-gated, DF-CLOSURE-EVID-001 hygiene handled as inline board-track)",
+  "block": "DB-009-R2 block (block_drive rank-6, 80% done)",
   "wave_budget": 12,
   "slots": 6,
   "wave_size": 2,
-  "size_reason": "min(independent ready rows, admitted slots); DUCKBRAIN-001 and DB-5 are deferred (ranker counted them ready falsely); QA-043+QA-036 share the src/cli/human.ts seam so they ship as ONE worker; DB-009-R2 is a disjoint src/storage seam",
-  "base_sha": "PENDING_AT_DISPATCH",
+  "base_sha": "e730e746",
+  "status": "final",
   "workers": [
     {
       "rows": ["DB-009-R2"],
       "worktree": "/home/kara/worktrees/duckbrain-DB-009-R2b",
       "branch": "wt/DB-009-R2b",
-      "model": "gpt-6.2-astra",
-      "provider": "openai-codex",
-      "brief": "/tmp/brief-DB-009-R2.md",
-      "seam": "src/storage corruption detector + src/storage/corruption-db009-rewrite.test.ts"
+      "configured_model": "gpt-6.2-astra@openai-codex",
+      "served_seat": "hf:zai-org/GLM-5.3-Flash (in-process delegate; gateway session plane down — deviation disclosed)",
+      "product_sha": "aa1736dd (rebased+FF; original worker sha fc37f895)",
+      "merged": true,
+      "row_state": "in_progress BOUNDED — judge blocked on reproduced INT-CI-103 quirk (05493e3f PASS-degraded coverage-ungraded; e54112db grok criterion band=pass but fix_verification needs_review cap)",
+      "gate": "focused 6/6, full 369/3146, tsc clean, counts clean, CI GREEN on aa1736dd"
     },
     {
       "rows": ["QA-DUCKBRAIN-043", "QA-DUCKBRAIN-036"],
       "worktree": "/home/kara/worktrees/duckbrain-QA-043-036",
       "branch": "wt/QA-043-036",
-      "model": "gpt-6.2-astra",
-      "provider": "openai-codex",
-      "brief": "/tmp/brief-QA-043-036.md",
-      "seam": "src/cli (human.ts list-keys + recall/search --limit space-form parsing)"
+      "configured_model": "gpt-6.2-astra@openai-codex",
+      "served_seat": "hf:zai-org/GLM-5.3-Flash (in-process delegate; deviation disclosed)",
+      "product_sha": "3d4bd6b1 (rebased+FF, counts amended from merged-tree full suite; original worker sha 1f69f6f1)",
+      "merged": true,
+      "row_state": "both in_progress BOUNDED — INT-CI-103 quirk reproduced 2x on QA-DUCKBRAIN-043 (572f4b93 false-premise diff; attempt2 self-certifies then fail-closes on own unclassified finding); no judge minted for 036 (same deterministic shape)",
+      "gate": "focused 24/24, full 369/3146, tsc clean, counts clean; CI on 3d4bd6b1 RED docs-examples line-shift — gate-repaired 5170c3a5 (37 classification keys remapped)"
     }
   ],
-  "board_track": ["DF-CLOSURE-EVID-001 backfill inline during wave (board-only, foreman-plane)"],
-  "mode": "parallel",
-  "created_utc": "2026-12-11T09:20:00Z"
+  "board_track": [
+    "DF-CLOSURE-EVID-001 CLOSED complete: provenance artifact merged (15ddafea), six rows backfilled (deb9e9a5), judge f5cbc1ca PASS tier1+tier2 pass_class=degraded; task complete refused by sequence guard (row commit deb9e9a5 vs live tip) — registry entry left in_progress as re-judge handle"
+  ],
+  "finished_utc": "2026-12-11T10:45:00Z"
 }
