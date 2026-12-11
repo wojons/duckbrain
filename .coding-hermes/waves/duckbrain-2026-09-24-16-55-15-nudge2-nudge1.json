@@ -1,0 +1,42 @@
+{
+  "tick": "duckbrain-2026-09-24-16-55-15-nudge2-nudge1",
+  "block": "DB-009-R2",
+  "resume_of": "duckbrain-foreman-2026-12-11-09-01-15",
+  "wave_budget": 12,
+  "slots": 6,
+  "wave_size": 1,
+  "path": "serial (resumed block had exactly 1 eligible row; DB-5 is deferred owner-gated to 2026-12-21)",
+  "base_sha": "50d0e2cc",
+  "reason": "Resume-first: the prior tick's block DB-009-R2 still had a ready row. Fresh tier-2 judge ba7e6c87 turned the evaluator-degraded 05493e3f into a REAL defect (write-path digest over full content vs hit-path head+tail window), so the row regained a bounded product deliverable and was reworked by one worker.",
+  "workers": [
+    {
+      "rows": ["DB-009-R2"],
+      "worktree": "/home/kara/worktrees/duckbrain-DB-009-R2c",
+      "branch": "wt/DB-009-R2c",
+      "configured_model": "morph-kimik31@morph",
+      "served_seat": "DEVIATION: morph-kimik31 served calls 1-6 then silently fell back to gpt-6.1-terra@openai-codex (calls 6->9+); documented 12-11 behaviour for this seat. Work product verified in-tree by the foreman, not taken on the worker's word.",
+      "product_sha": "80dc6fed",
+      "merged": true,
+      "row_state": "rework delivered; foreman-verified focused 8/8, deletions 0, one shared digest rule",
+      "gate": "worker: focused 8/8, full 369 files / 3147 passed + 1 skipped, tsc exit 0, counts --check clean; foreman re-ran focused 8/8"
+    }
+  ],
+  "prior_attempts": {
+    "05493e3f": "graded aa1736dd passed=true pass_class=degraded — coverage leg died on z.ai 429 (evaluator-side)",
+    "ba7e6c87": "deepseek lane, graded tip 50d0e2cc, FAIL — real asymmetry defect + verdict capped needs_review by 2 unhandled findings"
+  },
+  "board_track": [
+    "filed BUG-040: live daemon holds 943 fds / 920 temp DB files at 12.5h uptime (DOGFOOD-016 fixed exit cleanup only)"
+  ],
+  "canonical_ownership": {
+    "root": "/home/kara/duckbrain",
+    "branch": "main",
+    "head_at_gate": "57b6f2d6",
+    "fast_forwarded_to": "50d0e2cc",
+    "service_owner": "duckbrain-http.service pid 1542010",
+    "fd_probe": "SUMMARY complete=true write_under_root=0 tracked_writes=0 errors=0",
+    "markers": "no operation dirs; ORIG_HEAD present (historical pointer, stale-benign, untouched)",
+    "residue": "duckbrain.db untracked 0 bytes mtime 2026-12-09, no opener, not gitignored - preserved, excluded from every commit"
+  },
+  "finished_utc": null
+}
