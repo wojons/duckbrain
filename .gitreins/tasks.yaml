@@ -4829,6 +4829,7 @@ tasks:
     --prune-max=N below stale count REFUSES and deletes nothing; dry-run prints plan
     without deleting. FAILIF: prune deletes any manifest-present object, runs without
     --yes/--requested-by, or prunes against a stale/incomplete manifest. Gate: pnpm
-    test:run green; new tests under src/**/*.test.ts; test-counts.json synced.'
+    test:run green; new tests under src/**/*.test.ts; test-counts.json:3 synced to
+    the live suite (lines 3-4 carry suites=367 tests=3121).'
   status: in_progress
   created_at: '2026-12-11T03:05:48.417689+00:00'

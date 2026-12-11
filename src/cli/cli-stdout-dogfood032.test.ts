@@ -28,12 +28,12 @@ afterAll(() => {
   // leave nested-repository residue in the repo (breaks gitreins verdict persistence).
   // Bounded retry, mirroring the drainAsyncCommits + removeTempDirSafely teardown
   // convention in src/cli/http-auth.test.ts.
-  for (let attempt = 0; attempt < 12; attempt++) {
+  for (let attempt = 0; attempt < 60; attempt++) {
     try {
       fs.rmSync(scratch, { recursive: true, force: true });
       return;
     } catch {
-      sleepSync(250);
+      sleepSync(500);
     }
   }
   try {
