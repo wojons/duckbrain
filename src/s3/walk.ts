@@ -31,16 +31,18 @@ const EXCLUDED_EXTENSIONS = new Set([".db", ".parquet", ".tmp", ".bak"]);
 const EXCLUDED_FILES = new Set([".DS_Store"]);
 
 /** Recursively walk a namespace dir, returning syncable files (relPath → meta). */
-export function walkLocal(nsPath: string): Map<string, LocalFile> {
+export function walkLocal(nsPath: string, check?: () => void): Map<string, LocalFile> {
   const out = new Map<string, LocalFile>();
   const visit = (dir: string, prefix: string): void => {
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      if (check) throw err;
       return;
     }
     for (const e of entries) {
+      check?.();
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
       if (e.isDirectory()) {
         if (EXCLUDED_DIRS.has(e.name)) continue;
@@ -52,7 +54,8 @@ export function walkLocal(nsPath: string): Map<string, LocalFile> {
         try {
           const st = fs.statSync(path.join(dir, e.name));
           out.set(rel, { relPath: rel, size: st.size, mtimeMs: st.mtimeMs });
-        } catch {
+        } catch (err) {
+          if (check) throw err;
           // file vanished mid-walk — skip
         }
       }

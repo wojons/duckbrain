@@ -1,0 +1,77 @@
+rule_files: [duckbrain.rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: complete telemetry with stale and never clean targets, growing and flat controls
+    interval: 1m
+    input_series:
+      - series: 'duckbrain_s3_last_push_age_seconds{job="duckbrain",instance="stale"}'
+        values: '10801+60x80'
+      - series: 'duckbrain_s3_last_push_age_seconds{job="duckbrain",instance="never"}'
+        values: '+Inf+0x80'
+      - series: 'duckbrain_s3_last_push_age_seconds{job="duckbrain",instance="fresh"}'
+        values: '120+60x80'
+      - series: 'duckbrain_s3_unpushed_files{job="duckbrain",instance="growing"}'
+        values: '0+2x80'
+      - series: 'duckbrain_s3_unpushed_files{job="duckbrain",instance="flat"}'
+        values: '500+0x80'
+      - series: 'duckbrain_s3_last_push_run{job="duckbrain",instance="bad",outcome="incomplete"}'
+        values: '1+0x80'
+      - series: 'duckbrain_s3_last_push_run{job="duckbrain",instance="good",outcome="success"}'
+        values: '1+0x80'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DuckBrainS3CleanPushStale
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: DuckBrainS3CleanPushStale
+        exp_alerts:
+          - exp_labels: {severity: critical, lane: duckbrain, job: duckbrain, instance: stale}
+            exp_annotations: {summary: 'Oldest recorded clean DuckBrain S3 push is over 3h old or was never recorded'}
+          - exp_labels: {severity: critical, lane: duckbrain, job: duckbrain, instance: never}
+            exp_annotations: {summary: 'Oldest recorded clean DuckBrain S3 push is over 3h old or was never recorded'}
+      - eval_time: 80m
+        alertname: DuckBrainS3UncoveredFilesGrowing
+        exp_alerts:
+          - exp_labels: {severity: warning, lane: duckbrain, job: duckbrain, instance: growing}
+            exp_annotations: {summary: "DuckBrain's local estimate of uncovered files is rising by more than 50 per hour"}
+      - eval_time: 80m
+        alertname: DuckBrainS3PushUnsuccessful
+        exp_alerts:
+          - exp_labels: {severity: warning, lane: duckbrain, job: duckbrain, instance: bad, outcome: incomplete}
+            exp_annotations: {summary: 'Latest DuckBrain S3 push is incomplete; inspect the run and namespace ledgers'}
+
+  - name: healthy control cannot mask an absent series on a second target
+    interval: 1m
+    input_series:
+      - series: 'up{job="duckbrain",instance="ok"}'
+        values: '1+0x12'
+      - series: 'up{job="duckbrain",instance="missing"}'
+        values: '1+0x12'
+      - series: 'duckbrain_s3_freshness_scan{job="duckbrain",instance="ok",state="ok"}'
+        values: '1+0x12'
+      - series: 'duckbrain_s3_last_push_age_seconds{job="duckbrain",instance="ok"}'
+        values: '60+0x12'
+      - series: 'duckbrain_s3_unpushed_files{job="duckbrain",instance="ok"}'
+        values: '0+0x12'
+      - series: 'duckbrain_s3_never_clean_pushed_namespaces{job="duckbrain",instance="ok"}'
+        values: '0+0x12'
+      - series: 'duckbrain_s3_last_push_run{job="duckbrain",instance="ok",outcome="unknown"}'
+        values: '0+0x12'
+      - series: 'duckbrain_s3_freshness_scan{job="duckbrain",instance="missing",state="ok"}'
+        values: '0+0x12'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DuckBrainS3TelemetryUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning, lane: duckbrain, job: duckbrain, instance: missing}
+            exp_annotations: {summary: 'DuckBrain S3 freshness or run telemetry is missing or the scan is unknown/failed'}
+
+  - name: completely absent scrape job
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: DuckBrainS3TelemetryUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning, lane: duckbrain, job: duckbrain}
+            exp_annotations: {summary: 'DuckBrain S3 freshness or run telemetry is missing or the scan is unknown/failed'}

@@ -16,9 +16,12 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import type { Request, Response } from "express";
+import express from "express";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { createHttpMetrics, type HealthSnapshot } from "./metrics";
-import { savePushState } from "../s3/freshness";
+import { savePushRun, savePushState } from "../s3/freshness";
+import { makeManifest, saveManifest } from "../s3/manifest";
 
 const healthySnapshot = (): HealthSnapshot => ({
   status: "healthy",
@@ -26,21 +29,6 @@ const healthySnapshot = (): HealthSnapshot => ({
   durationsMs: { embedding: 1, keys: 1, total: 2 },
 });
 
-/** Minimal res that captures the rendered exposition. */
-function fakeRes(): { res: Response; captured: { body: string } } {
-  const captured = { body: "" };
-  const res = {
-    setHeader: (): void => undefined,
-    statusCode: 200,
-    send: (body: string): void => {
-      captured.body = body;
-    },
-    end: (body?: string): void => {
-      if (body) captured.body = body;
-    },
-  } as unknown as Response;
-  return { res, captured };
-}
 
 let tmp: string;
 let nsRoot: string;
@@ -62,9 +50,17 @@ async function scrape(namespacesPath: string): Promise<string> {
     nodeVersion: "v22.0.0",
     namespacesPath,
   });
-  const { res, captured } = fakeRes();
-  await metrics.handler({} as Request, res);
-  return captured.body;
+  const app = express();
+  app.get("/metrics", metrics.handler);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/metrics`);
+    expect(response.status).toBe(200);
+    return await response.text();
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((err) => err ? reject(err) : resolve()));
+  }
 }
 
 /** Value of one unlabelled sample, or NaN when absent. */
@@ -114,6 +110,8 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     const dir = path.join(nsRoot, "scheduler");
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "a.jsonl"), "{}\n");
+    // A pull can write this timestamp. It must not certify a clean push.
+    saveManifest(makeManifest("scheduler", {}), nsRoot);
 
     const text = await scrape(nsRoot);
 
@@ -122,6 +120,8 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
       .find((l) => l.startsWith("duckbrain_s3_last_push_age_seconds "));
     expect(line).toBeDefined();
     expect(line!).toContain("+Inf");
+    expect(sample(text, "duckbrain_s3_never_clean_pushed_namespaces")).toBe(1);
+    expect(text).toContain('duckbrain_s3_freshness_scan{state="ok"} 1');
     expect(sample(text, "duckbrain_s3_unpushed_files")).toBe(1);
   });
 
@@ -131,5 +131,29 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     // SAMPLE — no value, not a 0 that would read as "nothing unpushed".
     expect(sample(text, "duckbrain_s3_last_push_age_seconds")).toBeNaN();
     expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
+    expect(text).toContain('duckbrain_s3_freshness_scan{state="unknown"} 1');
+  });
+
+  it("reports a failed scan rather than publishing a partial or zero count on corrupt state", async () => {
+    fs.mkdirSync(path.join(nsRoot, "broken"));
+    fs.mkdirSync(path.join(nsRoot, ".s3state"));
+    fs.writeFileSync(path.join(nsRoot, ".s3state", "broken.push.json"), "{");
+    const text = await scrape(nsRoot);
+    expect(text).toContain('duckbrain_s3_freshness_scan{state="failed"} 1');
+    expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
+  });
+
+  it.each(["success", "incomplete", "failed", "running"] as const)("scrapes the durable %s run with bounded labels", async (outcome) => {
+    const now = new Date().toISOString();
+    savePushRun(nsRoot, {
+      version: 1, command: "sync all push", runId: "must-not-leak", outcome,
+      startedAt: now, finishedAt: outcome === "running" ? null : now,
+      ok: outcome === "running" ? null : outcome === "success",
+      attempted: 1, succeeded: Number(outcome === "success"), failed: Number(outcome === "failed"),
+      incomplete: Number(outcome === "incomplete"), uploaded: 0, error: null,
+    });
+    const text = await scrape(nsRoot);
+    expect(text).toContain(`duckbrain_s3_last_push_run{outcome="${outcome}"} 1`);
+    expect(text).not.toContain("must-not-leak");
   });
 });

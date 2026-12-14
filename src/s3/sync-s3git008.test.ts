@@ -450,12 +450,12 @@ describe("pullNamespace same-length repair (S3-GIT-008)", () => {
 });
 
 describe("manifest identity is never fabricated (S3-GIT-008)", () => {
-  it("a pre-008 (metadata-only) entry skipped via authoritative md5 ETag is carried forward WITHOUT invented identity", async () => {
+  it("a pre-008 entry skipped via a matching md5 ETag gains an observed identity without a PUT", async () => {
     write("legacy.jsonl", A10);
     const local = walkLocal(nsDir);
     // Pre-008 manifest: size+mtime recorded, no identity fields. The wire
     // shows a single-part md5 ETag matching the local bytes — the skip is
-    // PROVEN, so the entry is carried forward exactly as it was.
+    // byte-checked, so the current SHA256 can be published without a PUT.
     saveManifest(
       makeManifest("testns", {
         "legacy.jsonl": {
@@ -477,8 +477,8 @@ describe("manifest identity is never fabricated (S3-GIT-008)", () => {
     expect(stats.skipped).toBe(1);
     const manifest = loadManifest(nsRoot, "testns")!;
     expect(manifest.files["legacy.jsonl"]).toBeDefined();
-    expect(manifest.files["legacy.jsonl"].sha256).toBeUndefined(); // not fabricated
-    expect(manifest.files["legacy.jsonl"].etag).toBeUndefined();
+    expect(manifest.files["legacy.jsonl"].sha256).toBe(createHash("sha256").update(A10).digest("hex"));
+    expect(manifest.files["legacy.jsonl"].etag).toBe(`"${md5(A10)}"`);
   });
 
   it("a pre-008 entry with no usable ETag is honestly re-uploaded ONCE and records the TRUE hash of the pushed bytes", async () => {

@@ -173,6 +173,9 @@ describe("OBSDB-001: /metrics exposition shape", () => {
       // and the count of local files that push does not cover).
       "duckbrain_s3_last_push_age_seconds gauge",
       "duckbrain_s3_unpushed_files gauge",
+      "duckbrain_s3_never_clean_pushed_namespaces gauge",
+      "duckbrain_s3_freshness_scan gauge",
+      "duckbrain_s3_last_push_run gauge",
       "duckbrain_read_ledger_rotation_total counter",
       "duckbrain_recall_packs_total counter",
       "duckbrain_recall_packs_nonempty_total counter",
@@ -412,6 +415,8 @@ describe("OBSDB-001: label discipline", () => {
       "route",
       "method",
       "status_class",
+      "state",
+      "outcome",
       "probe",
       "provider",
       "version",
@@ -426,6 +431,8 @@ describe("OBSDB-001: label discipline", () => {
         if (key === "route") expect(value).toMatch(/^(GET|HEAD) \//);
         if (key === "method") expect(value).toMatch(/^(GET|HEAD)$/);
         if (key === "status_class") expect(value).toMatch(/^[1-5]xx$/);
+        if (key === "state") expect(["ok", "unknown", "failed"]).toContain(value);
+        if (key === "outcome") expect(["success", "incomplete", "failed", "running", "unknown"]).toContain(value);
         if (key === "probe") expect(["embedding", "keys", "total"]).toContain(value);
         if (key === "provider")
           expect(["lmstudio", "openai", "ollama", "unknown"]).toContain(value);

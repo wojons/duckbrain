@@ -85,3 +85,40 @@ groups:
             unknown keys) does not page. Split by route:
             sum by (route, status_class) (rate(duckbrain_reads_total{status_class=~"4xx|5xx"}[5m]))
           runbook: docs/runbook.md#error-ratio
+
+      - alert: DuckBrainS3CleanPushStale
+        expr: duckbrain_s3_last_push_age_seconds{job="duckbrain"} > 10800
+        for: 10m
+        labels: {severity: critical, lane: duckbrain}
+        annotations:
+          summary: "Oldest recorded clean DuckBrain S3 push is over 3h old or was never recorded"
+
+      - alert: DuckBrainS3UncoveredFilesGrowing
+        expr: delta(duckbrain_s3_unpushed_files{job="duckbrain"}[1h]) > 50
+        for: 15m
+        labels: {severity: warning, lane: duckbrain}
+        annotations:
+          summary: "DuckBrain's local estimate of uncovered files is rising by more than 50 per hour"
+
+      - alert: DuckBrainS3TelemetryUnavailable
+        expr: |
+          absent(up{job="duckbrain"})
+          or
+          (up{job="duckbrain"} == 1 unless on(job, instance) (
+            (duckbrain_s3_freshness_scan{job="duckbrain",state="ok"} == 1)
+            and on(job, instance) duckbrain_s3_last_push_age_seconds{job="duckbrain"}
+            and on(job, instance) duckbrain_s3_never_clean_pushed_namespaces{job="duckbrain"}
+            and on(job, instance) duckbrain_s3_unpushed_files{job="duckbrain"}
+            and on(job, instance) duckbrain_s3_last_push_run{job="duckbrain",outcome="unknown"}
+          ))
+        for: 10m
+        labels: {severity: warning, lane: duckbrain}
+        annotations:
+          summary: "DuckBrain S3 freshness or run telemetry is missing or the scan is unknown/failed"
+
+      - alert: DuckBrainS3PushUnsuccessful
+        expr: duckbrain_s3_last_push_run{job="duckbrain",outcome=~"incomplete|failed|unknown"} == 1
+        for: 5m
+        labels: {severity: warning, lane: duckbrain}
+        annotations:
+          summary: "Latest DuckBrain S3 push is {{ $labels.outcome }}; inspect the run and namespace ledgers"

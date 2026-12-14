@@ -47,7 +47,8 @@ import {
   type PushRunRecord,
 } from "./freshness.js";
 import { isPidAlive } from "../utils/pidfile";
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import type { PushOutcome } from "./freshness.js";
 
 /**
  * S3-GIT-008 — content identity.
@@ -441,6 +442,8 @@ export interface SyncStats {
   /** Objects that were NOT restored: transfer error or rejected bytes. */
   failed: number;
   failures: SyncFailure[];
+  pushOutcome?: PushOutcome;
+  unbacked?: number;
   /**
    * S3-PULL-INTEGRITY-001: state of the namespace's published checksum ledger.
    * `pushed` (push) / `present` (pull) mean the identity record was available;
@@ -597,10 +600,10 @@ export interface SyncLock {
 const LOCK_STALE_MS = 10 * 60 * 1000;
 
 /** Acquire a cross-process sync lock (one sync at a time). */
-export function acquireLock(namespacesPath: string): SyncLock | null {
+export function acquireLock(namespacesPath: string, name = ".lock"): SyncLock | null {
   const dir = path.join(namespacesPath, ".s3state");
   fs.mkdirSync(dir, { recursive: true });
-  const lockPath = path.join(dir, ".lock");
+  const lockPath = path.join(dir, name);
   try {
     const fd = fs.openSync(lockPath, "wx");
     fs.writeSync(fd, JSON.stringify({ pid: process.pid, ts: Date.now() }));
@@ -617,11 +620,11 @@ export function acquireLock(namespacesPath: string): SyncLock | null {
       // keeps the 10-min stale window below.
       if (Number.isInteger(data.pid) && data.pid > 0 && !isPidAlive(data.pid)) {
         fs.unlinkSync(lockPath);
-        return acquireLock(namespacesPath);
+        return acquireLock(namespacesPath, name);
       }
-      if (Date.now() - data.ts > LOCK_STALE_MS) {
+      if (name === ".lock" && Date.now() - data.ts > LOCK_STALE_MS) {
         fs.unlinkSync(lockPath);
-        return acquireLock(namespacesPath);
+        return acquireLock(namespacesPath, name);
       }
       return null;
     } catch {
@@ -1249,6 +1252,7 @@ export async function pushNamespace(
   hooks?: SyncHooks,
   historyOpts?: PullHistoryOptions,
   pruneOpts?: PruneOptions,
+  runId?: string,
 ): Promise<SyncStats> {
   const start = Date.now();
   const { buildClient, listRemoteObjects, putObject } = await loadClient();
@@ -1259,7 +1263,7 @@ export async function pushNamespace(
   const prefix = `${cfg.prefix}/${ns}/`;
 
   const [local, remote, manifest] = await Promise.all([
-    Promise.resolve(walkLocal(nsDir)),
+    Promise.resolve(walkLocal(nsDir, () => signal?.throwIfAborted())),
     listRemoteObjects(client, cfg.bucket, prefix, signal),
     Promise.resolve(loadManifest(namespacesPath, ns)),
   ]);
@@ -1280,6 +1284,7 @@ export async function pushNamespace(
    * what lets the freshness record say "this pass was not a complete push".
    */
   let failedUploads = 0;
+  const failures: SyncFailure[] = [];
   /**
    * S3-GIT-008: the manifest records ONLY files whose bytes are provably on
    * the remote — either uploaded successfully in this pass, or skipped as
@@ -1317,6 +1322,7 @@ export async function pushNamespace(
         }
       }
       const key = remoteKeyFor(cfg, ns, file.relPath);
+      if (body.length !== file.size) return; // changed after the walk; retain as unbacked
       try {
         const ext = path.extname(file.relPath).toLowerCase();
         // The PUT's own response ETag is the version token for EXACTLY the
@@ -1344,6 +1350,7 @@ export async function pushNamespace(
         // Failed PUT: loud warn, and NOT added to syncedFiles — the next pass
         // retries this object (S3-GIT-008).
         failedUploads += 1;
+        failures.push({ ns, key, relPath: file.relPath, kind: "transfer", detail: (err as Error).message });
         console.warn(
           `[S3] push ${ns}/${file.relPath} failed: ${(err as Error).message}`,
         );
@@ -1352,18 +1359,18 @@ export async function pushNamespace(
     (done) => hooks?.progress?.(done, toUpload.length),
   );
 
-  // Carry forward previously-synced files that were skipped this pass as
-  // unchanged (their bytes are already confirmed on the remote), preserving
-  // their recorded identity.
+  // Checksum-equal skips can bootstrap identity even without a manifest.
+  // Metadata-only skips and opaque ETags without a prior hash cannot.
   for (const relPath of deltas.skippedRelPaths) {
     const prev = manifest?.files?.[relPath];
     const f = local.get(relPath);
-    if (prev && f) {
+    const body = contents.get(relPath);
+    const obj = remote.get(remoteKeyFor(cfg, ns, relPath));
+    if (f && body?.length === f.size && obj && (etagChecksum(obj.etag) || prev?.sha256)) {
       syncedFiles[relPath] = {
         size: f.size,
         mtimeMs: f.mtimeMs,
-        ...(prev.sha256 !== undefined ? { sha256: prev.sha256 } : {}),
-        ...(prev.etag !== undefined ? { etag: prev.etag } : {}),
+        ...fileContentsIdentity(body, obj.etag),
       };
     }
   }
@@ -1374,7 +1381,6 @@ export async function pushNamespace(
   // restore onto an empty machine has something to verify against. A push that
   // cannot publish it is a FAILED push: the objects would be restorable but
   // unverifiable, and the next pull would say so at the worst possible time.
-  const failures: SyncFailure[] = [];
   let checksumLedger: "pushed" | "absent" = "absent";
   const key = ledgerKey(cfg, ns);
   // Every planned path needs a confirmed identity, including skipped files and
@@ -1413,7 +1419,9 @@ export async function pushNamespace(
    * checksum ledger published); a dirty pass records the attempt and keeps the
    * previous clean time, which is exactly what "how stale is the mirror" means.
    */
-  const clean = ledgerComplete && failures.length === 0;
+  signal?.throwIfAborted();
+  const pushOutcome: PushOutcome = failures.length > 0 ? "failed" : ledgerComplete ? "success" : "incomplete";
+  const clean = pushOutcome === "success";
   const attemptedAt = new Date().toISOString();
   const previousPush = loadPushState(namespacesPath, ns);
   savePushState(namespacesPath, {
@@ -1422,10 +1430,12 @@ export async function pushNamespace(
     lastPushAt: clean ? attemptedAt : (previousPush?.lastPushAt ?? null),
     lastPushAttemptAt: attemptedAt,
     lastPushOk: clean,
+    outcome: pushOutcome,
+    runId,
     uploaded,
     skipped: deltas.skipped,
     failedUploads,
-    failures: failures.length,
+    failures: failures.length - failedUploads,
     ledgerComplete: checksumLedger === "pushed" ? ledgerComplete : (previousPush?.ledgerComplete ?? null),
   });
 
@@ -1474,6 +1484,8 @@ export async function pushNamespace(
     failed: failures.length,
     failures,
     checksumLedger,
+    pushOutcome,
+    unbacked: unbackedPaths.length,
     ...(prune !== undefined ? { prune } : {}),
   };
 }
@@ -2270,6 +2282,7 @@ export async function syncNamespace(
   direction: "push" | "pull" = "push",
   historyOpts?: PullHistoryOptions,
   pruneOpts?: PruneOptions,
+  runId?: string,
 ): Promise<SyncStats | null> {
   if (!cfg.enabled) {
     console.warn("[S3] sync skipped: s3.enabled is false");
@@ -2314,6 +2327,7 @@ export async function syncNamespace(
             hooks,
             historyOpts,
             pruneOpts,
+            runId,
           )
         : pullNamespace(cfg, ns, namespacesPath, deadline.controller.signal, hooks, historyOpts);
     // Losing the race means the transfer is being aborted; its own rejection
@@ -2334,10 +2348,8 @@ export async function syncNamespace(
  * and exited 0 after a partial push/pull. The aggregate makes the failure count
  * a first-class result: callers can report it and exit nonzero.
  *
- * `attempted` counts every namespace the pass tried; `succeeded` counts the
- * ones that returned without throwing (a namespace whose sync is inert because
- * s3 is disabled yields no stats but is NOT a failure); `failed` counts the
- * throws, each captured in `failures` with its namespace name and message.
+ * `attempted` partitions into successful, incomplete and failed namespaces.
+ * A returned stats object is not proof of a successful push.
  */
 export interface SyncAllResult {
   /** Per-namespace stats for the namespaces that completed (unchanged shape). */
@@ -2345,6 +2357,9 @@ export interface SyncAllResult {
   attempted: number;
   succeeded: number;
   failed: number;
+  incomplete: number;
+  incompleteNamespaces: { namespace: string; unbacked: number }[];
+  runId?: string;
   failures: { namespace: string; error: string }[];
 }
 
@@ -2363,8 +2378,30 @@ export async function syncAllNamespacesResult(
   direction: "push" | "pull" = "push",
   historyOpts?: PullHistoryOptions,
 ): Promise<SyncAllResult> {
+  if (direction === "pull") return runSyncAll(cfg, namespacesPath, direction, historyOpts);
+  if (!cfg.enabled) throw new Error("[S3] sync skipped: s3.enabled is false");
+  // Separate from the transfer lock: one writer to last-push-run.json, even
+  // between namespace transfers. Do not create a missing source tree.
+  fs.statSync(namespacesPath);
+  const lock = acquireLock(namespacesPath, "all-push.lock");
+  if (!lock) throw new Error("[S3] another sync all push is already running");
+  try {
+    return await runSyncAll(cfg, namespacesPath, direction, historyOpts, randomUUID());
+  } finally {
+    releaseLock(lock);
+  }
+}
+
+async function runSyncAll(
+  cfg: S3Config,
+  namespacesPath: string,
+  direction: "push" | "pull",
+  historyOpts?: PullHistoryOptions,
+  runId?: string,
+): Promise<SyncAllResult> {
   const stats: SyncStats[] = [];
   const failures: { namespace: string; error: string }[] = [];
+  const incompleteNamespaces: SyncAllResult["incompleteNamespaces"] = [];
   /**
    * S3-SYNC-STOPPED-001: `sync all push` is the scheduled job, and a schedule
    * that dies leaves no trace unless the pass itself is a record. The start
@@ -2373,24 +2410,21 @@ export async function syncAllNamespacesResult(
    * the last good run and implying health.
    */
   const runStartedAt = new Date().toISOString();
-  const writeRun = (record: PushRunRecord): void => {
-    try {
-      savePushRun(namespacesPath, record);
-    } catch {
-      // A read-only or full state dir must not fail the sync itself; the
-      // freshness surface then reports "no run record" rather than a lie.
-    }
-  };
+  const writeRun = (record: PushRunRecord): void => savePushRun(namespacesPath, record);
   if (direction === "push") {
+    console.log(`[S3] sync all push run=${runId} started`);
     writeRun({
       version: 1,
       command: "sync all push",
       startedAt: runStartedAt,
       finishedAt: null,
+      runId,
+      outcome: "running",
       ok: null,
       attempted: null,
       succeeded: null,
       failed: null,
+      incomplete: null,
       uploaded: null,
       error: null,
     });
@@ -2405,7 +2439,15 @@ export async function syncAllNamespacesResult(
     // A missing namespaces ROOT is the fresh-machine restore case for pull
     // (syncNamespace bootstraps root + namespace via mkdir -p). Push has
     // nothing to push without a root — keep that failure loud (rethrow).
-    if (direction === "push") throw err;
+    if (direction === "push") {
+      writeRun({
+        version: 1, command: "sync all push", runId, startedAt: runStartedAt,
+        finishedAt: new Date().toISOString(), outcome: "failed", ok: false,
+        attempted: null, succeeded: null, incomplete: null, failed: null,
+        uploaded: 0, error: String(err),
+      });
+      throw err;
+    }
   }
 
   let nsList = localEntries;
@@ -2422,7 +2464,7 @@ export async function syncAllNamespacesResult(
 
   for (const ns of nsList) {
     try {
-      const nsStats = await syncNamespace(cfg, ns, namespacesPath, direction, historyOpts);
+      const nsStats = await syncNamespace(cfg, ns, namespacesPath, direction, historyOpts, undefined, runId);
       if (nsStats) stats.push(nsStats);
       // S3-PULL-INTEGRITY-001: per-OBJECT restore failures are namespace
       // failures. Before this they only reached a console.warn inside
@@ -2434,42 +2476,55 @@ export async function syncAllNamespacesResult(
       // first three looked identical to a hung one in the journal.
       if (nsStats && direction === "push") {
         console.log(
-          `[S3] push ${ns}: uploaded=${nsStats.uploaded} skipped=${nsStats.skipped} failed=${nsStats.failed} in ${nsStats.durationMs}ms`,
+          `[S3] push ${ns}: run=${runId} outcome=${nsStats.pushOutcome} uploaded=${nsStats.uploaded} skipped=${nsStats.skipped} failed=${nsStats.failed} unbacked=${nsStats.unbacked} in ${nsStats.durationMs}ms`,
         );
       }
       if (nsStats && nsStats.failed > 0) {
         const first = nsStats.failures[0];
         failures.push({
           namespace: ns,
-          error: `${nsStats.failed} object(s) not restored — first: ${first.key} (${first.kind}: ${first.detail})`,
+          error: `${nsStats.failed} object failure(s) on ${direction} — first: ${first.key} (${first.kind}: ${first.detail})`,
         });
+      } else if (nsStats?.pushOutcome === "incomplete") {
+        incompleteNamespaces.push({ namespace: ns, unbacked: nsStats.unbacked ?? 0 });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       failures.push({ namespace: ns, error: message });
-      console.warn(`[S3] sync ${ns} failed: ${message}`);
+      console.warn(`[S3] sync ${ns} failed: ${message}${runId ? ` (run=${runId})` : ""}`);
     }
   }
   const result = {
     stats,
     attempted: nsList.length,
-    succeeded: nsList.length - failures.length,
+    succeeded: nsList.length - failures.length - incompleteNamespaces.length,
     failed: failures.length,
+    incomplete: incompleteNamespaces.length,
+    incompleteNamespaces,
+    runId,
     failures,
   };
   if (direction === "push") {
+    const outcome = result.failed > 0 || result.attempted === 0 ? "failed"
+      : result.incomplete > 0 ? "incomplete" : "success";
     writeRun({
       version: 1,
       command: "sync all push",
       startedAt: runStartedAt,
       finishedAt: new Date().toISOString(),
-      ok: failures.length === 0,
+      runId,
+      outcome,
+      ok: outcome === "success",
       attempted: result.attempted,
       succeeded: result.succeeded,
       failed: result.failed,
+      incomplete: result.incomplete,
       uploaded: stats.reduce((acc, s) => acc + s.uploaded, 0),
-      error: failures.length > 0 ? `${failures[0].namespace}: ${failures[0].error}` : null,
+      error: failures.length > 0 ? `${failures[0].namespace}: ${failures[0].error}`
+        : result.incomplete > 0 ? `${result.incomplete} namespace(s) have unbacked paths`
+        : result.attempted === 0 ? "No namespaces to push" : null,
     });
+    console.log(`[S3] sync all push run=${runId} outcome=${outcome}`);
   }
   return result;
 }

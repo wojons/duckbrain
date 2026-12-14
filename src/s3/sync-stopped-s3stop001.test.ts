@@ -417,6 +417,6 @@ describe("S3-SYNC-STOPPED-001 — s3 status reports freshness, not just a timest
         },
         now,
       ),
-    ).toContain("ok at 2026-11-06T08:10:00Z");
+    ).toContain("ok (legacy; push completeness unknown) at 2026-11-06T08:10:00Z");
   });
 });

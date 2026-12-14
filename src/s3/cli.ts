@@ -695,9 +695,9 @@ export function describePushRun(
     ? formatAge((nowMs - startedMs) / 1000)
     : "unknown";
   if (run.finishedAt === null) {
-    return `RUNNING/DIED — started ${run.startedAt} (${startedAge} ago), never finished`;
+    return `RUNNING/DIED — started ${run.startedAt} (${startedAge} ago), never finished${run.runId ? ` run=${run.runId}` : ""}`;
   }
-  const state = run.ok ? "ok" : "FAILED";
+  const state = run.outcome ?? (run.ok ? "ok (legacy; push completeness unknown)" : "FAILED");
   const counts =
     run.attempted === null
       ? ""
@@ -706,7 +706,7 @@ export function describePushRun(
   const finishedAge = Number.isFinite(Date.parse(run.finishedAt))
     ? formatAge((nowMs - Date.parse(run.finishedAt)) / 1000)
     : "unknown";
-  return `${state} at ${run.finishedAt} (${finishedAge} ago)${counts}${error}`;
+  return `${state} at ${run.finishedAt} (${finishedAge} ago)${counts}${run.incomplete == null ? "" : ` incomplete=${run.incomplete}`}${run.runId ? ` run=${run.runId}` : ""}${error}`;
 }
 
 export async function s3Status(
@@ -922,6 +922,10 @@ export async function s3Sync(
         }
         process.exit(Math.min(failed, 125));
       }
+      if (stats.pushOutcome === "incomplete") {
+        console.error(`[S3] push ${stats.ns} incomplete: ${stats.unbacked} unbacked path(s)`);
+        process.exit(1);
+      }
     }
     return;
   }
@@ -1002,10 +1006,15 @@ export async function s3Sync(
 
   // Exit code carries the failure count (capped at 125 — shell-safe; 126+ is
   // reserved) so scripts can distinguish "some failed" from "all failed".
-  if (result.failed > 0) {
-    process.exit(Math.min(result.failed, 125));
+  const incomplete = result.incomplete ?? 0;
+  if (incomplete > 0) {
+    console.error(`Incomplete namespaces (${incomplete}):`);
+    for (const item of result.incompleteNamespaces) {
+      console.error(`  ${item.namespace}: ${item.unbacked} unbacked path(s)`);
+    }
   }
-  if (emptyRestore) process.exit(1);
+  if (result.failed + incomplete > 0) process.exit(Math.min(result.failed + incomplete, 125));
+  if (emptyRestore || (direction === "push" && result.attempted === 0)) process.exit(1);
 }
 
 export function formatS3Row(row: Record<string, unknown>): string {

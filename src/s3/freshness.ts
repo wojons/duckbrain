@@ -30,8 +30,12 @@
 
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import { walkLocal, type LocalFile } from "./walk.js";
-import { loadManifest, type S3SyncManifest } from "./manifest.js";
+import { loadManifest, readManifestState, type S3SyncManifest } from "./manifest.js";
+
+export const PUSH_OUTCOMES = ["success", "incomplete", "failed"] as const;
+export type PushOutcome = (typeof PUSH_OUTCOMES)[number];
 
 /** Per-namespace, per-host push record. */
 export interface PushState {
@@ -55,6 +59,8 @@ export interface PushState {
   failures: number;
   /** Last ledger published by this host; null or absent means unknown. */
   ledgerComplete?: boolean | null;
+  runId?: string;
+  outcome?: PushOutcome;
 }
 
 /** `.s3state/<ns>.push.json` */
@@ -65,21 +71,24 @@ export function pushStatePath(namespacesPath: string, ns: string): string {
 export function loadPushState(
   namespacesPath: string,
   ns: string,
+  strict = false,
 ): PushState | null {
   try {
     const raw = fs.readFileSync(pushStatePath(namespacesPath, ns), "utf-8");
     const parsed = JSON.parse(raw) as PushState;
-    if (parsed.version !== 1 || parsed.ns !== ns) return null;
+    if (parsed.version !== 1 || parsed.ns !== ns ||
+      (parsed.lastPushAt !== null && (typeof parsed.lastPushAt !== "string" || !Number.isFinite(Date.parse(parsed.lastPushAt))))) {
+      throw new Error("Invalid namespace push record");
+    }
     return parsed;
-  } catch {
+  } catch (err) {
+    if (strict && (err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     return null;
   }
 }
 
 export function savePushState(namespacesPath: string, state: PushState): void {
-  const file = pushStatePath(namespacesPath, state.ns);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n", "utf-8");
+  writeState(pushStatePath(namespacesPath, state.ns), state);
 }
 
 /** What one namespace's freshness measurement says. */
@@ -92,11 +101,7 @@ export interface NamespaceFreshness {
   lastPushOk: boolean | null;
   /** Seconds since lastPushAt; null when this host has no clean push on record. */
   pushAgeSeconds: number | null;
-  /**
-   * Local syncable files with mtime later than lastPushAt, or every file when
-   * no clean push is on record (their bytes were never proven to be in the
-   * mirror). This is the "would be lost in a restore" set.
-   */
+  /** Local estimate of uncovered files; not remote inventory or restore proof. */
   unpushed: number;
   /** First `sampleLimit` unpushed relPaths, sorted — names, not just a count. */
   unpushedSample: string[];
@@ -112,7 +117,7 @@ export interface FreshnessMeasureOptions {
    * fallback marker for a host that has no push record yet (the pre-existing
    * install, whose last push predates this record) and the authority for
    * "which paths are known to exist remotely": every entry the manifest keeps
-   * was either uploaded or verified against the remote listing.
+   * was observed by this host. Pull can also write it; it never supplies push age.
    */
   manifest?: S3SyncManifest | null;
 }
@@ -156,10 +161,12 @@ export function freshnessFromFiles(
   // report its whole tree as unpushed on the first status after the upgrade.
   const markerIso = lastPushAt ?? manifest?.lastSyncAt ?? null;
   const markerMs = markerIso ? Date.parse(markerIso) : NaN;
+  const lastPushMs = lastPushAt ? Date.parse(lastPushAt) : NaN;
   const hasMarker = Number.isFinite(markerMs);
   const covered = manifest ? new Set(Object.keys(manifest.files)) : null;
 
   let newest: number | null = null;
+  let unpushed = 0;
   const unpushedPaths: string[] = [];
   for (const [relPath, file] of files) {
     if (newest === null || file.mtimeMs > newest) newest = file.mtimeMs;
@@ -176,7 +183,10 @@ export function freshnessFromFiles(
     const newer = hasMarker && Math.floor(file.mtimeMs) > markerMs;
     const notCovered = covered !== null && !covered.has(relPath);
     const unprovable = !hasMarker && covered === null;
-    if (newer || notCovered || unprovable) unpushedPaths.push(relPath);
+    if (newer || notCovered || unprovable) {
+      unpushed++;
+      if (sampleLimit > 0) unpushedPaths.push(relPath);
+    }
   }
   unpushedPaths.sort();
 
@@ -187,10 +197,10 @@ export function freshnessFromFiles(
     lastPushAttemptAt: state?.lastPushAttemptAt ?? null,
     lastPushOk: state?.lastPushOk ?? null,
     pushAgeSeconds:
-      hasMarker && Number.isFinite(now)
-        ? Math.max(0, Math.round((now - markerMs) / 1000))
+      Number.isFinite(lastPushMs) && Number.isFinite(now)
+        ? Math.max(0, Math.round((now - lastPushMs) / 1000))
         : null,
-    unpushed: unpushedPaths.length,
+    unpushed,
     unpushedSample: unpushedPaths.slice(0, sampleLimit),
     newestLocalMtimeMs: newest,
   };
@@ -229,15 +239,11 @@ export function summarizeFreshness(
 
 /** Namespace dirs under the root (same population `sync all` walks). */
 export function listNamespaceDirs(namespacesPath: string): string[] {
-  try {
-    return fs
-      .readdirSync(namespacesPath, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith("."))
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    return [];
-  }
+  return fs
+    .readdirSync(namespacesPath, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort();
 }
 
 /** The `sync all push` pass record. */
@@ -255,6 +261,10 @@ export interface PushRunRecord {
   uploaded: number | null;
   /** First failure message when ok === false. */
   error: string | null;
+  /** Absent in legacy records, whose success was not completeness-aware. */
+  runId?: string;
+  outcome?: PushOutcome | "running";
+  incomplete?: number | null;
 }
 
 export function pushRunPath(namespacesPath: string): string {
@@ -276,9 +286,18 @@ export function savePushRun(
   namespacesPath: string,
   record: PushRunRecord,
 ): void {
-  const file = pushRunPath(namespacesPath);
+  writeState(pushRunPath(namespacesPath), record);
+}
+
+function writeState(file: string, record: PushState | PushRunRecord): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n", "utf-8");
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 /**
@@ -291,8 +310,10 @@ export function savePushRun(
  * number that means nothing.
  */
 export interface FreshnessSampler {
-  read(): Promise<FreshnessSummary | null>;
+  read(): Promise<FreshnessScan>;
 }
+
+export type FreshnessScan = { state: "ok"; summary: FreshnessSummary } | { state: "unknown" | "failed" };
 
 export interface FreshnessSamplerOptions {
   /** Root, or a resolver (the daemon re-reads config, so its root can move). */
@@ -303,7 +324,7 @@ export interface FreshnessSamplerOptions {
 }
 
 export const FRESHNESS_SCAN_TTL_MS = 300_000;
-export const FRESHNESS_SCAN_BUDGET_MS = 15_000;
+export const FRESHNESS_SCAN_BUDGET_MS = 5_000;
 
 export function createFreshnessSampler(
   options: FreshnessSamplerOptions,
@@ -311,38 +332,56 @@ export function createFreshnessSampler(
   const ttlMs = options.ttlMs ?? FRESHNESS_SCAN_TTL_MS;
   const budgetMs = options.budgetMs ?? FRESHNESS_SCAN_BUDGET_MS;
   const now = options.now ?? (() => Date.now());
-  let cached: { at: number; value: FreshnessSummary | null } | null = null;
-  let inflight: Promise<FreshnessSummary | null> | null = null;
+  let cached: { at: number; root: string; value: FreshnessScan } | null = null;
+  let inflight: { root: string; result: Promise<FreshnessScan> } | null = null;
 
   const root = (): string =>
     typeof options.namespacesPath === "function"
       ? options.namespacesPath()
       : options.namespacesPath;
 
-  const measure = (): FreshnessSummary | null => {
+  const measure = (namespacesPath: string): FreshnessScan => {
     const started = Date.now();
-    const namespacesPath = root();
+    const check = () => {
+      if (Date.now() - started >= budgetMs) throw new Error("S3 freshness scan budget exceeded");
+    };
     const rows: NamespaceFreshness[] = [];
-    for (const ns of listNamespaceDirs(namespacesPath)) {
-      if (Date.now() - started > budgetMs) return null;
-      rows.push(measureNamespaceFreshness(namespacesPath, ns, { now: now() }));
+    let names: string[];
+    try {
+      names = listNamespaceDirs(namespacesPath);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return { state: "unknown" };
+      throw err;
     }
-    return summarizeFreshness(rows);
+    for (const ns of names) {
+      check();
+      const files = walkLocal(path.join(namespacesPath, ns), check);
+      const manifest = readManifestState(namespacesPath, ns);
+      if (manifest.status === "corrupt") throw new Error(manifest.error);
+      rows.push(freshnessFromFiles(ns, files, loadPushState(namespacesPath, ns, true), {
+        now: now(), sampleLimit: 0, manifest: manifest.status === "ok" ? manifest.manifest : null,
+      }));
+    }
+    check();
+    return rows.length ? { state: "ok", summary: summarizeFreshness(rows) } : { state: "unknown" };
   };
 
   return {
-    async read(): Promise<FreshnessSummary | null> {
-      if (cached && now() - cached.at < ttlMs) return cached.value;
-      if (inflight) return inflight;
+    async read(): Promise<FreshnessScan> {
+      const namespacesPath = root();
+      if (cached?.root === namespacesPath && now() - cached.at < ttlMs) return cached.value;
+      if (inflight?.root === namespacesPath) return inflight.result;
       const run = Promise.resolve()
-        .then(measure)
-        .catch(() => null)
+        .then(() => measure(namespacesPath))
+        .catch((): FreshnessScan => ({ state: "failed" }))
         .then((value) => {
-          cached = { at: now(), value };
-          inflight = null;
+          if (inflight?.result === run) {
+            cached = { at: now(), root: namespacesPath, value };
+            inflight = null;
+          }
           return value;
         });
-      inflight = run;
+      inflight = { root: namespacesPath, result: run };
       return run;
     },
   };

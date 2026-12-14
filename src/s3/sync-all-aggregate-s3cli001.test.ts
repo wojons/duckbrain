@@ -26,7 +26,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { createHash } from "node:crypto";
 import { syncAllNamespacesResult } from "./sync";
+import { loadPushRun, loadPushState } from "./freshness";
 import { s3Sync } from "./cli";
 import { DEFAULT_S3_CONFIG, type S3Config } from "./config";
 
@@ -35,9 +37,14 @@ import { DEFAULT_S3_CONFIG, type S3Config } from "./config";
 // failure the aggregate must carry.
 vi.mock("./client", () => ({
   buildClient: () => ({}) as import("@aws-sdk/client-s3").S3Client,
-  listRemoteObjects: async (_c: unknown, _b: string, prefix: string) =>
-    new Map([[prefix + "stub.jsonl", { key: prefix + "stub.jsonl", size: 3 }]]),
+  listRemoteObjects: async (_c: unknown, _b: string, prefix: string) => {
+    if (prefix.endsWith("/vanished/")) fs.unlinkSync(path.join(nsRoot, "vanished", "rows.jsonl"));
+    const key = prefix + (prefix.endsWith("/preexisting/") ? "rows.jsonl" : "stub.jsonl");
+    return new Map([[key, { key, size: 3, etag: createHash("md5").update("{}\n").digest("hex") }]]);
+  },
   putObject: async (_c: unknown, _b: string, key: string): Promise<void> => {
+    if (key.endsWith("/rejected/rows.jsonl")) throw new Error("injected PUT rejection");
+    if (key.startsWith("duckbrain/preexisting/") && key.endsWith("/rows.jsonl")) throw new Error("must not rewrite equal bytes");
     if (/\/hung[^/]*\//.test(key)) {
       await new Promise<void>(() => {}); // never resolves — the hang
     }
@@ -127,6 +134,38 @@ afterEach(() => {
 });
 
 describe("syncAllNamespacesResult — aggregate outcome (S3-CLI-001)", () => {
+  it("certifies checksum-equal skipped bytes even without a prior manifest", async () => {
+    seedNamespace("preexisting");
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(loadPushState(nsRoot, "preexisting")).toMatchObject({
+      lastPushOk: true, ledgerComplete: true, uploaded: 0, skipped: 1,
+    });
+    expect(result).toMatchObject({ succeeded: 1, incomplete: 0, failed: 0 });
+    expect(loadPushRun(nsRoot)).toMatchObject({ outcome: "success", ok: true });
+  });
+
+  it("reports lost local coverage as incomplete, even with zero failed PUTs", async () => {
+    writeConfig();
+    seedNamespace("vanished");
+    seedNamespace("good");
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    await s3Sync(".", "all", "push");
+    expect(exit).toHaveBeenCalledWith(1);
+    const run = loadPushRun(nsRoot);
+    expect(run).toMatchObject({ outcome: "incomplete", ok: false, attempted: 2, succeeded: 1, incomplete: 1, failed: 0 });
+    expect(run?.runId).toBeTruthy();
+    expect(loadPushState(nsRoot, "vanished")).toMatchObject({
+      runId: run?.runId, lastPushAt: null, lastPushOk: false, ledgerComplete: false,
+    });
+  });
+
+  it("counts an actual data PUT rejection as failed despite publishing a ledger", async () => {
+    seedNamespace("rejected");
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(result).toMatchObject({ succeeded: 0, incomplete: 0, failed: 1 });
+    expect(loadPushRun(nsRoot)).toMatchObject({ outcome: "failed", ok: false });
+    expect(loadPushState(nsRoot, "rejected")).toMatchObject({ lastPushOk: false, ledgerComplete: false });
+  });
   it("all namespaces succeed: attempted = succeeded, failed = 0", async () => {
     seedNamespace("alpha");
     seedNamespace("beta");
