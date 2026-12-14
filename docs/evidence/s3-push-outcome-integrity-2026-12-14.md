@@ -25,6 +25,7 @@ Used only reads against production S3 (`GetObject`, `ListObjectsV2`, and `s3 syn
 * In disposable MinIO, seed an equal data object before the source manifest exists, then run the patched engine through a request-recording proxy. The push issues no PUT of the equal data object, publishes the complete SHA-256 ledger, and a fresh-root pull verifies and reproduces the exact bytes. The suite also exercises a missing-ledger control.
 * In the engine regression tests a path removed between walk and read reports `incomplete`, a rejected data PUT reports `failed`, and an equal object with no prior manifest reports `success`. An incomplete pass exits nonzero. The run UUID correlates the latest run record, namespace records written by that pass, and journal messages; it is not a metric label.
 * Review regressions exercise abandoned empty, truncated, and dead-owner PID files, plus two competing processes: exactly one takes the run lock, backdating the lock does not displace it, and killing the owner lets the next pass publish a terminal record. Loopback scrapes report invalid run records as `unknown`, and invalid namespace state as a failed scan without coverage values. A valid legacy manifest without a hash remains readable; a valid legacy run remains readable for status without asserting a completeness-aware success.
+* A namespace record that claims modern success without a complete ledger fails the scan. A valid failed attempt can still carry the timestamp of an earlier clean push. Removing the manifest from a known-clean loopback fixture preserves that clean age but counts every local file as uncovered; a timestamp alone cannot establish path coverage.
 
 ## Existing work and deployment
 
@@ -40,5 +41,7 @@ Test the rules with `promtool check rules ops/monitoring/duckbrain.rules.yml` an
 A separate read-only invocation of the candidate sampler over the production local tree measured all 361 namespaces in 2.5s (5s budget), reporting oldest clean age 759850s and an estimated 1154 uncovered local files. This was not a live deployment or a remote inventory, and the sample is later than 01:38 UTC.
 
 With the review's stricter state validation, a second read-only scan still accepted all 361 namespaces within the budget (3.214s), reporting an oldest clean age of 760760s and 1154 estimated uncovered files. This verifies compatibility with the existing local state, not the health of the remote backup.
+
+After adding the outcome-consistency and missing-manifest checks, the same read-only scan accepted all 361 namespaces in 2.398s, reporting oldest clean age 761389s and 1154 estimated uncovered files.
 
 The PR does not deploy code or alerts. A separate safety review is required before any production remediation push (including a checksum-ledger PUT). Require a new, correlated clean run and representative fresh-root restore checks after rollout before declaring the production backup healthy. Current assessment: not verified healthy.

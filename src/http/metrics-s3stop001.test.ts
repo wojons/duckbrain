@@ -4,8 +4,8 @@
  *
  * Two aggregate gauges:
  *   duckbrain_s3_last_push_age_seconds — age of the OLDEST clean push;
- *   duckbrain_s3_unpushed_files        — local syncable files that push does
- *                                        not cover ("what a restore loses").
+ *   duckbrain_s3_unpushed_files        — local estimate of uncovered files,
+ *                                        not remote inventory or restore proof.
  *
  * The never-pushed state renders +Inf on purpose: an alert rule
  * `... > 3600` then fires on a mirror that has no push at all, instead of
@@ -21,7 +21,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { createHttpMetrics, type HealthSnapshot } from "./metrics";
 import { loadPushRun, pushRunPath, savePushRun, savePushState } from "../s3/freshness";
-import { makeManifest, saveManifest } from "../s3/manifest";
+import { makeManifest, manifestFilePath, saveManifest } from "../s3/manifest";
 
 const healthySnapshot = (): HealthSnapshot => ({
   status: "healthy",
@@ -72,6 +72,68 @@ function sample(text: string, name: string): number {
 }
 
 describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
+  function cleanPushFixture() {
+    const ns = "covered";
+    const dir = path.join(nsRoot, ns);
+    fs.mkdirSync(dir);
+    const local = path.join(dir, "row.jsonl");
+    fs.writeFileSync(local, "{}\n");
+    const old = new Date(Date.now() - 3600_000);
+    fs.utimesSync(local, old, old);
+    const stat = fs.statSync(local);
+    saveManifest(makeManifest(ns, { "row.jsonl": { size: stat.size, mtimeMs: stat.mtimeMs } }), nsRoot);
+    const cleanAt = new Date(Date.now() - 60_000).toISOString();
+    return {
+      version: 1, ns, lastPushAt: cleanAt, lastPushAttemptAt: cleanAt,
+      lastPushOk: true, outcome: "success", ledgerComplete: true, runId: "test-run",
+      uploaded: 1, skipped: 0, failedUploads: 0, failures: 0,
+    } as const;
+  }
+
+  it.each([
+    { ledgerComplete: false },
+    { ledgerComplete: null },
+    { ledgerComplete: undefined },
+    { lastPushAttemptAt: "2026-01-02T00:00:00.000Z" },
+    { lastPushAt: "2026-01-02T00:00:00.000Z" },
+    { outcome: "incomplete", lastPushOk: false, ledgerComplete: true },
+    { outcome: "incomplete", lastPushOk: false, ledgerComplete: false, failures: 1 },
+    { outcome: "failed", lastPushOk: false },
+  ] as const)("withdraws freshness for a contradictory namespace push record (%j)", async (invalid) => {
+    savePushState(nsRoot, { ...cleanPushFixture(), ...invalid });
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_freshness_scan{state="failed"}')).toBe(1);
+    expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
+    expect(sample(text, "duckbrain_s3_last_push_age_seconds")).toBeNaN();
+    expect(sample(text, "duckbrain_s3_never_clean_pushed_namespaces")).toBeNaN();
+  });
+
+  it("retains historical clean age after a valid unsuccessful attempt", async () => {
+    const state = cleanPushFixture();
+    // A rejected ledger PUT may retain a complete ledger from a previous push.
+    savePushState(nsRoot, { ...state, lastPushAttemptAt: new Date().toISOString(),
+      lastPushOk: false, outcome: "failed", failures: 1 });
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_freshness_scan{state="ok"}')).toBe(1);
+    expect(sample(text, "duckbrain_s3_last_push_age_seconds")).toBeGreaterThanOrEqual(60);
+    expect(sample(text, "duckbrain_s3_never_clean_pushed_namespaces")).toBe(0);
+  });
+
+  it("counts pre-push files as uncovered without a manifest even when clean age is known", async () => {
+    const state = cleanPushFixture();
+    savePushState(nsRoot, state);
+    const covered = await scrape(nsRoot);
+    expect(sample(covered, 'duckbrain_s3_freshness_scan{state="ok"}')).toBe(1);
+    expect(sample(covered, "duckbrain_s3_unpushed_files")).toBe(0);
+
+    fs.unlinkSync(manifestFilePath(nsRoot, state.ns));
+    const uncovered = await scrape(nsRoot);
+    expect(sample(uncovered, 'duckbrain_s3_freshness_scan{state="ok"}')).toBe(1);
+    expect(sample(uncovered, "duckbrain_s3_last_push_age_seconds")).toBeGreaterThanOrEqual(60);
+    expect(sample(uncovered, "duckbrain_s3_never_clean_pushed_namespaces")).toBe(0);
+    expect(sample(uncovered, "duckbrain_s3_unpushed_files")).toBe(1);
+  });
+
   it("publishes the age of the last clean push and the unpushed file count", async () => {
     const ns = "hermes";
     const dir = path.join(nsRoot, ns);
@@ -91,12 +153,15 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
       failedUploads: 0,
       failures: 0,
     });
-    // Both files predate the push except ONE written after it: exactly one
-    // file the mirror cannot contain.
+    // Both paths are in the manifest, but one was changed after the push.
     const older = new Date(Date.parse(twoHoursAgo) - 3600_000);
     fs.utimesSync(path.join(dir, "event", "a.jsonl"), older, older);
     const touched = new Date(Date.parse(twoHoursAgo) + 60_000);
     fs.utimesSync(path.join(dir, "event", "b.jsonl"), touched, touched);
+    saveManifest(makeManifest(ns, {
+      "event/a.jsonl": { size: 3, mtimeMs: older.getTime() },
+      "event/b.jsonl": { size: 3, mtimeMs: older.getTime() },
+    }), nsRoot);
 
     const text = await scrape(nsRoot);
 

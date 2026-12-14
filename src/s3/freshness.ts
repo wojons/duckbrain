@@ -21,9 +21,9 @@
  *                         `finishedAt: null`, so "started and never came back"
  *                         is visible instead of silent.
  *
- * Freshness of a namespace = age of the last CLEAN push + the set of local
- * syncable files whose mtime is newer than it (or that no push has ever
- * recorded). Both are numbers, so Prometheus can alert on them
+ * Freshness tracks the age of the last CLEAN push and estimates uncovered
+ * local files using modification times and manifest path coverage. Prometheus
+ * can alert on both
  * (duckbrain_s3_last_push_age_seconds, duckbrain_s3_unpushed_files) and a
  * reader can see them in `s3 status`.
  */
@@ -86,17 +86,35 @@ export function loadPushState(
       (parsed.lastPushAt !== null && !isTimestamp(parsed.lastPushAt)) || !isTimestamp(parsed.lastPushAttemptAt) ||
       typeof parsed.lastPushOk !== "boolean" || !isCount(parsed.uploaded) || !isCount(parsed.skipped) ||
       !isCount(parsed.failedUploads) || !isCount(parsed.failures) ||
-      (parsed.lastPushOk && (parsed.lastPushAt === null || parsed.failedUploads > 0 || parsed.failures > 0)) ||
       (parsed.ledgerComplete != null && typeof parsed.ledgerComplete !== "boolean") ||
-      (parsed.runId !== undefined && (typeof parsed.runId !== "string" || !parsed.runId.trim())) ||
-      (parsed.outcome !== undefined && (!PUSH_OUTCOMES.includes(parsed.outcome) ||
-        parsed.lastPushOk !== (parsed.outcome === "success")))) {
+      (parsed.runId !== undefined && (typeof parsed.runId !== "string" || !parsed.runId.trim() || parsed.outcome === undefined)) ||
+      !hasConsistentPushOutcome(parsed)) {
       throw new Error("Invalid namespace push record");
     }
     return parsed;
   } catch (err) {
     if (strict && (err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     return null;
+  }
+}
+
+function hasConsistentPushOutcome(state: PushState): boolean {
+  const { lastPushAt, lastPushAttemptAt, lastPushOk, failedUploads, failures, ledgerComplete, outcome } = state;
+  const cleanAt = lastPushAt === null ? null : Date.parse(lastPushAt);
+  const attemptedAt = Date.parse(lastPushAttemptAt);
+  const hasFailures = failedUploads > 0 || failures > 0;
+  // A failed attempt can retain a historical clean timestamp, even in the
+  // same millisecond. A successful attempt must advance it to this attempt.
+  if (cleanAt !== null && cleanAt > attemptedAt) return false;
+  if (lastPushOk && (cleanAt !== attemptedAt || hasFailures || ledgerComplete === false)) return false;
+  // Older writers had no outcome and may not have tracked ledger completeness.
+  switch (outcome) {
+    case undefined: return true;
+    case "success": return lastPushOk && ledgerComplete === true;
+    case "incomplete": return !lastPushOk && !hasFailures && ledgerComplete === false;
+    // If the ledger PUT failed, ledgerComplete describes the previous ledger.
+    case "failed": return !lastPushOk && hasFailures;
+    default: return false;
   }
 }
 
@@ -126,17 +144,15 @@ export interface FreshnessMeasureOptions {
   /** How many unpushed paths to name (default 10). */
   sampleLimit?: number;
   /**
-   * The namespace's sync manifest, when the caller already has it. It is the
-   * fallback marker for a host that has no push record yet (the pre-existing
-   * install, whose last push predates this record) and the authority for
-   * "which paths are known to exist remotely": every entry the manifest keeps
-   * was observed by this host. Pull can also write it; it never supplies push age.
+   * The namespace's sync manifest, when the caller already has it. It lists
+   * paths observed by this host and supplies a coverage cutoff when there is
+   * no clean-push timestamp. Pull can also write it; it never supplies push age.
    */
   manifest?: S3SyncManifest | null;
 }
 
 /**
- * Measure one namespace from local state only: no network, no manifest parse.
+ * Measure one namespace from local state only: no network.
  * Pure read; safe for a status verb and for a metrics sampler.
  */
 export function measureNamespaceFreshness(
@@ -168,35 +184,23 @@ export function freshnessFromFiles(
   const sampleLimit = options.sampleLimit ?? 10;
   const manifest = options.manifest ?? null;
   const lastPushAt = state?.lastPushAt ?? null;
-  // Push record first (it alone distinguishes push from pull); a host whose
-  // last push predates the record falls back to the manifest's sync time and
-  // the paths that manifest already covers, so an existing install does not
-  // report its whole tree as unpushed on the first status after the upgrade.
-  const markerIso = lastPushAt ?? manifest?.lastSyncAt ?? null;
-  const markerMs = markerIso ? Date.parse(markerIso) : NaN;
   const lastPushMs = lastPushAt ? Date.parse(lastPushAt) : NaN;
-  const hasMarker = Number.isFinite(markerMs);
-  const covered = manifest ? new Set(Object.keys(manifest.files)) : null;
+  const markerIso = lastPushAt ?? manifest?.lastSyncAt;
+  const markerMs = markerIso ? Date.parse(markerIso) : NaN;
 
   let newest: number | null = null;
   let unpushed = 0;
   const unpushedPaths: string[] = [];
   for (const [relPath, file] of files) {
     if (newest === null || file.mtimeMs > newest) newest = file.mtimeMs;
-    // A file is unproven when any of these holds:
-    //   newer      — written after the last known sync (no push can hold it);
-    //   notCovered — the manifest (the remote-coverage record) does not list
-    //                it, so no push or pull ever confirmed it exists remotely;
-    //   unprovable — neither a push record nor a manifest: nothing on this host
-    //                can testify that ANY of the tree reached the mirror.
+    // A timestamp is not a list of paths. Without a manifest, conservatively
+    // count every local file as uncovered, even when the last clean age is known.
     // mtimeMs is fractional, an ISO timestamp is whole milliseconds: a file
     // written in the same millisecond as the sync marker must not read as
     // "newer" (that is how a re-pull looked like drift). Floor the mtime and
     // compare at the resolution the record actually has.
-    const newer = hasMarker && Math.floor(file.mtimeMs) > markerMs;
-    const notCovered = covered !== null && !covered.has(relPath);
-    const unprovable = !hasMarker && covered === null;
-    if (newer || notCovered || unprovable) {
+    const newer = Math.floor(file.mtimeMs) > markerMs;
+    if (!manifest || !Object.hasOwn(manifest.files, relPath) || newer) {
       unpushed++;
       if (sampleLimit > 0) unpushedPaths.push(relPath);
     }
