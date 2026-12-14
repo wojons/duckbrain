@@ -20,7 +20,7 @@ import express from "express";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { createHttpMetrics, type HealthSnapshot } from "./metrics";
-import { savePushRun, savePushState } from "../s3/freshness";
+import { loadPushRun, pushRunPath, savePushRun, savePushState } from "../s3/freshness";
 import { makeManifest, saveManifest } from "../s3/manifest";
 
 const healthySnapshot = (): HealthSnapshot => ({
@@ -63,7 +63,7 @@ async function scrape(namespacesPath: string): Promise<string> {
   }
 }
 
-/** Value of one unlabelled sample, or NaN when absent. */
+/** Value of one exact sample (including any labels), or NaN when absent. */
 function sample(text: string, name: string): number {
   const line = text
     .split("\n")
@@ -143,17 +143,107 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
   });
 
+  it("rejects a parseable but incomplete namespace push record", async () => {
+    const ns = "broken";
+    fs.mkdirSync(path.join(nsRoot, ns));
+    fs.mkdirSync(path.join(nsRoot, ".s3state"));
+    fs.writeFileSync(path.join(nsRoot, ".s3state", `${ns}.push.json`), JSON.stringify({
+      version: 1, ns, lastPushAt: new Date().toISOString(),
+    }));
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_freshness_scan{state="failed"}')).toBe(1);
+    expect(sample(text, "duckbrain_s3_last_push_age_seconds")).toBeNaN();
+    expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
+  });
+
   it.each(["success", "incomplete", "failed", "running"] as const)("scrapes the durable %s run with bounded labels", async (outcome) => {
     const now = new Date().toISOString();
     savePushRun(nsRoot, {
       version: 1, command: "sync all push", runId: "must-not-leak", outcome,
       startedAt: now, finishedAt: outcome === "running" ? null : now,
       ok: outcome === "running" ? null : outcome === "success",
-      attempted: 1, succeeded: Number(outcome === "success"), failed: Number(outcome === "failed"),
-      incomplete: Number(outcome === "incomplete"), uploaded: 0, error: null,
+      attempted: outcome === "running" ? null : 1,
+      succeeded: outcome === "running" ? null : Number(outcome === "success"),
+      failed: outcome === "running" ? null : Number(outcome === "failed"),
+      incomplete: outcome === "running" ? null : Number(outcome === "incomplete"),
+      uploaded: outcome === "running" ? null : 0,
+      error: outcome === "failed" || outcome === "incomplete" ? "test failure" : null,
     });
     const text = await scrape(nsRoot);
     expect(text).toContain(`duckbrain_s3_last_push_run{outcome="${outcome}"} 1`);
     expect(text).not.toContain("must-not-leak");
+  });
+
+  it.each([
+    { version: 1, outcome: "success" },
+    { outcome: "success", attempted: 2 },
+    { outcome: "success", runId: undefined },
+    { outcome: "running", finishedAt: null },
+    { outcome: "success", finishedAt: "invalid" },
+    { outcome: "success", ok: false },
+    { outcome: "success", uploaded: -1 },
+    { outcome: "success", attempted: 0, succeeded: 0 },
+  ])("reports unknown for inconsistent run state (%j)", async (invalid) => {
+    const now = new Date().toISOString();
+    const valid = {
+      version: 1, command: "sync all push", runId: "test-id", outcome: "success",
+      startedAt: now, finishedAt: now, ok: true, attempted: 1, succeeded: 1, failed: 0,
+      incomplete: 0, uploaded: 0, error: null,
+    };
+    const file = pushRunPath(nsRoot);
+    fs.mkdirSync(path.dirname(file));
+    fs.writeFileSync(file, JSON.stringify("version" in invalid ? invalid : { ...valid, ...invalid }));
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_last_push_run{outcome="unknown"}')).toBe(1);
+    expect(sample(text, 'duckbrain_s3_last_push_run{outcome="success"}')).toBe(0);
+  });
+
+  it("reads legacy terminal runs for status but never scrapes them as modern successes", async () => {
+    const now = new Date().toISOString();
+    const legacy = {
+      version: 1, command: "sync all push", startedAt: now, finishedAt: now,
+      ok: true, attempted: 1, succeeded: 1, failed: 0, uploaded: 1, error: null,
+    } as const;
+    savePushRun(nsRoot, legacy);
+    expect(loadPushRun(nsRoot)).toEqual(legacy);
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_last_push_run{outcome="unknown"}')).toBe(1);
+  });
+
+  it("scrapes known pre-enumeration failures with unknown counts as failed", async () => {
+    const now = new Date().toISOString();
+    savePushRun(nsRoot, {
+      version: 1, command: "sync all push", runId: "test-run", startedAt: now, finishedAt: now,
+      outcome: "failed", ok: false, attempted: null, succeeded: null, failed: null, incomplete: null,
+      uploaded: 0, error: "Enumeration failed",
+    });
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_last_push_run{outcome="failed"}')).toBe(1);
+  });
+
+  it.each([
+    { ns: "different" },
+    { files: { "row.jsonl": {} } },
+    { files: [] },
+    { files: null },
+    { lastSyncAt: "not a timestamp" },
+  ])("withdraws coverage for parseable invalid manifest (%j)", async (invalid) => {
+    const now = new Date();
+    const ns = "local";
+    const dir = path.join(nsRoot, ns);
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "row.jsonl"), "{}\n");
+    const baseline = makeManifest(ns, { "row.jsonl": { size: 3, mtimeMs: now.getTime() } });
+    saveManifest(baseline, nsRoot);
+    const healthy = await scrape(nsRoot);
+    expect(healthy).toContain('duckbrain_s3_freshness_scan{state="ok"} 1');
+    expect(sample(healthy, "duckbrain_s3_unpushed_files")).toBe(0);
+
+    fs.writeFileSync(path.join(nsRoot, ".s3state", `${ns}.json`), JSON.stringify({ ...baseline, ...invalid }));
+    const text = await scrape(nsRoot);
+    expect(sample(text, 'duckbrain_s3_freshness_scan{state="failed"}')).toBe(1);
+    expect(sample(text, "duckbrain_s3_unpushed_files")).toBeNaN();
+    expect(sample(text, "duckbrain_s3_last_push_age_seconds")).toBeNaN();
+    expect(sample(text, "duckbrain_s3_never_clean_pushed_namespaces")).toBeNaN();
   });
 });

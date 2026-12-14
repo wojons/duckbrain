@@ -49,6 +49,7 @@ import {
 import { isPidAlive } from "../utils/pidfile";
 import { createHash, randomUUID } from "crypto";
 import type { PushOutcome } from "./freshness.js";
+import { acquirePushRunLock } from "./run-lock.js";
 
 /**
  * S3-GIT-008 — content identity.
@@ -600,10 +601,10 @@ export interface SyncLock {
 const LOCK_STALE_MS = 10 * 60 * 1000;
 
 /** Acquire a cross-process sync lock (one sync at a time). */
-export function acquireLock(namespacesPath: string, name = ".lock"): SyncLock | null {
+export function acquireLock(namespacesPath: string): SyncLock | null {
   const dir = path.join(namespacesPath, ".s3state");
   fs.mkdirSync(dir, { recursive: true });
-  const lockPath = path.join(dir, name);
+  const lockPath = path.join(dir, ".lock");
   try {
     const fd = fs.openSync(lockPath, "wx");
     fs.writeSync(fd, JSON.stringify({ pid: process.pid, ts: Date.now() }));
@@ -620,11 +621,11 @@ export function acquireLock(namespacesPath: string, name = ".lock"): SyncLock | 
       // keeps the 10-min stale window below.
       if (Number.isInteger(data.pid) && data.pid > 0 && !isPidAlive(data.pid)) {
         fs.unlinkSync(lockPath);
-        return acquireLock(namespacesPath, name);
+        return acquireLock(namespacesPath);
       }
-      if (name === ".lock" && Date.now() - data.ts > LOCK_STALE_MS) {
+      if (Date.now() - data.ts > LOCK_STALE_MS) {
         fs.unlinkSync(lockPath);
-        return acquireLock(namespacesPath, name);
+        return acquireLock(namespacesPath);
       }
       return null;
     } catch {
@@ -2383,12 +2384,12 @@ export async function syncAllNamespacesResult(
   // Separate from the transfer lock: one writer to last-push-run.json, even
   // between namespace transfers. Do not create a missing source tree.
   fs.statSync(namespacesPath);
-  const lock = acquireLock(namespacesPath, "all-push.lock");
-  if (!lock) throw new Error("[S3] another sync all push is already running");
+  const release = await acquirePushRunLock(namespacesPath);
+  if (!release) throw new Error("[S3] another sync all push is already running");
   try {
     return await runSyncAll(cfg, namespacesPath, direction, historyOpts, randomUUID());
   } finally {
-    releaseLock(lock);
+    release();
   }
 }
 

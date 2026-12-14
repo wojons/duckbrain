@@ -90,21 +90,32 @@ export function readManifestState(
       error: `unreadable: ${(err as Error).message}`,
     };
   }
+  let parsed: S3SyncManifest | null;
   try {
-    const parsed = JSON.parse(raw) as S3SyncManifest;
-    if (parsed.version !== MANIFEST_VERSION) {
-      return {
-        status: "corrupt",
-        error: `unsupported manifest version (${JSON.stringify((parsed as { version?: unknown })?.version)})`,
-      };
-    }
-    return { status: "ok", manifest: parsed };
+    parsed = JSON.parse(raw) as S3SyncManifest | null;
   } catch (err) {
+    return { status: "corrupt", error: `JSON parse failed: ${(err as Error).message}` };
+  }
+  if (parsed?.version !== MANIFEST_VERSION) {
     return {
       status: "corrupt",
-      error: `JSON parse failed: ${(err as Error).message}`,
+      error: `unsupported manifest version (${JSON.stringify(parsed?.version)})`,
     };
   }
+  if (parsed.ns !== ns || typeof parsed.lastSyncAt !== "string" || !Number.isFinite(Date.parse(parsed.lastSyncAt)) ||
+    !parsed.files || typeof parsed.files !== "object" || Array.isArray(parsed.files)) {
+    return { status: "corrupt", error: "invalid manifest namespace, timestamp or files map" };
+  }
+  // Hash and ETag were added after the first version-1 manifests. Absence is
+  // valid; an entry without the original size and mtime is not coverage.
+  for (const meta of Object.values(parsed.files)) {
+    if (!meta || !Number.isSafeInteger(meta.size) || meta.size < 0 || !Number.isFinite(meta.mtimeMs) ||
+      (meta.sha256 !== undefined && (typeof meta.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(meta.sha256))) ||
+      (meta.etag !== undefined && typeof meta.etag !== "string")) {
+      return { status: "corrupt", error: "invalid manifest file metadata" };
+    }
+  }
+  return { status: "ok", manifest: parsed };
 }
 
 export function saveManifest(

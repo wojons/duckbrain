@@ -27,6 +27,8 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { createHash } from "node:crypto";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { syncAllNamespacesResult } from "./sync";
 import { loadPushRun, loadPushState } from "./freshness";
 import { s3Sync } from "./cli";
@@ -134,6 +136,60 @@ afterEach(() => {
 });
 
 describe("syncAllNamespacesResult — aggregate outcome (S3-CLI-001)", () => {
+  it.each(["", '{"pid":', '{"pid":2147483647,"ts":0}'])("ignores an abandoned legacy run lock (%j)", async (contents) => {
+    seedNamespace("good");
+    const dir = path.join(nsRoot, ".s3state");
+    fs.mkdirSync(dir);
+    const lock = path.join(dir, "all-push.lock");
+    fs.writeFileSync(lock, contents);
+    fs.utimesSync(lock, 1, 1);
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(loadPushRun(nsRoot)).toMatchObject({ runId: result.runId, outcome: "success" });
+  });
+
+  it("does not take a live legacy run lock even when its timestamp is old", async () => {
+    seedNamespace("good");
+    const dir = path.join(nsRoot, ".s3state");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "all-push.lock"), JSON.stringify({ pid: process.pid, ts: 1 }));
+    await expect(syncAllNamespacesResult(cfg(), nsRoot, "push")).rejects.toThrow("another sync all push");
+    expect(loadPushRun(nsRoot)).toBeNull();
+  });
+
+  it("excludes competing processes and recovers after the live winner is killed", async () => {
+    seedNamespace("good");
+    const fixture = path.resolve("src/s3/test-fixtures/run-lock-holder.cjs");
+    const children = Array.from({ length: 2 }, () => fork(fixture, [nsRoot], { execArgv: ["--import", "tsx"] }));
+    const exits = children.map((child) => once(child, "exit"));
+    try {
+      const signal = AbortSignal.timeout(5000);
+      const repliesFromChildren = () => Promise.all(children.map((child) => once(child, "message", { signal })));
+      for (const [message] of await repliesFromChildren()) {
+        expect(message).toBe("ready");
+      }
+      const replies = repliesFromChildren();
+      for (const child of children) child.send("go");
+      const outcomes = (await replies).map(([message]) => message);
+      expect([...outcomes].sort()).toEqual(["acquired", "busy"]);
+      const winner = outcomes.indexOf("acquired");
+
+      // Backdate the still-held inode: age is not a reason to steal it.
+      fs.utimesSync(path.join(nsRoot, ".s3state", "all-push.guard"), 1, 1);
+      await expect(syncAllNamespacesResult(cfg(), nsRoot, "push")).rejects.toThrow("another sync all push");
+      expect(loadPushRun(nsRoot)).toBeNull();
+      children[winner].kill("SIGKILL");
+      await exits[winner];
+
+      const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+      expect(loadPushRun(nsRoot)).toMatchObject({ runId: result.runId, outcome: "success" });
+    } finally {
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }
+      await Promise.all(exits);
+    }
+  }, 10000);
+
   it("certifies checksum-equal skipped bytes even without a prior manifest", async () => {
     seedNamespace("preexisting");
     const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");

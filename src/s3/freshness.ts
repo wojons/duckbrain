@@ -37,6 +37,12 @@ import { loadManifest, readManifestState, type S3SyncManifest } from "./manifest
 export const PUSH_OUTCOMES = ["success", "incomplete", "failed"] as const;
 export type PushOutcome = (typeof PUSH_OUTCOMES)[number];
 
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isTimestamp = (value: unknown): value is string =>
+  typeof value === "string" && Number.isFinite(Date.parse(value));
+
 /** Per-namespace, per-host push record. */
 export interface PushState {
   version: 1;
@@ -76,8 +82,15 @@ export function loadPushState(
   try {
     const raw = fs.readFileSync(pushStatePath(namespacesPath, ns), "utf-8");
     const parsed = JSON.parse(raw) as PushState;
-    if (parsed.version !== 1 || parsed.ns !== ns ||
-      (parsed.lastPushAt !== null && (typeof parsed.lastPushAt !== "string" || !Number.isFinite(Date.parse(parsed.lastPushAt))))) {
+    if (!parsed || parsed.version !== 1 || parsed.ns !== ns ||
+      (parsed.lastPushAt !== null && !isTimestamp(parsed.lastPushAt)) || !isTimestamp(parsed.lastPushAttemptAt) ||
+      typeof parsed.lastPushOk !== "boolean" || !isCount(parsed.uploaded) || !isCount(parsed.skipped) ||
+      !isCount(parsed.failedUploads) || !isCount(parsed.failures) ||
+      (parsed.lastPushOk && (parsed.lastPushAt === null || parsed.failedUploads > 0 || parsed.failures > 0)) ||
+      (parsed.ledgerComplete != null && typeof parsed.ledgerComplete !== "boolean") ||
+      (parsed.runId !== undefined && (typeof parsed.runId !== "string" || !parsed.runId.trim())) ||
+      (parsed.outcome !== undefined && (!PUSH_OUTCOMES.includes(parsed.outcome) ||
+        parsed.lastPushOk !== (parsed.outcome === "success")))) {
       throw new Error("Invalid namespace push record");
     }
     return parsed;
@@ -275,11 +288,41 @@ export function loadPushRun(namespacesPath: string): PushRunRecord | null {
   try {
     const raw = fs.readFileSync(pushRunPath(namespacesPath), "utf-8");
     const parsed = JSON.parse(raw) as PushRunRecord;
-    if (parsed.version !== 1) return null;
-    return parsed;
+    return isValidPushRun(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+function isValidPushRun(run: PushRunRecord): boolean {
+  if (!run || run.version !== 1 || run.command !== "sync all push" || !isTimestamp(run.startedAt)) return false;
+
+  const { finishedAt, ok, attempted, succeeded, failed, uploaded, error, outcome, runId, incomplete } = run;
+  const legacy = outcome === undefined && runId === undefined && incomplete === undefined;
+  if (!legacy && (typeof runId !== "string" || !runId.trim())) return false;
+
+  if (finishedAt === null) {
+    return (legacy || (outcome === "running" && incomplete === null)) &&
+      ok === null && attempted === null && succeeded === null && failed === null && uploaded === null && error === null;
+  }
+  if (!isTimestamp(finishedAt) || Date.parse(finishedAt) < Date.parse(run.startedAt) || !isCount(uploaded)) return false;
+
+  // A pass can fail before enumerating namespaces; the counts are unknown,
+  // not zero. Legacy writers left a running record instead in this case.
+  const hasError = typeof error === "string" && error.trim().length > 0;
+  if (attempted === null) {
+    return outcome === "failed" && ok === false && succeeded === null && failed === null &&
+      incomplete === null && uploaded === 0 && hasError;
+  }
+
+  const incompleteCount = legacy ? 0 : incomplete;
+  if (!isCount(attempted) || !isCount(succeeded) || !isCount(failed) || !isCount(incompleteCount) ||
+    attempted !== succeeded + failed + incompleteCount) return false;
+
+  // Preserve legacy status display without certifying a clean modern outcome.
+  if (legacy) return ok === (failed === 0) && (ok ? error === null : hasError);
+  const expected = failed > 0 || attempted === 0 ? "failed" : incompleteCount > 0 ? "incomplete" : "success";
+  return outcome === expected && ok === (expected === "success") && (ok ? error === null : hasError);
 }
 
 export function savePushRun(
