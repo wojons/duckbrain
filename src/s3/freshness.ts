@@ -21,17 +21,27 @@
  *                         `finishedAt: null`, so "started and never came back"
  *                         is visible instead of silent.
  *
- * Freshness of a namespace = age of the last CLEAN push + the set of local
- * syncable files whose mtime is newer than it (or that no push has ever
- * recorded). Both are numbers, so Prometheus can alert on them
+ * Freshness tracks the age of the last CLEAN push and estimates uncovered
+ * local files using manifest paths, sizes and modification times. Prometheus
+ * can alert on both
  * (duckbrain_s3_last_push_age_seconds, duckbrain_s3_unpushed_files) and a
  * reader can see them in `s3 status`.
  */
 
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "node:crypto";
 import { walkLocal, type LocalFile } from "./walk.js";
-import { loadManifest, type S3SyncManifest } from "./manifest.js";
+import { loadManifest, readManifestState, type S3SyncManifest } from "./manifest.js";
+
+export const PUSH_OUTCOMES = ["success", "incomplete", "failed"] as const;
+export type PushOutcome = (typeof PUSH_OUTCOMES)[number];
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isTimestamp = (value: unknown): value is string =>
+  typeof value === "string" && Number.isFinite(Date.parse(value));
 
 /** Per-namespace, per-host push record. */
 export interface PushState {
@@ -55,6 +65,8 @@ export interface PushState {
   failures: number;
   /** Last ledger published by this host; null or absent means unknown. */
   ledgerComplete?: boolean | null;
+  runId?: string;
+  outcome?: PushOutcome;
 }
 
 /** `.s3state/<ns>.push.json` */
@@ -65,21 +77,49 @@ export function pushStatePath(namespacesPath: string, ns: string): string {
 export function loadPushState(
   namespacesPath: string,
   ns: string,
+  strict = false,
 ): PushState | null {
   try {
     const raw = fs.readFileSync(pushStatePath(namespacesPath, ns), "utf-8");
     const parsed = JSON.parse(raw) as PushState;
-    if (parsed.version !== 1 || parsed.ns !== ns) return null;
+    if (!parsed || parsed.version !== 1 || parsed.ns !== ns ||
+      (parsed.lastPushAt !== null && !isTimestamp(parsed.lastPushAt)) || !isTimestamp(parsed.lastPushAttemptAt) ||
+      typeof parsed.lastPushOk !== "boolean" || !isCount(parsed.uploaded) || !isCount(parsed.skipped) ||
+      !isCount(parsed.failedUploads) || !isCount(parsed.failures) ||
+      (parsed.ledgerComplete != null && typeof parsed.ledgerComplete !== "boolean") ||
+      (parsed.runId !== undefined && (typeof parsed.runId !== "string" || !parsed.runId.trim() || parsed.outcome === undefined)) ||
+      !hasConsistentPushOutcome(parsed)) {
+      throw new Error("Invalid namespace push record");
+    }
     return parsed;
-  } catch {
+  } catch (err) {
+    if (strict && (err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     return null;
   }
 }
 
+function hasConsistentPushOutcome(state: PushState): boolean {
+  const { lastPushAt, lastPushAttemptAt, lastPushOk, failedUploads, failures, ledgerComplete, outcome } = state;
+  const cleanAt = lastPushAt === null ? null : Date.parse(lastPushAt);
+  const attemptedAt = Date.parse(lastPushAttemptAt);
+  const hasFailures = failedUploads > 0 || failures > 0;
+  // A failed attempt can retain a historical clean timestamp, even in the
+  // same millisecond. A successful attempt must advance it to this attempt.
+  if (cleanAt !== null && cleanAt > attemptedAt) return false;
+  if (lastPushOk && (cleanAt !== attemptedAt || hasFailures || ledgerComplete === false)) return false;
+  // Older writers had no outcome and may not have tracked ledger completeness.
+  switch (outcome) {
+    case undefined: return true;
+    case "success": return lastPushOk && ledgerComplete === true;
+    case "incomplete": return !lastPushOk && !hasFailures && ledgerComplete === false;
+    // If the ledger PUT failed, ledgerComplete describes the previous ledger.
+    case "failed": return !lastPushOk && hasFailures;
+    default: return false;
+  }
+}
+
 export function savePushState(namespacesPath: string, state: PushState): void {
-  const file = pushStatePath(namespacesPath, state.ns);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n", "utf-8");
+  writeState(pushStatePath(namespacesPath, state.ns), state);
 }
 
 /** What one namespace's freshness measurement says. */
@@ -92,11 +132,7 @@ export interface NamespaceFreshness {
   lastPushOk: boolean | null;
   /** Seconds since lastPushAt; null when this host has no clean push on record. */
   pushAgeSeconds: number | null;
-  /**
-   * Local syncable files with mtime later than lastPushAt, or every file when
-   * no clean push is on record (their bytes were never proven to be in the
-   * mirror). This is the "would be lost in a restore" set.
-   */
+  /** Local estimate of uncovered files; not remote inventory or restore proof. */
   unpushed: number;
   /** First `sampleLimit` unpushed relPaths, sorted — names, not just a count. */
   unpushedSample: string[];
@@ -108,17 +144,15 @@ export interface FreshnessMeasureOptions {
   /** How many unpushed paths to name (default 10). */
   sampleLimit?: number;
   /**
-   * The namespace's sync manifest, when the caller already has it. It is the
-   * fallback marker for a host that has no push record yet (the pre-existing
-   * install, whose last push predates this record) and the authority for
-   * "which paths are known to exist remotely": every entry the manifest keeps
-   * was either uploaded or verified against the remote listing.
+   * The namespace's sync manifest, when the caller already has it. It lists
+   * paths observed by this host and supplies a coverage cutoff when there is
+   * no clean-push timestamp. Pull can also write it; it never supplies push age.
    */
   manifest?: S3SyncManifest | null;
 }
 
 /**
- * Measure one namespace from local state only: no network, no manifest parse.
+ * Measure one namespace from local state only: no network.
  * Pure read; safe for a status verb and for a metrics sampler.
  */
 export function measureNamespaceFreshness(
@@ -150,33 +184,24 @@ export function freshnessFromFiles(
   const sampleLimit = options.sampleLimit ?? 10;
   const manifest = options.manifest ?? null;
   const lastPushAt = state?.lastPushAt ?? null;
-  // Push record first (it alone distinguishes push from pull); a host whose
-  // last push predates the record falls back to the manifest's sync time and
-  // the paths that manifest already covers, so an existing install does not
-  // report its whole tree as unpushed on the first status after the upgrade.
-  const markerIso = lastPushAt ?? manifest?.lastSyncAt ?? null;
+  const lastPushMs = lastPushAt ? Date.parse(lastPushAt) : NaN;
+  const markerIso = lastPushAt ?? manifest?.lastSyncAt;
   const markerMs = markerIso ? Date.parse(markerIso) : NaN;
-  const hasMarker = Number.isFinite(markerMs);
-  const covered = manifest ? new Set(Object.keys(manifest.files)) : null;
 
   let newest: number | null = null;
+  let unpushed = 0;
   const unpushedPaths: string[] = [];
   for (const [relPath, file] of files) {
     if (newest === null || file.mtimeMs > newest) newest = file.mtimeMs;
-    // A file is unproven when any of these holds:
-    //   newer      — written after the last known sync (no push can hold it);
-    //   notCovered — the manifest (the remote-coverage record) does not list
-    //                it, so no push or pull ever confirmed it exists remotely;
-    //   unprovable — neither a push record nor a manifest: nothing on this host
-    //                can testify that ANY of the tree reached the mirror.
-    // mtimeMs is fractional, an ISO timestamp is whole milliseconds: a file
-    // written in the same millisecond as the sync marker must not read as
-    // "newer" (that is how a re-pull looked like drift). Floor the mtime and
-    // compare at the resolution the record actually has.
-    const newer = hasMarker && Math.floor(file.mtimeMs) > markerMs;
-    const notCovered = covered !== null && !covered.has(relPath);
-    const unprovable = !hasMarker && covered === null;
-    if (newer || notCovered || unprovable) unpushedPaths.push(relPath);
+    // A completion timestamp is neither a list of paths nor the time each
+    // file was observed. Match the stored size and stat mtime to catch changes
+    // during a push, then compare to the ISO cutoff at whole-ms resolution.
+    const observed = manifest && Object.hasOwn(manifest.files, relPath) ? manifest.files[relPath] : undefined;
+    if (!observed || file.size !== observed.size || file.mtimeMs !== observed.mtimeMs ||
+      Math.floor(file.mtimeMs) > markerMs) {
+      unpushed++;
+      if (sampleLimit > 0) unpushedPaths.push(relPath);
+    }
   }
   unpushedPaths.sort();
 
@@ -187,10 +212,10 @@ export function freshnessFromFiles(
     lastPushAttemptAt: state?.lastPushAttemptAt ?? null,
     lastPushOk: state?.lastPushOk ?? null,
     pushAgeSeconds:
-      hasMarker && Number.isFinite(now)
-        ? Math.max(0, Math.round((now - markerMs) / 1000))
+      Number.isFinite(lastPushMs) && Number.isFinite(now)
+        ? Math.max(0, Math.round((now - lastPushMs) / 1000))
         : null,
-    unpushed: unpushedPaths.length,
+    unpushed,
     unpushedSample: unpushedPaths.slice(0, sampleLimit),
     newestLocalMtimeMs: newest,
   };
@@ -229,15 +254,11 @@ export function summarizeFreshness(
 
 /** Namespace dirs under the root (same population `sync all` walks). */
 export function listNamespaceDirs(namespacesPath: string): string[] {
-  try {
-    return fs
-      .readdirSync(namespacesPath, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && !e.name.startsWith("."))
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    return [];
-  }
+  return fs
+    .readdirSync(namespacesPath, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort();
 }
 
 /** The `sync all push` pass record. */
@@ -255,6 +276,10 @@ export interface PushRunRecord {
   uploaded: number | null;
   /** First failure message when ok === false. */
   error: string | null;
+  /** Absent in legacy records, whose success was not completeness-aware. */
+  runId?: string;
+  outcome?: PushOutcome | "running";
+  incomplete?: number | null;
 }
 
 export function pushRunPath(namespacesPath: string): string {
@@ -265,20 +290,59 @@ export function loadPushRun(namespacesPath: string): PushRunRecord | null {
   try {
     const raw = fs.readFileSync(pushRunPath(namespacesPath), "utf-8");
     const parsed = JSON.parse(raw) as PushRunRecord;
-    if (parsed.version !== 1) return null;
-    return parsed;
+    return isValidPushRun(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+function isValidPushRun(run: PushRunRecord): boolean {
+  if (!run || run.version !== 1 || run.command !== "sync all push" || !isTimestamp(run.startedAt)) return false;
+
+  const { finishedAt, ok, attempted, succeeded, failed, uploaded, error, outcome, runId, incomplete } = run;
+  const legacy = outcome === undefined && runId === undefined && incomplete === undefined;
+  if (!legacy && (typeof runId !== "string" || !runId.trim())) return false;
+
+  if (finishedAt === null) {
+    return (legacy || (outcome === "running" && incomplete === null)) &&
+      ok === null && attempted === null && succeeded === null && failed === null && uploaded === null && error === null;
+  }
+  if (!isTimestamp(finishedAt) || Date.parse(finishedAt) < Date.parse(run.startedAt) || !isCount(uploaded)) return false;
+
+  // A pass can fail before enumerating namespaces; the counts are unknown,
+  // not zero. Legacy writers left a running record instead in this case.
+  const hasError = typeof error === "string" && error.trim().length > 0;
+  if (attempted === null) {
+    return outcome === "failed" && ok === false && succeeded === null && failed === null &&
+      incomplete === null && uploaded === 0 && hasError;
+  }
+
+  const incompleteCount = legacy ? 0 : incomplete;
+  if (!isCount(attempted) || !isCount(succeeded) || !isCount(failed) || !isCount(incompleteCount) ||
+    attempted !== succeeded + failed + incompleteCount) return false;
+
+  // Preserve legacy status display without certifying a clean modern outcome.
+  if (legacy) return ok === (failed === 0) && (ok ? error === null : hasError);
+  const expected = failed > 0 || attempted === 0 ? "failed" : incompleteCount > 0 ? "incomplete" : "success";
+  return outcome === expected && ok === (expected === "success") && (ok ? error === null : hasError);
 }
 
 export function savePushRun(
   namespacesPath: string,
   record: PushRunRecord,
 ): void {
-  const file = pushRunPath(namespacesPath);
+  writeState(pushRunPath(namespacesPath), record);
+}
+
+function writeState(file: string, record: PushState | PushRunRecord): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(record, null, 2) + "\n", "utf-8");
+  const tmp = `${file}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(record, null, 2) + "\n", { flag: "wx" });
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
 }
 
 /**
@@ -291,8 +355,10 @@ export function savePushRun(
  * number that means nothing.
  */
 export interface FreshnessSampler {
-  read(): Promise<FreshnessSummary | null>;
+  read(): Promise<FreshnessScan>;
 }
+
+export type FreshnessScan = { state: "ok"; summary: FreshnessSummary } | { state: "unknown" | "failed" };
 
 export interface FreshnessSamplerOptions {
   /** Root, or a resolver (the daemon re-reads config, so its root can move). */
@@ -303,7 +369,7 @@ export interface FreshnessSamplerOptions {
 }
 
 export const FRESHNESS_SCAN_TTL_MS = 300_000;
-export const FRESHNESS_SCAN_BUDGET_MS = 15_000;
+export const FRESHNESS_SCAN_BUDGET_MS = 5_000;
 
 export function createFreshnessSampler(
   options: FreshnessSamplerOptions,
@@ -311,38 +377,56 @@ export function createFreshnessSampler(
   const ttlMs = options.ttlMs ?? FRESHNESS_SCAN_TTL_MS;
   const budgetMs = options.budgetMs ?? FRESHNESS_SCAN_BUDGET_MS;
   const now = options.now ?? (() => Date.now());
-  let cached: { at: number; value: FreshnessSummary | null } | null = null;
-  let inflight: Promise<FreshnessSummary | null> | null = null;
+  let cached: { at: number; root: string; value: FreshnessScan } | null = null;
+  let inflight: { root: string; result: Promise<FreshnessScan> } | null = null;
 
   const root = (): string =>
     typeof options.namespacesPath === "function"
       ? options.namespacesPath()
       : options.namespacesPath;
 
-  const measure = (): FreshnessSummary | null => {
+  const measure = (namespacesPath: string): FreshnessScan => {
     const started = Date.now();
-    const namespacesPath = root();
+    const check = () => {
+      if (Date.now() - started >= budgetMs) throw new Error("S3 freshness scan budget exceeded");
+    };
     const rows: NamespaceFreshness[] = [];
-    for (const ns of listNamespaceDirs(namespacesPath)) {
-      if (Date.now() - started > budgetMs) return null;
-      rows.push(measureNamespaceFreshness(namespacesPath, ns, { now: now() }));
+    let names: string[];
+    try {
+      names = listNamespaceDirs(namespacesPath);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return { state: "unknown" };
+      throw err;
     }
-    return summarizeFreshness(rows);
+    for (const ns of names) {
+      check();
+      const files = walkLocal(path.join(namespacesPath, ns), check);
+      const manifest = readManifestState(namespacesPath, ns);
+      if (manifest.status === "corrupt") throw new Error(manifest.error);
+      rows.push(freshnessFromFiles(ns, files, loadPushState(namespacesPath, ns, true), {
+        now: now(), sampleLimit: 0, manifest: manifest.status === "ok" ? manifest.manifest : null,
+      }));
+    }
+    check();
+    return rows.length ? { state: "ok", summary: summarizeFreshness(rows) } : { state: "unknown" };
   };
 
   return {
-    async read(): Promise<FreshnessSummary | null> {
-      if (cached && now() - cached.at < ttlMs) return cached.value;
-      if (inflight) return inflight;
+    async read(): Promise<FreshnessScan> {
+      const namespacesPath = root();
+      if (cached?.root === namespacesPath && now() - cached.at < ttlMs) return cached.value;
+      if (inflight?.root === namespacesPath) return inflight.result;
       const run = Promise.resolve()
-        .then(measure)
-        .catch(() => null)
+        .then(() => measure(namespacesPath))
+        .catch((): FreshnessScan => ({ state: "failed" }))
         .then((value) => {
-          cached = { at: now(), value };
-          inflight = null;
+          if (inflight?.result === run) {
+            cached = { at: now(), root: namespacesPath, value };
+            inflight = null;
+          }
           return value;
         });
-      inflight = run;
+      inflight = { root: namespacesPath, result: run };
       return run;
     },
   };

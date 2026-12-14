@@ -69,6 +69,7 @@ import { S3ConfigSchema, type S3Config } from "../src/s3/config";
 import {
   ledgerKey,
   pullNamespace,
+  pushNamespace,
   remoteKeyFor,
   sha256Hex,
   verifyDownloadedObject,
@@ -499,6 +500,36 @@ describe("S3 engine against a real S3 server (MinIO)", () => {
       kind: "verified",
       evidence: "etag-md5",
     });
+  });
+
+  it("publishes a restorable ledger for preexisting equal bytes without rewriting the object", async (ctx) => {
+    const srv = requireServer(ctx);
+    const ns = "legacy-identities";
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "s3-ledger-upgrade-"));
+    const recorder = await startRecordingProxy(srv.endpoint);
+    try {
+      const source = path.join(root, "source");
+      const dest = path.join(root, "restore");
+      const rel = "rows.jsonl";
+      const key = remoteKeyFor(cfg, ns, rel);
+      const body = Buffer.from('{"restorable":true}\n');
+      fs.mkdirSync(path.join(source, ns), { recursive: true });
+      fs.mkdirSync(path.join(dest, ns), { recursive: true });
+      fs.writeFileSync(path.join(source, ns, rel), body);
+      await putObject(client, cfg.bucket, key, body, "application/x-ndjson");
+      const observed = { ...cfg, endpoint: recorder.url };
+      expect(await pushNamespace(observed, ns, source)).toMatchObject({
+        pushOutcome: "success", uploaded: 0, skipped: 1, unbacked: 0,
+      });
+      expect(recorder.requests.some((r) => r.method === "PUT" && r.path.startsWith(`/${cfg.bucket}/${key}`))).toBe(false);
+      const ledger = JSON.parse((await getObject(client, cfg.bucket, ledgerKey(cfg, ns))).toString("utf-8"));
+      expect(ledger).toMatchObject({ complete: true, unbackedPaths: [], files: { [rel]: { sha256: sha256Hex(body) } } });
+      expect(await pullNamespace(observed, ns, dest)).toMatchObject({ downloaded: 1, verified: 1, unverified: 0, failed: 0 });
+      expect(fs.readFileSync(path.join(dest, ns, rel))).toEqual(body);
+    } finally {
+      await recorder.close();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("(b) uses path-style addressing (bucket in the request PATH, not the Host)", async (ctx) => {

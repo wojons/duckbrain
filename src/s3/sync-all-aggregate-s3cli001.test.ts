@@ -26,7 +26,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { createHash } from "node:crypto";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { syncAllNamespacesResult } from "./sync";
+import { loadPushRun, loadPushState } from "./freshness";
 import { s3Sync } from "./cli";
 import { DEFAULT_S3_CONFIG, type S3Config } from "./config";
 
@@ -35,9 +39,14 @@ import { DEFAULT_S3_CONFIG, type S3Config } from "./config";
 // failure the aggregate must carry.
 vi.mock("./client", () => ({
   buildClient: () => ({}) as import("@aws-sdk/client-s3").S3Client,
-  listRemoteObjects: async (_c: unknown, _b: string, prefix: string) =>
-    new Map([[prefix + "stub.jsonl", { key: prefix + "stub.jsonl", size: 3 }]]),
+  listRemoteObjects: async (_c: unknown, _b: string, prefix: string) => {
+    if (prefix.endsWith("/vanished/")) fs.unlinkSync(path.join(nsRoot, "vanished", "rows.jsonl"));
+    const key = prefix + (prefix.endsWith("/preexisting/") ? "rows.jsonl" : "stub.jsonl");
+    return new Map([[key, { key, size: 3, etag: createHash("md5").update("{}\n").digest("hex") }]]);
+  },
   putObject: async (_c: unknown, _b: string, key: string): Promise<void> => {
+    if (key.endsWith("/rejected/rows.jsonl")) throw new Error("injected PUT rejection");
+    if (key.startsWith("duckbrain/preexisting/") && key.endsWith("/rows.jsonl")) throw new Error("must not rewrite equal bytes");
     if (/\/hung[^/]*\//.test(key)) {
       await new Promise<void>(() => {}); // never resolves — the hang
     }
@@ -127,6 +136,92 @@ afterEach(() => {
 });
 
 describe("syncAllNamespacesResult — aggregate outcome (S3-CLI-001)", () => {
+  it.each(["", '{"pid":', '{"pid":2147483647,"ts":0}'])("ignores an abandoned legacy run lock (%j)", async (contents) => {
+    seedNamespace("good");
+    const dir = path.join(nsRoot, ".s3state");
+    fs.mkdirSync(dir);
+    const lock = path.join(dir, "all-push.lock");
+    fs.writeFileSync(lock, contents);
+    fs.utimesSync(lock, 1, 1);
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(loadPushRun(nsRoot)).toMatchObject({ runId: result.runId, outcome: "success" });
+  });
+
+  it("does not take a live legacy run lock even when its timestamp is old", async () => {
+    seedNamespace("good");
+    const dir = path.join(nsRoot, ".s3state");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "all-push.lock"), JSON.stringify({ pid: process.pid, ts: 1 }));
+    await expect(syncAllNamespacesResult(cfg(), nsRoot, "push")).rejects.toThrow("another sync all push");
+    expect(loadPushRun(nsRoot)).toBeNull();
+  });
+
+  it("excludes competing processes and recovers after the live winner is killed", async () => {
+    seedNamespace("good");
+    const fixture = path.resolve("src/s3/test-fixtures/run-lock-holder.cjs");
+    const children = Array.from({ length: 2 }, () => fork(fixture, [nsRoot], { execArgv: ["--import", "tsx"] }));
+    const exits = children.map((child) => once(child, "exit"));
+    try {
+      const signal = AbortSignal.timeout(5000);
+      const repliesFromChildren = () => Promise.all(children.map((child) => once(child, "message", { signal })));
+      for (const [message] of await repliesFromChildren()) {
+        expect(message).toBe("ready");
+      }
+      const replies = repliesFromChildren();
+      for (const child of children) child.send("go");
+      const outcomes = (await replies).map(([message]) => message);
+      expect([...outcomes].sort()).toEqual(["acquired", "busy"]);
+      const winner = outcomes.indexOf("acquired");
+
+      // Backdate the still-held inode: age is not a reason to steal it.
+      fs.utimesSync(path.join(nsRoot, ".s3state", "all-push.guard"), 1, 1);
+      await expect(syncAllNamespacesResult(cfg(), nsRoot, "push")).rejects.toThrow("another sync all push");
+      expect(loadPushRun(nsRoot)).toBeNull();
+      children[winner].kill("SIGKILL");
+      await exits[winner];
+
+      const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+      expect(loadPushRun(nsRoot)).toMatchObject({ runId: result.runId, outcome: "success" });
+    } finally {
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }
+      await Promise.all(exits);
+    }
+  }, 10000);
+
+  it("certifies checksum-equal skipped bytes even without a prior manifest", async () => {
+    seedNamespace("preexisting");
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(loadPushState(nsRoot, "preexisting")).toMatchObject({
+      lastPushOk: true, ledgerComplete: true, uploaded: 0, skipped: 1,
+    });
+    expect(result).toMatchObject({ succeeded: 1, incomplete: 0, failed: 0 });
+    expect(loadPushRun(nsRoot)).toMatchObject({ outcome: "success", ok: true });
+  });
+
+  it("reports lost local coverage as incomplete, even with zero failed PUTs", async () => {
+    writeConfig();
+    seedNamespace("vanished");
+    seedNamespace("good");
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    await s3Sync(".", "all", "push");
+    expect(exit).toHaveBeenCalledWith(1);
+    const run = loadPushRun(nsRoot);
+    expect(run).toMatchObject({ outcome: "incomplete", ok: false, attempted: 2, succeeded: 1, incomplete: 1, failed: 0 });
+    expect(run?.runId).toBeTruthy();
+    expect(loadPushState(nsRoot, "vanished")).toMatchObject({
+      runId: run?.runId, lastPushAt: null, lastPushOk: false, ledgerComplete: false,
+    });
+  });
+
+  it("counts an actual data PUT rejection as failed despite publishing a ledger", async () => {
+    seedNamespace("rejected");
+    const result = await syncAllNamespacesResult(cfg(), nsRoot, "push");
+    expect(result).toMatchObject({ succeeded: 0, incomplete: 0, failed: 1 });
+    expect(loadPushRun(nsRoot)).toMatchObject({ outcome: "failed", ok: false });
+    expect(loadPushState(nsRoot, "rejected")).toMatchObject({ lastPushOk: false, ledgerComplete: false });
+  });
   it("all namespaces succeed: attempted = succeeded, failed = 0", async () => {
     seedNamespace("alpha");
     seedNamespace("beta");

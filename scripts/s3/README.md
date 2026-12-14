@@ -26,8 +26,15 @@ workflow on the origin host.
 
 ## Sync deadline knobs (S3-GIT-007)
 
-`duckbrain-s3-native-sync.sh` bounds the native sync at two levels. Both are
-plain env vars — override, don't edit:
+Native `s3 sync all push` needs Node.js 22.13 or newer with built-in SQLite
+enabled. Its stable
+`<namespaces>/.s3state/all-push.guard` file can be empty; do not remove or
+replace it to clear a lock. A live process holds the writer lock, and the
+OS releases it when the process exits. Stop the existing push and confirm
+it has exited before switching between CLI versions.
+
+`duckbrain-s3-native-sync.sh` bounds the native sync at two levels independent
+of the run-ledger lock. Both are plain env vars — override, don't edit:
 
 | Knob | Default | Level | Expiry behavior |
 |---|---|---|---|

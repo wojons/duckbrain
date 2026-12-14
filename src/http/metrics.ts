@@ -96,8 +96,10 @@ import {
 } from "./readLedger";
 import {
   createFreshnessSampler,
+  loadPushRun,
+  PUSH_OUTCOMES,
   type FreshnessSampler,
-  type FreshnessSummary,
+  type FreshnessScan,
 } from "../s3/freshness";
 import {
   createDeclarationSampler,
@@ -132,10 +134,16 @@ export const STORAGE_METRIC_NAMES = [
  */
 export const S3_LAST_PUSH_AGE_SECONDS = "duckbrain_s3_last_push_age_seconds";
 export const S3_UNPUSHED_FILES = "duckbrain_s3_unpushed_files";
+const S3_NEVER_PUSHED = "duckbrain_s3_never_clean_pushed_namespaces";
+const S3_SCAN = "duckbrain_s3_freshness_scan";
+const S3_RUN = "duckbrain_s3_last_push_run";
 
 export const S3_METRIC_NAMES = [
   S3_LAST_PUSH_AGE_SECONDS,
   S3_UNPUSHED_FILES,
+  S3_NEVER_PUSHED,
+  S3_SCAN,
+  S3_RUN,
 ] as const;
 
 export const DECLARATION_NAMESPACES = DECLARATION_METRIC_NAMES[0];
@@ -756,32 +764,38 @@ export function createHttpMetrics(options: HttpMetricsOptions): HttpMetrics {
 
   let s3LastPushAge!: Gauge;
   let s3UnpushedFiles!: Gauge;
+  let s3NeverPushed!: Gauge;
+  let s3Scan!: Gauge<"state">;
 
   let publishingFreshness: Promise<void> | null = null;
   const publishFreshness = (): Promise<void> => {
     if (publishingFreshness) return publishingFreshness;
     const run = (async (): Promise<void> => {
-      let summary: FreshnessSummary | null = null;
+      let scan: FreshnessScan = { state: "unknown" };
       if (s3FreshnessSampler) {
         try {
-          summary = await s3FreshnessSampler.read();
+          scan = await s3FreshnessSampler.read();
         } catch {
-          summary = null;
+          scan = { state: "failed" };
         }
       }
-      // No namespaces measured (root missing / empty / walk over budget) is NO
-      // MEASUREMENT, never "008 bytes of unpushed data" or "fresh".
-      if (!summary || summary.namespaces === 0) {
+      for (const state of ["ok", "unknown", "failed"] as const) {
+        s3Scan.set({ state }, Number(scan.state === state));
+      }
+      if (scan.state !== "ok") {
         s3LastPushAge.remove();
         s3UnpushedFiles.remove();
+        s3NeverPushed.remove();
         return;
       }
+      const { summary } = scan;
       s3LastPushAge.set(
         summary.neverPushed > 0
           ? Number.POSITIVE_INFINITY
           : (summary.maxPushAgeSeconds ?? Number.POSITIVE_INFINITY),
       );
       s3UnpushedFiles.set(summary.unpushedFiles);
+      s3NeverPushed.set(summary.neverPushed);
     })();
     publishingFreshness = run.finally(() => {
       publishingFreshness = null;
@@ -798,9 +812,36 @@ export function createHttpMetrics(options: HttpMetricsOptions): HttpMetrics {
 
   s3UnpushedFiles = new Gauge({
     name: S3_UNPUSHED_FILES,
-    help: "Local syncable files across all namespaces that the last clean S3 push does not cover (written after it, or never recorded as pushed) — the set a restore from the mirror would lose.",
+    help: "Estimated uncovered local syncable files from local mtimes and manifest paths; not remote inventory or restore proof.",
     registers: [registry],
     collect: publishFreshness,
+  });
+  s3NeverPushed = new Gauge({
+    name: S3_NEVER_PUSHED,
+    help: "Namespaces without a recorded clean S3 push on this host.",
+    registers: [registry], collect: publishFreshness,
+  });
+  s3Scan = new Gauge({
+    name: S3_SCAN,
+    help: "Freshness observation state (one-hot): ok, unknown (no namespace root or population), failed (I/O, invalid record or scan budget).",
+    labelNames: ["state"], registers: [registry], collect: publishFreshness,
+  });
+  new Gauge({
+    name: S3_RUN,
+    help: "Latest local sync-all push outcome (one-hot); legacy or unavailable records are unknown, running may also mean interrupted.",
+    labelNames: ["outcome"], registers: [registry],
+    collect() {
+      let outcome: string | undefined;
+      try {
+        const root = typeof storagePath === "function" ? storagePath() : storagePath;
+        const run = root ? loadPushRun(root) : null;
+        outcome = run?.finishedAt === null ? "running" : run?.outcome;
+      } catch { /* Unknown state; keep the scrape usable. */ }
+      const known = outcome === "running" || PUSH_OUTCOMES.some((state) => state === outcome);
+      for (const state of [...PUSH_OUTCOMES, "running", "unknown"] as const) {
+        this.set({ outcome: state }, Number(state === (known ? outcome : "unknown")));
+      }
+    },
   });
 
   // OBSDB-005: the read ledger's rotation counter (src/http/readLedger.ts) and

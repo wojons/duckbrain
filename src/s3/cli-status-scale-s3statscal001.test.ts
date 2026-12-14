@@ -155,13 +155,14 @@ function seedNamespace(): void {
     }),
     "utf-8",
   );
+  const cleanAt = new Date(Date.now() - 60_000).toISOString();
   fs.writeFileSync(
     path.join(nsRoot, ".s3state", "ns-a.push.json"),
     JSON.stringify({
       version: 1,
       ns: "ns-a",
-      lastPushAt: new Date(Date.now() - 60_000).toISOString(),
-      lastPushAttemptAt: new Date(Date.now() - 60_000).toISOString(),
+      lastPushAt: cleanAt,
+      lastPushAttemptAt: cleanAt,
       lastPushOk: true,
       uploaded: 2,
       skipped: 0,
@@ -191,6 +192,7 @@ describe("ledger status", () => {
     const statePath = path.join(nsRoot, ".s3state", "ns-a.push.json");
     const state = JSON.parse(fs.readFileSync(statePath, "utf8"));
     if (value !== null) state.ledgerComplete = value;
+    if (value === false) state.lastPushOk = false;
     fs.writeFileSync(statePath, JSON.stringify(state));
     const report = await collectS3StatusReport(tmpDir, "ns-a");
     expect(report.namespaces[0].ledgerComplete).toBe(value);
