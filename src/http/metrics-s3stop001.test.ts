@@ -78,7 +78,7 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     fs.mkdirSync(dir);
     const local = path.join(dir, "row.jsonl");
     fs.writeFileSync(local, "{}\n");
-    const old = new Date(Date.now() - 3600_000);
+    const old = Math.floor(Date.now() / 1000) - 3600;
     fs.utimesSync(local, old, old);
     const stat = fs.statSync(local);
     saveManifest(makeManifest(ns, { "row.jsonl": { size: stat.size, mtimeMs: stat.mtimeMs } }), nsRoot);
@@ -134,6 +134,37 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     expect(sample(uncovered, "duckbrain_s3_unpushed_files")).toBe(1);
   });
 
+  it.each([
+    { drift: "newer mtime before push completion", bytes: "[]\n", offsetMs: 60_000 },
+    { drift: "different size with preserved mtime", bytes: '{"row":1}\n', offsetMs: 0 },
+  ])("counts $drift as uncovered without resetting clean-push age", async ({ bytes, offsetMs }) => {
+    const state = cleanPushFixture();
+    savePushState(nsRoot, state);
+    const local = path.join(nsRoot, state.ns, "row.jsonl");
+    const before = fs.statSync(local);
+    const control = await scrape(nsRoot);
+    const cleanAge = sample(control, "duckbrain_s3_last_push_age_seconds");
+    expect(cleanAge).toBeGreaterThanOrEqual(60);
+    expect(sample(control, 'duckbrain_s3_freshness_scan{state="ok"}')).toBe(1);
+    expect(sample(control, "duckbrain_s3_unpushed_files")).toBe(0);
+
+    fs.writeFileSync(local, bytes);
+    const stamp = (before.mtimeMs + offsetMs) / 1000;
+    fs.utimesSync(local, stamp, stamp);
+    const after = fs.statSync(local);
+    expect(after.mtimeMs).toBe(before.mtimeMs + offsetMs);
+    expect(after.mtimeMs).toBeLessThan(Date.parse(state.lastPushAt));
+    expect(after.size === before.size).toBe(offsetMs > 0);
+
+    const changed = await scrape(nsRoot);
+    expect(sample(changed, 'duckbrain_s3_freshness_scan{state="ok"}')).toBe(1);
+    const driftAge = sample(changed, "duckbrain_s3_last_push_age_seconds");
+    expect(driftAge).toBeGreaterThanOrEqual(cleanAge);
+    expect(driftAge).toBeLessThan(cleanAge + 5);
+    expect(sample(changed, "duckbrain_s3_never_clean_pushed_namespaces")).toBe(0);
+    expect(sample(changed, "duckbrain_s3_unpushed_files")).toBe(1);
+  });
+
   it("publishes the age of the last clean push and the unpushed file count", async () => {
     const ns = "hermes";
     const dir = path.join(nsRoot, ns);
@@ -153,14 +184,14 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
       failedUploads: 0,
       failures: 0,
     });
-    // Both paths are in the manifest, but one was changed after the push.
+    // Both paths match the manifest, but one is newer than the clean push.
     const older = new Date(Date.parse(twoHoursAgo) - 3600_000);
     fs.utimesSync(path.join(dir, "event", "a.jsonl"), older, older);
     const touched = new Date(Date.parse(twoHoursAgo) + 60_000);
     fs.utimesSync(path.join(dir, "event", "b.jsonl"), touched, touched);
     saveManifest(makeManifest(ns, {
-      "event/a.jsonl": { size: 3, mtimeMs: older.getTime() },
-      "event/b.jsonl": { size: 3, mtimeMs: older.getTime() },
+      "event/a.jsonl": { size: 3, mtimeMs: fs.statSync(path.join(dir, "event", "a.jsonl")).mtimeMs },
+      "event/b.jsonl": { size: 3, mtimeMs: fs.statSync(path.join(dir, "event", "b.jsonl")).mtimeMs },
     }), nsRoot);
 
     const text = await scrape(nsRoot);
@@ -293,12 +324,15 @@ describe("S3-SYNC-STOPPED-001 — mirror freshness is scrapeable", () => {
     { files: null },
     { lastSyncAt: "not a timestamp" },
   ])("withdraws coverage for parseable invalid manifest (%j)", async (invalid) => {
-    const now = new Date();
     const ns = "local";
     const dir = path.join(nsRoot, ns);
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, "row.jsonl"), "{}\n");
-    const baseline = makeManifest(ns, { "row.jsonl": { size: 3, mtimeMs: now.getTime() } });
+    const local = path.join(dir, "row.jsonl");
+    fs.writeFileSync(local, "{}\n");
+    const old = Math.floor(Date.now() / 1000) - 60;
+    fs.utimesSync(local, old, old);
+    const { size, mtimeMs } = fs.statSync(local);
+    const baseline = makeManifest(ns, { "row.jsonl": { size, mtimeMs } });
     saveManifest(baseline, nsRoot);
     const healthy = await scrape(nsRoot);
     expect(healthy).toContain('duckbrain_s3_freshness_scan{state="ok"} 1');

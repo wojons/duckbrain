@@ -22,7 +22,7 @@
  *                         is visible instead of silent.
  *
  * Freshness tracks the age of the last CLEAN push and estimates uncovered
- * local files using modification times and manifest path coverage. Prometheus
+ * local files using manifest paths, sizes and modification times. Prometheus
  * can alert on both
  * (duckbrain_s3_last_push_age_seconds, duckbrain_s3_unpushed_files) and a
  * reader can see them in `s3 status`.
@@ -193,14 +193,12 @@ export function freshnessFromFiles(
   const unpushedPaths: string[] = [];
   for (const [relPath, file] of files) {
     if (newest === null || file.mtimeMs > newest) newest = file.mtimeMs;
-    // A timestamp is not a list of paths. Without a manifest, conservatively
-    // count every local file as uncovered, even when the last clean age is known.
-    // mtimeMs is fractional, an ISO timestamp is whole milliseconds: a file
-    // written in the same millisecond as the sync marker must not read as
-    // "newer" (that is how a re-pull looked like drift). Floor the mtime and
-    // compare at the resolution the record actually has.
-    const newer = Math.floor(file.mtimeMs) > markerMs;
-    if (!manifest || !Object.hasOwn(manifest.files, relPath) || newer) {
+    // A completion timestamp is neither a list of paths nor the time each
+    // file was observed. Match the stored size and stat mtime to catch changes
+    // during a push, then compare to the ISO cutoff at whole-ms resolution.
+    const observed = manifest && Object.hasOwn(manifest.files, relPath) ? manifest.files[relPath] : undefined;
+    if (!observed || file.size !== observed.size || file.mtimeMs !== observed.mtimeMs ||
+      Math.floor(file.mtimeMs) > markerMs) {
       unpushed++;
       if (sampleLimit > 0) unpushedPaths.push(relPath);
     }

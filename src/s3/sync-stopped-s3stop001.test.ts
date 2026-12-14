@@ -230,15 +230,17 @@ describe("S3-SYNC-STOPPED-001 — push freshness record", () => {
     expect(bare.pushAgeSeconds).toBeNull();
     expect(bare.unpushed).toBe(2);
 
-    // The manifest is the fallback authority: the paths it carries were
-    // uploaded or verified against the remote, so they are not "unpushed".
-    const manifest = makeManifest(NS, {
-      [REC_A]: { size: 1, mtimeMs: 0 },
-      [REC_B]: { size: 1, mtimeMs: 0 },
+    // Legacy entries without hashes are usable for the local estimate when
+    // the observed files match; the manifest still cannot certify push age.
+    const entries = [REC_A, REC_B].map((relPath) => {
+      const { size, mtimeMs } = fs.statSync(path.join(nsRoot, NS, relPath));
+      return [relPath, { size, mtimeMs }] as const;
     });
+    const manifest = makeManifest(NS, Object.fromEntries(entries));
     saveManifest(manifest, nsRoot);
     const withManifest = measureNamespaceFreshness(nsRoot, NS);
     expect(withManifest.unpushed).toBe(0);
+    expect(withManifest.pushAgeSeconds).toBeNull();
   });
 });
 
